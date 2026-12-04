@@ -65,6 +65,10 @@
 </div></section>
 
 <section class="view" id="v-impostazioni"><div class="ovg2">
+  <div class="panel"><h3>Lingua / Language</h3>
+    <select id="sLang" aria-label="Lingua / Language" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option></select>
+    <p class="note">La lingua si può cambiare in qualsiasi momento: il programma si ricarica.</p>
+  </div>
   <div class="panel"><h3>Avvio</h3>
     <label class="chk"><input type="checkbox" id="sLogin"> Apri RoomCurve all'avvio di Windows (nascosto nella barra)</label>
     <p class="note">Chiudendo la finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio. Per fermare tutto: clic destro sull'icona &gt; Esci.</p>
@@ -84,6 +88,7 @@
 </div>
 <div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
+<script src="i18n.js"></script>
 <script src="dsp.js"></script>
 <script src="calmath.js"></script>
 <script src="app.js"></script>
@@ -91,4 +96,5 @@
 <script src="art.js"></script>
 <script src="calui.js"></script>
 <script src="rta.js"></script>
+<script>document.getElementById("sLang").value=window.RC_LANG||"it"</script>
 </body></html>

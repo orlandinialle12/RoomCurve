@@ -30,7 +30,7 @@ Windows 10/11 64-bit, a multichannel sound card connected to your amp or process
 
 ## Install
 Download `RoomCurve Setup x.y.z.exe` from [Releases](../../releases) and follow `LEGGIMI.txt`.
-Full manual (Italian): [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf).
+Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program and the installer are in English and Italian.
 
 ## Build
 Windows: double-click `CREA-INSTALLER.bat` (installs Node.js LTS and the .NET 8 SDK if missing).
@@ -52,7 +52,7 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Il Dolby Atmos non è supportato (viene decodificato dall'amplificatore, non dal PC)
 
 Installazione: scarica il setup da [Releases](../../releases) e leggi `LEGGIMI.txt`.
-Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf).
+Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma e installazione in italiano e inglese.
 
 ## License / Licenza
 MIT, see `LICENSE.txt`. Third-party components in `THIRD-PARTY.txt`.

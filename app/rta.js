@@ -7,7 +7,7 @@ const A=window.__app,CAL=window.CinemaCal;
 const {$,esc,clamp}=A;
 const NAMES=['Sinistro','Destro','Centrale','Subwoofer','Surround sin.','Surround des.','Posteriore sin.','Posteriore des.'];
 const BANDS=[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
-const st={ch:null,path:'dsp',level:-20,avg:'slow',hold:false,on:false,mem:null,spl:115,scale:'rel',micId:null,devs:[],noise:null,noiseRun:false,
+const st={ch:null,path:'dsp',level:-20,avg:'slow',hold:false,on:false,mem:null,spl:115,tgt:'cal',refSpl:85,scale:'rel',micId:null,devs:[],noise:null,noiseRun:false,
   ctx:null,src:null,gain:null,mic:null,an:null,stream:null,bars:null,peak:null,acc:null,n:0,timer:null};
 const C=()=>A.D.calib||{};
 const chans=()=>A.chList();
@@ -63,7 +63,9 @@ function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.contex
  st.peak=st.hold?(st.peak?st.peak.map((v,i)=>Math.max(v,st.bars[i])):st.bars.slice()):null;
  draw();const tot=10*Math.log10(st.acc.reduce((a,b)=>a+b,0)+1e-20),e=$('#rtSpl');if(e)e.textContent=(tot+st.spl).toFixed(1)}
 
-function targetPts(){const c=C(),g=c.groups&&(st.ch===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts:CAL.targetPts('x')}
+function targetPts(){if(st.tgt&&st.tgt!=='cal')return CAL.targetPts(st.tgt);const c=C(),g=c.groups&&(st.ch===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts:CAL.targetPts('x')}
+// curva obiettivo per banda: relativa = 0 dB a 1 kHz; assoluta = ferma al livello di riferimento (somma delle bande = dB SPL scelti), come sui processori cinema
+function targetLine(abs){const tp=targetPts(),tv=BANDS.map(f=>CAL.target(null,tp,f));if(!abs){const t=CAL.target(null,tp,1000);return tv.map(v=>v-t)}const sum=10*Math.log10(tv.reduce((a,v)=>a+Math.pow(10,v/10),0));return tv.map(v=>v+st.refSpl-sum)}
 function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  g.fillStyle='#0b0d10';g.fillRect(0,0,w,h);const L=46,R=12,T=14,B=30,bw=(w-L-R)/BANDS.length;
  const bars=st.bars,abs=st.scale==='abs',i1k=BANDS.indexOf(1000);
@@ -73,25 +75,26 @@ function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixe
  for(let d=ymin;d<=ymax;d+=abs?10:6){const y=gy(d);g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.textAlign='right';g.fillText(abs?String(d):(d>0?'+':'')+d,L-6,y+4)}
  g.textAlign='center';BANDS.forEach((f,i)=>{if(i%2===0||w>900)g.fillText(fmt(f),L+bw*(i+.5),h-10)});
  // curva obiettivo
- const tp=targetPts(),t1k=CAL.target(null,tp,1000)-(abs&&bars?(bars[i1k-2]+bars[i1k-1]+bars[i1k]+bars[i1k+1]+bars[i1k+2])/5-ref:0);
- g.strokeStyle='#ffcf5c';g.lineWidth=2;g.setLineDash([6,4]);g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(CAL.target(null,tp,f)-t1k);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([]);
+ const TL=targetLine(abs);
+ g.strokeStyle='#ffcf5c';g.lineWidth=2;g.setLineDash([6,4]);g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(TL[i]);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([]);
  // tolleranza ±3 dB come nelle tarature cinema
- g.fillStyle='rgba(255,207,92,.07)';g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(CAL.target(null,tp,f)-t1k+3);i?g.lineTo(x,y):g.moveTo(x,y)});for(let i=BANDS.length-1;i>=0;i--)g.lineTo(L+bw*(i+.5),gy(CAL.target(null,tp,BANDS[i])-t1k-3));g.closePath();g.fill();
+ g.fillStyle='rgba(255,207,92,.07)';g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(TL[i]+3);i?g.lineTo(x,y):g.moveTo(x,y)});for(let i=BANDS.length-1;i>=0;i--)g.lineTo(L+bw*(i+.5),gy(TL[i]-3));g.closePath();g.fill();
  if(st.mem){g.strokeStyle='#cfd6de';g.lineWidth=1.5;g.setLineDash([2,3]);g.beginPath();st.mem.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])}
  if(st.noise){g.strokeStyle='#9aa3ad';g.lineWidth=2;g.beginPath();st.noise.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(clamp(v-ref,ymin,ymax));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle='#9aa3ad';g.textAlign='left';g.fillText('rumore di fondo',L+6,gy(clamp(st.noise[0]-ref,ymin,ymax))-6)}
  if(!bars)return;
- bars.forEach((v,i)=>{const d=v-ref,x=L+bw*i+2,y=gy(clamp(d,ymin,ymax)),tg=CAL.target(null,tp,BANDS[i])-t1k,err=Math.abs(d-tg);
+ bars.forEach((v,i)=>{const d=v-ref,x=L+bw*i+2,y=gy(clamp(d,ymin,ymax)),tg=TL[i],err=Math.abs(d-tg);
   const weak=st.noise&&st.ch!=null&&v<st.noise[i]+10;
   g.fillStyle=st.ch==null?'#4c9be8':weak?'#4a525d':err<=3?'#3fcf8e':err<=6?'#d9a441':'#ff5c5c';g.fillRect(x,y,bw-4,gy(ymin)-y);
   if(d>ymax){g.fillStyle='#fff';g.beginPath();g.moveTo(x+(bw-4)/2,T-2);g.lineTo(x+2,T+8);g.lineTo(x+bw-6,T+8);g.fill()}
   if(st.peak){g.fillStyle='#fff';g.fillRect(x,gy(clamp(st.peak[i]-ref,ymin,ymax))-1,bw-4,2)}});
+ g.strokeStyle='#ffcf5c';g.lineWidth=2;g.setLineDash([6,4]);g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(TL[i]);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([]);
  st.rel=bars.map(v=>v-ref)}
 
 function render(){if(location.hash!=='#rta'||!A.D)return;const D=A.D,E=A.E||{};
  $('#rtaView').innerHTML=`<div class="panel"><h3>Analizzatore in tempo reale · 1/3 d'ottava</h3>
   <div class="rtch">${chans().map(k=>`<button class="${st.on&&st.ch===k?'act':''}" data-r="ch" data-k="${k}"><b>${A.LBL[k]}</b><small>${NAMES[k]}</small></button>`).join('')}<button class="${st.on&&st.ch==null?'act':''}" data-r="ch" data-k="mic"><b>MIC</b><small>solo ascolto</small></button><button class="warn" data-r="stop"${st.on?'':' disabled'}><b>■</b><small>ferma</small></button></div>
   <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas>
-  <div class="leg"><span><i class="sw" style="background:#3fcf8e"></i> entro ±3 dB dall'obiettivo</span><span><i class="sw" style="background:#d9a441"></i> ±6 dB</span><span><i class="sw" style="background:#ff5c5c"></i> oltre</span><span><i class="sw" style="background:#ffcf5c"></i> curva obiettivo (allineata a 1 kHz)</span>${st.noise?'<span><i class="sw" style="background:#9aa3ad"></i> rumore di fondo · barre grigie: segnale troppo vicino al rumore</span>':''}${st.mem?'<span><i class="sw" style="background:#cfd6de"></i> memoria</span>':''}</div>
+  <div class="leg"><span><i class="sw" style="background:#3fcf8e"></i> entro ±3 dB dall'obiettivo</span><span><i class="sw" style="background:#d9a441"></i> ±6 dB</span><span><i class="sw" style="background:#ff5c5c"></i> oltre</span><span><i class="sw" style="background:#ffcf5c"></i> curva obiettivo (${st.scale==='abs'?'ferma a '+st.refSpl+' dB SPL':'allineata a 1 kHz'})</span>${st.noise?'<span><i class="sw" style="background:#9aa3ad"></i> rumore di fondo · barre grigie: segnale troppo vicino al rumore</span>':''}${st.mem?'<span><i class="sw" style="background:#cfd6de"></i> memoria</span>':''}</div>
   ${st.on&&st.ch==null?'<p class="note">Modalità ascolto: senza rumore di prova il grafico mostra quello che il microfono sente (film, musica o il rumore della stanza). Con la stanza in silenzio è normale che i bassi siano più alti: ventole, ronzii e traffico stanno quasi tutti sotto i 200 Hz. Per tarare usa i tasti dei canali (L, R, C…).</p>':''}</div>
  <div class="ovg" style="margin-top:14px"><div class="panel"><h3>Rumore rosa</h3>
   <label class="lbl" style="margin-top:0">Percorso</label><select data-r="path"><option value="dsp"${st.path==='dsp'?' selected':''}>Attraverso il DSP (controlla la correzione)</option><option value="direct"${st.path==='direct'?' selected':''}>Diretto alla scheda (sala senza correzione)</option></select>
@@ -100,6 +103,9 @@ function render(){if(location.hash!=='#rta'||!A.D)return;const D=A.D,E=A.E||{};
   <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p></div>
  <div class="panel"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
   <label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
+  ${st.scale==='abs'?`<label class="lbl">Livello di riferimento</label><select data-r="refspl">${[[85,'85 dB SPL (cinema, L C R a fader 7.0)'],[82,'82 dB SPL (cinema, ogni surround)'],[79,'79 dB SPL'],[75,'75 dB SPL (casa, volume moderato)']].map(([v,n])=>`<option value="${v}"${st.refSpl===v?' selected':''}>${n}</option>`).join('')}</select>`:''}
+  <label class="lbl">Curva obiettivo</label><select data-r="tgt">${[['cal','Quella della calibrazione'],...Object.entries(CAL.TARGETS).map(([k,v])=>[k,v.name])].map(([k,n])=>`<option value="${k}"${st.tgt===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
+  <p class="note">${st.scale==='abs'?'La curva resta ferma al livello scelto: alza o abbassa il volume finché le barre entrano nella fascia gialla, come sul CP750.':'Scala relativa: curva e barre sono allineate a 1 kHz, quindi restano ferme anche se cambi il volume. Per tarare il livello usa la scala assoluta.'}</p>
   <label class="lbl">Media</label><select data-r="avg"><option value="fast"${st.avg==='fast'?' selected':''}>Veloce</option><option value="slow"${st.avg==='slow'?' selected':''}>Lenta</option><option value="inf"${st.avg==='inf'?' selected':''}>Continua (finché non riparti)</option></select>
   <label class="chk"><input type="checkbox" data-r="hold"${st.hold?' checked':''}> Mantieni i picchi</label>
   <div class="row"><button class="sm" data-r="noise"${st.noiseRun?' disabled':''}>${st.noiseRun?'Ascolto il silenzio…':'Misura il rumore di fondo'}</button>${st.noise?'<button class="sm" data-r="noisex">Togli</button>':''}</div>
@@ -125,7 +131,9 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#rtaView')
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#rtaView'))return;const r=t.dataset.r;
  if(r==='path'){const was=st.on,ch=st.ch;stop();st.path=t.value;if(was)start(ch);else render()}
  else if(r==='avg'){st.avg=t.value;st.acc=null}
- else if(r==='scale'){st.scale=t.value;st.userScale=true;draw()}
+ else if(r==='scale'){st.scale=t.value;st.userScale=true;render()}
+ else if(r==='tgt'){st.tgt=t.value;draw()}
+ else if(r==='refspl'){st.refSpl=+t.value;render()}
  else if(r==='mic'){st.micId=t.value;const was=st.on,ch=st.ch;micOff();if(was)start(ch);else render()}
  else if(r==='hold'){st.hold=t.checked;st.peak=null}
  else if(r==='spl'){st.spl=+t.value||0}});

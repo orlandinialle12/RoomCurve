@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('cabina', {
   openSoundCpl: () => inv('open-sound-cpl'),
   openUrl: u => inv('open-url', u),
   quit: () => inv('quit'),
+  lang: (() => { try { return ipcRenderer.sendSync('get-lang'); } catch (e) { return ''; } })(),
+  setLang: l => ipcRenderer.send('set-lang', l),
   importCinema: () => inv('import-cinema'),
   hasCinema: () => inv('has-cinema'),
   on: (ch, cb) => { if (CH.includes(ch)) ipcRenderer.on(ch, (e, v) => cb(v)); }

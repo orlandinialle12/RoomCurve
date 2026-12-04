@@ -48,7 +48,11 @@ Altro
   - Incrocio di ogni cassa: pagina DSP, colonna Incrocio (o "Grande")
   - Controllo dei bassi: il sub viene allineato su tutti i punti misurati
   - RTA: pagina RTA, rumore rosa canale per canale, barre a 1/3 d'ottava con la
-    curva obiettivo; il rumore può passare dal DSP o andare diretto alla scheda
+    curva obiettivo (curva X, curva X per sale piccole, X con bassi da casa,
+    home theater, piatta); il rumore può passare dal DSP o andare diretto alla
+    scheda. In scala assoluta la curva resta ferma al livello di riferimento
+    (85 dB SPL per L C R come nei cinema, 82 per i surround, 75 per la casa)
+  - Lingua: si sceglie durante l'installazione e si cambia in Opzioni
 
 Sincronia labiale
   La correzione aggiunge un piccolo ritardo (vedi Correzione > Stato; con la
@@ -65,3 +69,50 @@ Licenza
   Componenti di terze parti: vedi THIRD-PARTY.txt.
   Il programma è fornito "così com'è", senza garanzie: usa volumi prudenti
   durante prove e misure.
+
+
+============================================================
+ROOMCURVE - room correction for all PC audio (2.0 / 2.1 / 5.1 / 7.1)
+============================================================
+
+What it does
+  All PC audio (VLC, YouTube, Netflix, games...) plays on a virtual sound
+  card. RoomCurve listens to it with all channels, applies levels, delays, EQ,
+  bass management and the calibration filters, and sends the result to the
+  real sound card connected to your system.
+
+Requirements
+  - Windows 10 or 11, 64-bit
+  - A sound card connected to the system: stereo for 2.0, multichannel for
+    2.1 (sub on the LFE output), 5.1 and 7.1
+  - VB-CABLE (free, donationware): https://vb-audio.com/Cable/
+  - For calibration: a USB measurement microphone (e.g. UMIK-1) with its
+    calibration file
+
+Install (once)
+  1. Install VB-CABLE (right-click VBCABLE_Setup_x64.exe > Run as
+     administrator) and restart the PC.
+  2. Windows sound panel (Win+R, type mmsys.cpl) > Playback > CABLE Input >
+     Configure > 5.1 Surround (or 7.1) > Next until the end. Do the same for
+     the real sound card.
+  3. Make CABLE Input the Windows default device.
+  4. Run "RoomCurve Setup x.y.z.exe" and choose the language. Windows may show
+     "Windows protected your PC" because the program is not signed:
+     More info > Run anyway.
+  5. In RoomCurve: Correction > Source = CABLE Input, Output = the real card >
+     Start the correction.
+
+Calibration (Calibrate page, 7 steps)
+  System, Microphones (UMIK-1: use the _90deg file, mic pointing at the
+  ceiling), Levels (-35 to -18 dBFS at the mic), Layout (armchair, sofa, bed,
+  room), Measure, Curves and filters (X-curve SMPTE ST 202, curtains, bass
+  management, PEQ / minimum-phase FIR / mixed-phase FIR), Export (4 slots).
+
+Lip sync
+  The correction adds a small delay (see Correction > Status; about 21 ms more
+  with mixed phase). In VLC: Tools > Track Synchronization > audio: same value,
+  negative.
+
+Dolby Atmos is not supported: Atmos leaves the PC as a bitstream and is decoded
+by the AVR. RoomCurve is free software under the MIT licence (see LICENSE.txt),
+provided "as is", without warranty: use careful volumes during tests.

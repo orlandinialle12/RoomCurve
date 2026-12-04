@@ -17,6 +17,16 @@ function log(line) {
   try { const d = path.join(userDir(), 'registro'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'roomcurve-' + today() + '.log'), new Date().toISOString() + ' ' + line + '\r\n'); } catch (e) {}
 }
 
+/* ---------- lingua: scelta nell'installazione (registro), poi dalle Opzioni ---------- */
+const langFile = () => path.join(userDir(), 'lingua.txt');
+function readLang() {
+  try { const l = fs.readFileSync(langFile(), 'utf8').trim(); if (l === 'it' || l === 'en') return l; } catch (e) {}
+  try { const out = require('child_process').execSync('reg query "HKCU\\Software\\RoomCurve" /v Language', { windowsHide: true }).toString();
+    const m = out.match(/Language\s+REG_\w+\s+(\S+)/); if (m) return m[1].trim() === '1040' ? 'it' : 'en'; } catch (e) {}
+  return /^it/i.test(app.getLocale() || '') ? 'it' : 'en';
+}
+let LANG = 'it';
+const T = (it, en) => LANG === 'en' ? en : it;
 /* ---------- motore audio nativo ---------- */
 function enginePath() {
   const c = [path.join(process.resourcesPath || '', 'engine', 'RoomCurveEngine.exe'),
@@ -26,7 +36,7 @@ function enginePath() {
 }
 function startEngine() {
   const exe = enginePath();
-  if (!exe) { send('engine', { ev: 'error', msg: 'Motore audio non trovato (RoomCurveEngine.exe)' }); return; }
+  if (!exe) { send('engine', { ev: 'error', msg: T('Motore audio non trovato (RoomCurveEngine.exe)', 'Audio engine not found (RoomCurveEngine.exe)') }); return; }
   eng = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   engBuf = '';
   eng.stdout.on('data', d => {
@@ -59,26 +69,30 @@ function createWindow() {
   win.on('close', e => {
     if (quitting) return;
     e.preventDefault(); win.hide();
-    if (tray && !app.__notified) { app.__notified = true; tray.displayBalloon && tray.displayBalloon({ title: 'RoomCurve', content: 'La correzione audio resta attiva qui. Clic sull\'icona per riaprire.' }); }
+    if (tray && !app.__notified) { app.__notified = true; tray.displayBalloon && tray.displayBalloon({ title: 'RoomCurve', content: T('La correzione audio resta attiva qui. Clic sull\'icona per riaprire.', 'The audio correction keeps running here. Click the icon to reopen.') }); }
   });
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F12' && i.control) win.webContents.toggleDevTools(); });
   win.webContents.on('console-message', (e, level, msg) => { if (level >= 3) log('[console] ' + msg); });
+}
+function trayMenu() {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: T('Apri RoomCurve', 'Open RoomCurve'), click: () => { win.show(); win.focus(); } },
+    { label: T('DSP acceso / spento', 'DSP on / off'), click: () => send('tray', 'toggle-dsp') },
+    { type: 'separator' },
+    { label: T('Esci (ferma la correzione)', 'Exit (stops the correction)'), click: () => { quitting = true; app.quit(); } }
+  ]));
 }
 function createTray() {
   const img = nativeImage.createFromPath(path.join(__dirname, 'app', 'icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(img);
   tray.setToolTip('RoomCurve');
-  const menu = Menu.buildFromTemplate([
-    { label: 'Apri RoomCurve', click: () => { win.show(); win.focus(); } },
-    { label: 'DSP acceso / spento', click: () => send('tray', 'toggle-dsp') },
-    { type: 'separator' },
-    { label: 'Esci (ferma la correzione)', click: () => { quitting = true; app.quit(); } }
-  ]);
-  tray.setContextMenu(menu);
+  trayMenu();
   tray.on('click', () => { win.show(); win.focus(); });
 }
 
 app.whenReady().then(() => {
+  LANG = readLang();
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'speaker-selection', 'audioCapture'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ['media', 'speaker-selection', 'audioCapture'].includes(perm));
   createWindow(); createTray(); startEngine();
@@ -88,6 +102,8 @@ app.on('before-quit', () => { quitting = true; engWanted = false; try { engineCm
 app.on('window-all-closed', () => {});
 
 /* ---------- IPC ---------- */
+ipcMain.on('get-lang', e => { e.returnValue = LANG; });
+ipcMain.on('set-lang', (e, l) => { if (l !== 'it' && l !== 'en') return; LANG = l; try { fs.mkdirSync(userDir(), { recursive: true }); fs.writeFileSync(langFile(), l); } catch (err) {} trayMenu(); });
 ipcMain.handle('engine-cmd', (e, o) => engineCmd(o));
 ipcMain.handle('cfg-load', () => { try { return fs.readFileSync(cfgFile(), 'utf8'); } catch (e) { return null; } });
 ipcMain.handle('cfg-save', (e, s) => {
@@ -106,7 +122,7 @@ ipcMain.handle('text-save', async (e, name, text) => {
   fs.writeFileSync(r.filePath, text); return r.filePath;
 });
 ipcMain.handle('text-open', async (e, exts) => {
-  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: 'Tutti i file', extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: T('Tutti i file', 'All files'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   try { return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8') }; } catch (err) { return null; }
 });
@@ -122,7 +138,7 @@ ipcMain.handle('open-url', (e, u) => { if (/^https:\/\//.test(u)) shell.openExte
 ipcMain.handle('import-cinema', () => {
   const src = path.join(app.getPath('appData'), 'Cinema');
   let cfg = null;
-  try { cfg = fs.readFileSync(path.join(src, 'cabina-config.json'), 'utf8'); } catch (e) { return { ok: false, msg: 'Non trovo la configurazione di Cinema in ' + src }; }
+  try { cfg = fs.readFileSync(path.join(src, 'cabina-config.json'), 'utf8'); } catch (e) { return { ok: false, msg: T('Non trovo la configurazione di Cinema in ', 'Cinema configuration not found in ') + src }; }
   let n = 0;
   try {
     const sd = path.join(src, 'dati'), dd = path.join(userDir(), 'dati');

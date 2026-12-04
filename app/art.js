@@ -62,6 +62,7 @@
   }
   function ptName(p) {
     const [x, y, z] = p, a = [];
+    if (window.RC_LANG === 'en') { if (!x && !y && !z) return 'Centre (main seat)'; const b = [y < 0 ? 'Front' : y > 0 ? 'Back' : 'Centre']; if (z) b.push(z > 0 ? 'high' : 'low'); if (x) b.push((Math.abs(x) >= 0.75 ? 'far ' : '') + (x < 0 ? 'left' : 'right')); return b.join(' '); }
     if (!x && !y && !z) return 'Centro (posto principale)';
     a.push(y < 0 ? 'Davanti' : y > 0 ? 'Dietro' : 'Al centro');
     if (z) a.push(z > 0 ? 'in alto' : 'in basso');
