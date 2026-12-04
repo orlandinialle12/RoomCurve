@@ -1,0 +1,304 @@
+// RoomCurve - blocchi di elaborazione: biquad, ritardo, FIR a blocchi (FFT), compressore/limitatore, grafo completo.
+// Tutti i calcoli in double; i coefficienti dei filtri arrivano già calcolati dall'interfaccia (stesse formule di Web Audio).
+namespace RoomCurve;
+
+public sealed class Biquad
+{
+    double b0, b1, b2, a1, a2, z1, z2;
+    public Biquad(double[] c) { b0 = c[0]; b1 = c[1]; b2 = c[2]; a1 = c[4]; a2 = c[5]; }
+    public void Set(double[] c) { b0 = c[0]; b1 = c[1]; b2 = c[2]; a1 = c[4]; a2 = c[5]; }
+    public void Process(double[] x, int n)
+    {
+        double s1 = z1, s2 = z2;
+        for (int i = 0; i < n; i++)
+        {
+            double v = x[i];
+            double y = b0 * v + s1;
+            s1 = b1 * v - a1 * y + s2;
+            s2 = b2 * v - a2 * y;
+            x[i] = y;
+        }
+        // evita numeri denormali (rallentano molto la CPU) quando arriva silenzio
+        if (Math.Abs(s1) < 1e-25) s1 = 0;
+        if (Math.Abs(s2) < 1e-25) s2 = 0;
+        z1 = s1; z2 = s2;
+    }
+}
+
+public sealed class Chain
+{
+    public readonly List<Biquad> Items = new();
+    public static Chain From(double[][] coefs)
+    {
+        var c = new Chain();
+        if (coefs != null) foreach (var q in coefs) if (q != null && q.Length >= 6) c.Items.Add(new Biquad(q));
+        return c;
+    }
+    public void Process(double[] x, int n) { foreach (var b in Items) b.Process(x, n); }
+}
+
+public sealed class DelayLine
+{
+    double[] buf = new double[1]; int w; int delay;
+    public void SetDelay(int samples)
+    {
+        samples = Math.Clamp(samples, 0, 48000 * 2);
+        if (samples + 1 > buf.Length) { var nb = new double[NextPow2(samples + 4096)]; buf = nb; w = 0; }
+        delay = samples;
+    }
+    public void Process(double[] x, int n)
+    {
+        if (delay == 0) return;
+        int mask = buf.Length - 1;
+        for (int i = 0; i < n; i++)
+        {
+            buf[w] = x[i];
+            x[i] = buf[(w - delay) & mask];
+            w = (w + 1) & mask;
+        }
+    }
+    static int NextPow2(int v) { int p = 1; while (p < v) p <<= 1; return p; }
+}
+
+// FFT complessa radice-2, in place
+public sealed class Fft
+{
+    readonly int n; readonly double[] cos, sin; readonly int[] rev;
+    public Fft(int size)
+    {
+        n = size; cos = new double[n / 2]; sin = new double[n / 2]; rev = new int[n];
+        for (int i = 0; i < n / 2; i++) { cos[i] = Math.Cos(2 * Math.PI * i / n); sin[i] = -Math.Sin(2 * Math.PI * i / n); }
+        int bits = (int)Math.Log2(n);
+        for (int i = 0; i < n; i++) { int r = 0; for (int b = 0; b < bits; b++) if ((i & (1 << b)) != 0) r |= 1 << (bits - 1 - b); rev[i] = r; }
+    }
+    public void Run(double[] re, double[] im, bool inverse)
+    {
+        for (int i = 0; i < n; i++) { int j = rev[i]; if (j > i) { (re[i], re[j]) = (re[j], re[i]); (im[i], im[j]) = (im[j], im[i]); } }
+        for (int len = 2; len <= n; len <<= 1)
+        {
+            int half = len >> 1, step = n / len;
+            for (int i = 0; i < n; i += len)
+                for (int k = 0; k < half; k++)
+                {
+                    double wr = cos[k * step], wi = inverse ? -sin[k * step] : sin[k * step];
+                    int a = i + k, b = a + half;
+                    double tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+                    re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+                }
+        }
+        if (inverse) { double s = 1.0 / n; for (int i = 0; i < n; i++) { re[i] *= s; im[i] *= s; } }
+    }
+}
+
+// Convoluzione FIR a partizioni uniformi (overlap-save): latenza = un blocco, costo basso anche con 8192 coefficienti
+public sealed class PartConvolver
+{
+    readonly int B, N, P; readonly Fft fft;
+    readonly double[][] hRe, hIm;          // spettri delle partizioni del filtro
+    readonly double[][] xRe, xIm;          // spettri degli ultimi P blocchi di ingresso (buffer circolare)
+    readonly double[] inBuf, accRe, accIm, tRe, tIm;
+    int head;
+    public PartConvolver(float[] h, int block)
+    {
+        B = block; N = 2 * B; fft = new Fft(N);
+        P = Math.Max(1, (h.Length + B - 1) / B);
+        hRe = new double[P][]; hIm = new double[P][]; xRe = new double[P][]; xIm = new double[P][];
+        for (int p = 0; p < P; p++)
+        {
+            hRe[p] = new double[N]; hIm[p] = new double[N]; xRe[p] = new double[N]; xIm[p] = new double[N];
+            for (int i = 0; i < B && p * B + i < h.Length; i++) hRe[p][i] = h[p * B + i];
+            fft.Run(hRe[p], hIm[p], false);
+        }
+        inBuf = new double[N]; accRe = new double[N]; accIm = new double[N]; tRe = new double[N]; tIm = new double[N];
+    }
+    public void Process(double[] x, int n)
+    {
+        if (n != B) throw new InvalidOperationException("blocco FIR errato");
+        Array.Copy(inBuf, B, inBuf, 0, B);
+        Array.Copy(x, 0, inBuf, B, B);
+        head = (head + P - 1) % P;
+        var r = xRe[head]; var im = xIm[head];
+        Array.Copy(inBuf, r, N); Array.Clear(im, 0, N);
+        fft.Run(r, im, false);
+        Array.Clear(accRe, 0, N); Array.Clear(accIm, 0, N);
+        for (int p = 0; p < P; p++)
+        {
+            int s = (head + p) % P; var ar = xRe[s]; var ai = xIm[s]; var br = hRe[p]; var bi = hIm[p];
+            for (int i = 0; i < N; i++) { accRe[i] += ar[i] * br[i] - ai[i] * bi[i]; accIm[i] += ar[i] * bi[i] + ai[i] * br[i]; }
+        }
+        Array.Copy(accRe, tRe, N); Array.Copy(accIm, tIm, N);
+        fft.Run(tRe, tIm, true);
+        Array.Copy(tRe, B, x, 0, B);
+    }
+}
+
+// Compressore / limitatore semplice a picco (simile al DynamicsCompressor di Web Audio)
+public sealed class Dynamics
+{
+    readonly double thr, knee, ratio, att, rel; double env = 0;
+    public Dynamics(double thresholdDb, double kneeDb, double ratio, double attackS, double releaseS, double fs)
+    {
+        thr = thresholdDb; knee = kneeDb; this.ratio = ratio;
+        att = Math.Exp(-1.0 / (Math.Max(1e-4, attackS) * fs)); rel = Math.Exp(-1.0 / (Math.Max(1e-3, releaseS) * fs));
+    }
+    double GainDb(double inDb)
+    {
+        double over = inDb - thr;
+        if (knee > 0 && Math.Abs(over) <= knee / 2) return -(1 - 1 / ratio) * (over + knee / 2) * (over + knee / 2) / (2 * knee);
+        if (over <= 0) return 0;
+        return -(1 - 1 / ratio) * over;
+    }
+    public void Process(double[] x, int n)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            double a = Math.Abs(x[i]);
+            env = a > env ? att * env + (1 - att) * a : rel * env + (1 - rel) * a;
+            if (env < 1e-9) continue;
+            double gdb = GainDb(20 * Math.Log10(env));
+            if (gdb < 0) x[i] *= Math.Pow(10, gdb / 20);
+        }
+    }
+}
+
+// Configurazione inviata dall'interfaccia
+public sealed class GraphConfig
+{
+    public int Layout { get; set; } = 6;                 // canali usati: 6 (5.1) o 8 (7.1)
+    public bool Bypass { get; set; }
+    public string Upmix { get; set; } = "auto";          // off | on | auto
+    public double[][] MatPass { get; set; }              // [uscita][ingresso] 8x8
+    public double[][] MatUp { get; set; }                // matrice quando l'upmix è attivo
+    public double[][] UpPost { get; set; }               // filtro dei surround creati dall'upmix (biquad)
+    public double UpPostDelayMs { get; set; } = 12;
+    public bool BmOn { get; set; }
+    public double[][] BmHp { get; set; }                 // passa-alto dei principali
+    public double[][] BmLp { get; set; }                 // passa-basso verso il sub
+    public double[][] BmLfe { get; set; }                // passa-basso del canale LFE
+    public double BmSubGain { get; set; } = 1;
+    public ChannelConfig[] Ch { get; set; }
+    public bool Night { get; set; }
+    public bool LimOn { get; set; } = true;
+    public double LimCeilDb { get; set; } = -1;
+    public double MasterDb { get; set; }
+    public bool Mute { get; set; }
+}
+public sealed class ChannelConfig
+{
+    public double Gain { get; set; } = 1;                // lineare, già con fase invertita e muto/solo
+    public double DelayMs { get; set; }
+    public double[][] Peq { get; set; }
+    public string Fir { get; set; }                      // Float32 in base64 (opzionale)
+    public double[][] BmHp { get; set; }                 // incrocio di questo canale: passa-alto (null = quello generale)
+    public double[][] BmLp { get; set; }                 // incrocio di questo canale: passa-basso verso il sub (null = quello generale)
+    public bool Large { get; set; }                      // diffusore "grande": nessun taglio, niente bassi al sub
+}
+
+// Il grafo completo; Process lavora su blocchi fissi di B campioni
+public sealed class Graph
+{
+    public const int CH = 8;
+    public readonly int B; readonly double fs;
+    readonly GraphConfig cfg;
+    readonly double[][] mp, mu;
+    readonly double[][] work = new double[CH][], tmp = new double[CH][];
+    readonly Chain[] upPost = new Chain[CH]; readonly DelayLine[] upDelay = new DelayLine[CH];
+    readonly Chain[] bmHp = new Chain[CH], bmLp = new Chain[CH]; readonly bool[] large = new bool[CH]; readonly Chain bmLfe; readonly double[] bass;
+    readonly Chain[] peq = new Chain[CH]; readonly DelayLine[] delay = new DelayLine[CH];
+    readonly PartConvolver[] fir = new PartConvolver[CH];
+    readonly Dynamics[] night = new Dynamics[CH], lim = new Dynamics[CH];
+    readonly double[] gain = new double[CH];
+    public bool UpActive;
+    public double Master = 1;
+
+    public Graph(GraphConfig c, double fs, int block)
+    {
+        cfg = c; this.fs = fs; B = block;
+        for (int k = 0; k < CH; k++) { work[k] = new double[B]; tmp[k] = new double[B]; }
+        mp = Fix(c.MatPass); mu = Fix(c.MatUp ?? c.MatPass);
+        for (int k = 0; k < CH; k++)
+        {
+            upPost[k] = Chain.From(c.UpPost);
+            upDelay[k] = new DelayLine(); upDelay[k].SetDelay((int)Math.Round(c.UpPostDelayMs * fs / 1000));
+            var ch = c.Ch != null && k < c.Ch.Length ? c.Ch[k] : new ChannelConfig();
+            bmHp[k] = Chain.From(ch.BmHp ?? c.BmHp);
+            bmLp[k] = Chain.From(ch.BmLp ?? c.BmLp);
+            large[k] = ch.Large;
+            peq[k] = Chain.From(ch.Peq);
+            delay[k] = new DelayLine(); delay[k].SetDelay((int)Math.Round(ch.DelayMs * fs / 1000));
+            gain[k] = ch.Gain;
+            if (!string.IsNullOrEmpty(ch.Fir))
+            {
+                try
+                {
+                    var bytes = Convert.FromBase64String(ch.Fir); var h = new float[bytes.Length / 4];
+                    Buffer.BlockCopy(bytes, 0, h, 0, h.Length * 4);
+                    if (h.Length > 0) fir[k] = new PartConvolver(h, B);
+                }
+                catch { fir[k] = null; }
+            }
+            if (c.Night) night[k] = new Dynamics(-32, 12, 4, 0.01, 0.35, fs);
+            if (c.LimOn) lim[k] = new Dynamics(c.LimCeilDb, 0, 20, 0.001, 0.1, fs);
+        }
+        bmLfe = Chain.From(c.BmLfe); bass = new double[B];
+        Master = (c.Mute ? 0 : Math.Pow(10, c.MasterDb / 20));
+        UpActive = c.Upmix == "on";
+    }
+    static double[][] Fix(double[][] m)
+    {
+        var r = new double[CH][];
+        for (int k = 0; k < CH; k++) { r[k] = new double[CH]; if (m == null) r[k][k] = 1; else if (k < m.Length && m[k] != null) for (int i = 0; i < CH && i < m[k].Length; i++) r[k][i] = m[k][i]; }
+        return r;
+    }
+
+    // in: [8][B] canali in ordine Cinema (L R C LFE Ls Rs Lr Rr) -> out: [8][B]
+    public void Process(double[][] input, double[][] output)
+    {
+        int n = B, used = cfg.Layout >= 8 ? 8 : 6;
+        if (cfg.Bypass)
+        {
+            for (int k = 0; k < CH; k++) for (int i = 0; i < n; i++) output[k][i] = k < used ? input[k][i] * Master : 0;
+            if (used == 6) for (int i = 0; i < n; i++) { output[4][i] += input[6][i] * 0.7071 * Master; output[5][i] += input[7][i] * 0.7071 * Master; }
+            return;
+        }
+        var m = UpActive ? mu : mp;
+        // 1) matrice
+        for (int k = 0; k < CH; k++)
+        {
+            var w = work[k]; Array.Clear(w, 0, n);
+            if (k >= used) continue;
+            for (int j = 0; j < CH; j++) { double g = m[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) w[i] += g * x[i]; }
+            if (UpActive && k >= 4) { upDelay[k].Process(w, n); upPost[k].Process(w, n); }
+        }
+        // 2) gestione dei bassi
+        if (cfg.BmOn)
+        {
+            Array.Clear(bass, 0, n);
+            for (int k = 0; k < used; k++)
+            {
+                if (k == 3 || large[k]) continue;
+                var w = work[k]; var t = tmp[k];
+                Array.Copy(w, t, n);
+                bmLp[k].Process(t, n);                       // ogni canale ha il suo incrocio verso il sub
+                for (int i = 0; i < n; i++) bass[i] += t[i];
+                bmHp[k].Process(w, n);
+            }
+            var lfe = work[3]; bmLfe.Process(lfe, n);
+            for (int i = 0; i < n; i++) lfe[i] += bass[i] * cfg.BmSubGain;
+        }
+        // 3) catena di ogni canale
+        for (int k = 0; k < CH; k++)
+        {
+            var w = work[k]; var o = output[k];
+            if (k >= used) { Array.Clear(o, 0, n); continue; }
+            double g = gain[k] * Master;
+            for (int i = 0; i < n; i++) w[i] *= g;
+            delay[k].Process(w, n);
+            peq[k].Process(w, n);
+            fir[k]?.Process(w, n);
+            night[k]?.Process(w, n);
+            lim[k]?.Process(w, n);
+            Array.Copy(w, o, n);
+        }
+    }
+}

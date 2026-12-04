@@ -1,0 +1,355 @@
+/* RoomCurve - matematica della calibrazione sala (misure con sweep, analisi, curve, EQ automatica, FIR, allineamento sub) */
+(function (root) {
+  const DSP = (typeof module !== 'undefined' && module.exports) ? require('./dsp.js') : root.CinemaDSP;
+
+  /* ---------- FFT radix-2 in place ---------- */
+  function fft(re, im, inv) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+      if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = 2 * Math.PI / len * (inv ? 1 : -1), wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let k = 0; k < h; k++) {
+          const a = i + k, b = a + h, xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+          const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+        }
+      }
+    }
+    if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  }
+  const pow2 = n => { let p = 1; while (p < n) p <<= 1; return p; };
+
+  /* ---------- griglia logaritmica 20 Hz - 20 kHz a 1/48 di ottava ---------- */
+  const GRID = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 48)) GRID.push(f);
+  const LOG2 = Math.log2;
+
+  /* ---------- sweep esponenziale ---------- */
+  function makeSweep(fs, T, f1 = 18, f2 = 21000) {
+    const n = Math.round(fs * T), x = new Float32Array(n), L = T / Math.log(f2 / f1);
+    for (let i = 0; i < n; i++) { const t = i / fs; x[i] = Math.sin(2 * Math.PI * f1 * L * (Math.exp(t / L) - 1)); }
+    const fi = Math.round(fs * 0.02), fo = Math.round(fs * 0.05);
+    for (let i = 0; i < fi; i++) x[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fi);
+    for (let i = 0; i < fo; i++) x[n - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fo);
+    return x;
+  }
+
+  /* ---------- deconvoluzione: registrazione / sweep -> risposta all'impulso ---------- */
+  function deconvolve(rec, sweep, fs, f1 = 18, f2 = 21000) {
+    const N = pow2(rec.length + sweep.length);
+    const rr = new Float64Array(N), ri = new Float64Array(N), sr = new Float64Array(N), si = new Float64Array(N);
+    rr.set(rec); sr.set(sweep);
+    fft(rr, ri); fft(sr, si);
+    let maxP = 0; for (let k = 0; k <= N / 2; k++) { const p = sr[k] * sr[k] + si[k] * si[k]; if (p > maxP) maxP = p; }
+    for (let k = 0; k < N; k++) {
+      const fk = (k <= N / 2 ? k : N - k) * fs / N;
+      const p = sr[k] * sr[k] + si[k] * si[k];
+      const eps = maxP * (fk < f1 || fk > f2 ? 1e-2 : 1e-6);
+      const a = rr[k], b = ri[k], c = sr[k], d = si[k];
+      rr[k] = (a * c + b * d) / (p + eps); ri[k] = (b * c - a * d) / (p + eps);
+    }
+    fft(rr, ri, true);
+    return Float32Array.from(rr.subarray(0, Math.min(N, rec.length)));
+  }
+
+  /* ---------- analisi della risposta all'impulso ---------- */
+  function peakIndex(ir, from = 0, to = ir.length) {
+    let m = 0, k = from; for (let i = from; i < to; i++) { const v = Math.abs(ir[i]); if (v > m) { m = v; k = i; } } return { k, m };
+  }
+  function onset(ir, fs) {
+    const { k, m } = peakIndex(ir);
+    const lim = Math.max(0, k - Math.round(fs * 0.01));
+    let o = k; for (let i = k; i >= lim; i--) if (Math.abs(ir[i]) > m * 0.2) o = i;
+    return { onset: o, peak: k, amp: m };
+  }
+  // risposta complessa sulla griglia, con finestra che parte da 'start' (comune a tutti i canali di una posizione)
+  function response(ir, fs, start, winMs = 300) {
+    const L = Math.min(ir.length - start, Math.round(fs * winMs / 1000));
+    const N = pow2(Math.max(L, fs / 2));
+    const re = new Float64Array(N), im = new Float64Array(N);
+    const fadeIn = Math.round(fs * 0.001), fadeOut = Math.round(L * 0.25);
+    for (let i = 0; i < L; i++) {
+      let w = 1;
+      if (i < fadeIn) w = 0.5 - 0.5 * Math.cos(Math.PI * i / fadeIn);
+      if (i > L - fadeOut) w = 0.5 + 0.5 * Math.cos(Math.PI * (i - (L - fadeOut)) / fadeOut);
+      re[i] = (ir[start + i] || 0) * w;
+    }
+    fft(re, im);
+    const mag = [], cr = [], ci = [];
+    for (const f of GRID) {
+      const x = f * N / fs, i0 = Math.floor(x), t = x - i0;
+      const a = re[i0] * (1 - t) + re[i0 + 1] * t, b = im[i0] * (1 - t) + im[i0 + 1] * t;
+      cr.push(a); ci.push(b); mag.push(10 * Math.log10(a * a + b * b + 1e-24));
+    }
+    return { mag, re: cr, im: ci };
+  }
+  // smussamento a frazioni di ottava (in potenza)
+  function smooth(mag, frac) {
+    const w = Math.max(1, Math.round(48 / frac / 2)), out = [];
+    for (let i = 0; i < mag.length; i++) {
+      let s = 0, n = 0;
+      for (let j = Math.max(0, i - w); j <= Math.min(mag.length - 1, i + w); j++) { s += Math.pow(10, mag[j] / 10); n++; }
+      out.push(10 * Math.log10(s / n));
+    }
+    return out;
+  }
+  // media di più posizioni (potenza), la prima posizione pesa di più
+  function average(list, firstWeight = 2) {
+    if (!list.length) return [];
+    return GRID.map((_, i) => { let s = 0, w = 0; list.forEach((m, k) => { const q = k === 0 ? firstWeight : 1; s += q * Math.pow(10, m[i] / 10); w += q; }); return 10 * Math.log10(s / w); });
+  }
+  const bandMean = (mag, f1, f2) => { let s = 0, n = 0; GRID.forEach((f, i) => { if (f >= f1 && f <= f2) { s += mag[i]; n++; } }); return n ? s / n : 0; };
+
+  /* ---------- file di calibrazione del microfono (UMIK-1, REW) ---------- */
+  function parseCal(text) {
+    const pts = []; let sens = null, serial = '';
+    for (const line of String(text).split(/\r?\n/)) {
+      const s = /Sens\s*Factor\s*=\s*([-\d.]+)/i.exec(line); if (s) sens = parseFloat(s[1]);
+      const n = /SERNO:\s*(\S+)/i.exec(line); if (n) serial = n[1].replace(/[",]/g, '');
+      const m = /^\s*([\d.]+(?:e[-+]?\d+)?)[\s,;]+([-\d.]+(?:e[-+]?\d+)?)/i.exec(line);
+      if (m && !/[a-df-z]/i.test(line.replace(/e[-+]?\d/gi, ''))) { const f = parseFloat(m[1]), d = parseFloat(m[2]); if (f > 0 && isFinite(d)) pts.push([f, d]); }
+    }
+    pts.sort((a, b) => a[0] - b[0]);
+    return { pts, sens, serial };
+  }
+  function interpLog(pts, f) {
+    if (!pts || !pts.length) return 0;
+    if (f <= pts[0][0]) return pts[0][1];
+    if (f >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+    let lo = 0, hi = pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m][0] <= f) lo = m; else hi = m; }
+    const t = (LOG2(f) - LOG2(pts[lo][0])) / (LOG2(pts[hi][0]) - LOG2(pts[lo][0]));
+    return pts[lo][1] + t * (pts[hi][1] - pts[lo][1]);
+  }
+
+  /* ---------- curve obiettivo (definite da punti, modificabili trascinandoli) ---------- */
+  // Curva X SMPTE ST 202 / ISO 2969: piatta fino a 2 kHz, poi -3 dB/ottava (-7 dB a 10 kHz, -9 dB a 16 kHz)
+  const TARGETS = {
+    x: { name: 'Curva X SMPTE ST 202 (riferimento delle sale cinema)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
+    xs: { name: 'Curva X per sale piccole (ST 202, -1,5 dB/ott.)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -3.5], [20000, -5]] },
+    xh: { name: 'Curva X con bassi da casa (+5 dB)', pts: [[20, 5], [60, 4], [150, 1], [300, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
+    home: { name: 'Home theater (bassi caldi, alti morbidi)', pts: [[20, 6], [60, 5.5], [150, 2], [300, 0], [1000, -0.5], [20000, -6]] },
+    flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] }
+  };
+  const targetPts = id => (TARGETS[id] || TARGETS.x).pts.map(([f, db]) => ({ f, db }));
+  // id = nome della curva, custom = punti [{f,db}] (se presenti hanno la precedenza)
+  function target(id, custom, f) {
+    const pts = custom && custom.length ? custom.map(p => [p.f, p.db]) : (TARGETS[id] || TARGETS.x).pts;
+    return interpLog(pts.slice().sort((a, b) => a[0] - b[0]), f);
+  }
+
+  /* ---------- EQ parametrica automatica ---------- */
+  function autoPEQ(meas, opts) {
+    const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 12;
+    const sm = smooth(meas, 6);
+    const tgt = GRID.map(f => target(opts.target, opts.custom, f));
+    const ref = opts.isSub ? [40, 100] : [300, 2000];
+    const off = bandMean(sm, ref[0], ref[1]) - bandMean(tgt, ref[0], ref[1]);
+    const T = tgt.map(v => v + off);
+    // limiti naturali del diffusore: niente correzione dove il diffusore non arriva
+    let lo = opts.fmin || 20, hi = opts.fmax || 20000;
+    if (opts.fixedRange) { /* tende impostate a mano: nessun rilevamento automatico */ }
+    else if (!opts.isSub) {
+      for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0; for (let j = i - 48; j <= i; j++) d += sm[j] - T[j]; if (d / 49 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
+      for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length; i++) if (sm[i] < T[i] - 8) { hi = Math.min(hi, GRID[i] / 1.12); break; }
+    } else if (opts.isSub) { hi = Math.min(hi, opts.subMax || 160); for (let i = GRID.findIndex(f => f >= 50); i > 24; i--) { let d = 0; for (let j = i - 24; j <= i; j++) d += sm[j] - T[j]; if (d / 25 < -8) { lo = Math.max(lo, GRID[i] * 1.12); break; } } }
+    const inR = GRID.map(f => f >= lo && f <= hi);
+    const filters = [];
+    const err = () => { const h = DSP.peqResponse(filters, GRID, fs); return sm.map((v, i) => v + h[i] - T[i]); };
+    const cost = () => { const e = err(); let s = 0; e.forEach((v, i) => { if (inR[i]) s += (v > 0 ? v : v * 0.6) ** 2; }); return s; };
+    for (let it = 0; it < maxF; it++) {
+      const e = err();
+      let bi = -1, bv = 0;
+      e.forEach((v, i) => { if (!inR[i]) return; const w = v > 0 ? v : v * 0.6; if (Math.abs(w) > Math.abs(bv)) { bv = w; bi = i; } });
+      if (bi < 0 || Math.abs(e[bi]) < (opts.tol || 1)) break;
+      const sgn = Math.sign(e[bi]), half = Math.abs(e[bi]) / 2;
+      let a = bi, b = bi; while (a > 0 && sgn * e[a] > half) a--; while (b < GRID.length - 1 && sgn * e[b] > half) b++;
+      const bw = Math.max(1 / 24, (b - a) / 48);
+      if (sgn < 0 && bw < 1 / 3) { inR[bi] = false; continue; } // buchi stretti: non si riempiono
+      const r = Math.pow(2, bw);
+      const f = { on: true, type: 'peaking', f: Math.round(GRID[bi] * 10) / 10, g: Math.max(-maxCut, Math.min(maxBoost, -e[bi])), q: Math.max(0.5, Math.min(GRID[bi] < 300 ? 12 : 6, Math.sqrt(r) / (r - 1))) };
+      filters.push(f);
+      // affinamento: piccoli passi su guadagno, frequenza e Q
+      for (let pass = 0; pass < 3; pass++) for (const x of filters) for (const [k, steps] of [['g', [0.5, -0.5]], ['f', [1.03, 0.97]], ['q', [1.15, 0.87]]]) {
+        let best = cost();
+        for (const s of steps) {
+          const old = x[k]; x[k] = k === 'g' ? Math.max(-maxCut, Math.min(maxBoost, old + s)) : old * s;
+          if (k === 'q') x[k] = Math.max(0.4, Math.min(15, x[k]));
+          const c = cost(); if (c < best - 1e-6) best = c; else x[k] = old;
+        }
+      }
+    }
+    filters.forEach(x => { x.f = Math.round(x.f * 10) / 10; x.g = Math.round(x.g * 10) / 10; x.q = Math.round(x.q * 100) / 100; });
+    const pred = DSP.peqResponse(filters, GRID, fs).map((v, i) => sm[i] + v);
+    return { filters, target: T, smoothed: sm, predicted: pred, range: [lo, hi], offset: off };
+  }
+
+  /* ---------- FIR a fase minima per la correzione ---------- */
+  function designFIR(meas, opts) {
+    const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
+    const peq = autoPEQ(meas, { ...opts, maxFilters: 0 });
+    const lo = peq.range[0], hi = peq.range[1];
+    const sm = smooth(meas, opts.isSub ? 3 : 6);
+    // correzione desiderata sulla griglia, sfumata ai bordi dell'intervallo
+    const C = GRID.map((f, i) => {
+      let c = Math.max(-maxCut, Math.min(maxBoost, peq.target[i] - sm[i]));
+      const fadeLo = Math.min(1, Math.max(0, LOG2(f / lo) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
+      return c * Math.min(fadeLo, fadeHi);
+    });
+    const N = 4 * pow2(taps);
+    const lr = new Float64Array(N), li = new Float64Array(N);
+    for (let k = 0; k <= N / 2; k++) {
+      const f = Math.max(GRID[0], Math.min(GRID[GRID.length - 1], k * fs / N));
+      const db = interpLog(GRID.map((g, i) => [g, C[i]]), f);
+      lr[k] = db / 20 * Math.LN10; if (k > 0 && k < N / 2) lr[N - k] = lr[k];
+    }
+    fft(lr, li, true); // cepstro reale
+    for (let n = 1; n < N / 2; n++) { lr[n] *= 2; li[n] *= 2; }
+    for (let n = N / 2 + 1; n < N; n++) { lr[n] = 0; li[n] = 0; }
+    fft(lr, li);
+    for (let k = 0; k < N; k++) { const m = Math.exp(lr[k]); const re = m * Math.cos(li[k]), im = m * Math.sin(li[k]); lr[k] = re; li[k] = im; }
+    fft(lr, li, true);
+    const h = new Float32Array(taps), fo = Math.round(taps * 0.2);
+    for (let n = 0; n < taps; n++) { let w = 1; if (n > taps - fo) w = 0.5 + 0.5 * Math.cos(Math.PI * (n - (taps - fo)) / fo); h[n] = lr[n] * w; }
+    const pred = sm.map((v, i) => v + C[i]);
+    return { fir: h, correction: C, target: peq.target, smoothed: sm, predicted: pred, range: [lo, hi] };
+  }
+
+  /* ---------- allineamento subwoofer / principali al crossover ---------- */
+  function lr4H(type, fc, f, fs) {
+    const c = DSP.biquadCoefs(type, fc, DSP.BW_DB, 0, fs);
+    const [a, b] = DSP.biquadH(c, f, fs);
+    return [a * a - b * b, 2 * a * b];
+  }
+  function alignSub(main, sub, opts) {
+    const fs = opts.fs || 48000, xo = opts.xover || 80, bm = !!opts.bm;
+    const idx = GRID.map((f, i) => i).filter(i => GRID[i] >= xo / 2 && GRID[i] <= xo * 2);
+    let best = { d: 0, inv: false, e: -1 };
+    const ev = (d, inv) => {
+      let s = 0;
+      for (const i of idx) {
+        const f = GRID[i];
+        let [mr, mi] = [main.re[i], main.im[i]], [sr, si] = [sub.re[i], sub.im[i]];
+        if (bm) { const [hr, hi] = lr4H('highpass', xo, f, fs), [lr, li] = lr4H('lowpass', xo, f, fs); [mr, mi] = [mr * hr - mi * hi, mr * hi + mi * hr]; [sr, si] = [sr * lr - si * li, sr * li + si * lr]; }
+        const ph = -2 * Math.PI * f * d / 1000, cr = Math.cos(ph), ci = Math.sin(ph), g = inv ? -1 : 1;
+        const tr = g * (sr * cr - si * ci), ti = g * (sr * ci + si * cr);
+        s += (mr + tr) ** 2 + (mi + ti) ** 2;
+      }
+      return s / idx.length;
+    };
+    for (let d = -10; d <= 10.001; d += 0.1) for (const inv of [false, true]) { const e = ev(d, inv); if (e > best.e) best = { d: Math.round(d * 10) / 10, inv, e }; }
+    const zero = ev(0, false);
+    return { delayMs: best.d, invert: best.inv, gainDb: 10 * Math.log10(best.e / Math.max(zero, 1e-30)) };
+  }
+
+
+  /* ---------- allineamento del sub su tutti i punti (come un "controllo dei bassi"):
+     cerca ritardo e polarità del sub che rendono la somma con i diffusori principali più forte e più uniforme
+     intorno all'incrocio, mediando su tutte le posizioni misurate e su più canali principali. ---------- */
+  function alignSubMulti(list, opts) {
+    // list: [{main:{re,im}, sub:{re,im}, w, shiftMs}] (shiftMs = ritardo DSP del canale principale rispetto al sub di base)
+    const fs = opts.fs || 48000, xo = opts.xover || 80, bm = !!opts.bm;
+    const idx = GRID.map((f, i) => i).filter(i => GRID[i] >= xo / 2 && GRID[i] <= xo * 2);
+    const H = idx.map(i => { const f = GRID[i]; return bm ? [lr4H('highpass', xo, f, fs), lr4H('lowpass', xo, f, fs)] : [[1, 0], [1, 0]]; });
+    const score = (d, inv) => {
+      let sum = 0, sum2 = 0, n = 0, wt = 0;
+      for (const it of list) {
+        const w = it.w || 1;
+        for (let j = 0; j < idx.length; j++) {
+          const i = idx[j], f = GRID[i], [[hr, hi], [lr, li]] = H[j];
+          let mr = it.main.re[i], mi = it.main.im[i], sr = it.sub.re[i], si = it.sub.im[i];
+          const pm = -2 * Math.PI * f * (it.shiftMs || 0) / 1000, cm = Math.cos(pm), sm = Math.sin(pm);
+          [mr, mi] = [mr * cm - mi * sm, mr * sm + mi * cm];
+          [mr, mi] = [mr * hr - mi * hi, mr * hi + mi * hr]; [sr, si] = [sr * lr - si * li, sr * li + si * lr];
+          const ps = -2 * Math.PI * f * d / 1000, cs = Math.cos(ps), ss = Math.sin(ps), g = inv ? -1 : 1;
+          const tr = g * (sr * cs - si * ss), ti = g * (sr * ss + si * cs);
+          const db = 10 * Math.log10((mr + tr) ** 2 + (mi + ti) ** 2 + 1e-30);
+          sum += w * db; sum2 += w * db * db; wt += w; n++;
+        }
+      }
+      const mean = sum / wt, sd = Math.sqrt(Math.max(0, sum2 / wt - mean * mean));
+      return { s: mean - 0.6 * sd, mean, sd };
+    };
+    let best = { d: 0, inv: false, s: -1e9 };
+    for (let d = -12; d <= 12.001; d += 0.1) for (const inv of [false, true]) { const r = score(d, inv); if (r.s > best.s) best = { d: Math.round(d * 10) / 10, inv, ...r }; }
+    const zero = score(0, false);
+    return { delayMs: best.d, invert: best.inv, gainDb: best.mean - zero.mean, spreadDb: best.sd, spreadBefore: zero.sd };
+  }
+
+  /* ---------- dispersione tra le posizioni (min/max) ---------- */
+  function spread(list, frac = 6) {
+    const sm = list.map(m => smooth(m, frac));
+    return { lo: GRID.map((_, i) => Math.min(...sm.map(m => m[i]))), hi: GRID.map((_, i) => Math.max(...sm.map(m => m[i]))) };
+  }
+  /* ---------- risposte all'impulso salvate in base64 (Float32) ---------- */
+  function irEnc(a) { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return (typeof btoa !== 'undefined' ? btoa(s) : Buffer.from(s, 'binary').toString('base64')); }
+  function irDec(s) { const b = typeof atob !== 'undefined' ? atob(s) : Buffer.from(s, 'base64').toString('binary'); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); }
+  /* ---------- convoluzione veloce ---------- */
+  function convolve(a, b, outLen) {
+    const n = outLen || (a.length + b.length - 1), N = pow2(a.length + b.length);
+    const ar = new Float64Array(N), ai = new Float64Array(N), br = new Float64Array(N), bi = new Float64Array(N);
+    ar.set(a); br.set(b); fft(ar, ai); fft(br, bi);
+    for (let k = 0; k < N; k++) { const r = ar[k] * br[k] - ai[k] * bi[k], i = ar[k] * bi[k] + ai[k] * br[k]; ar[k] = r; ai[k] = i; }
+    fft(ar, ai, true); return Float32Array.from(ar.subarray(0, n));
+  }
+  // risposta al gradino normalizzata (per il grafico nel tempo)
+  function stepResp(ir, fs, ms = 60, preMs = 5) {
+    const { onset: o } = onset(ir, fs); const a = Math.max(0, o - Math.round(fs * preMs / 1000)), b = Math.min(ir.length, a + Math.round(fs * ms / 1000));
+    const st = []; let s = 0; for (let i = a; i < b; i++) { s += ir[i]; st.push(s); }
+    const m = Math.max(1e-12, ...st.map(Math.abs)); const imp = []; let mi = 1e-12; for (let i = a; i < b; i++) mi = Math.max(mi, Math.abs(ir[i])); for (let i = a; i < b; i++) imp.push(ir[i] / mi);
+    return { step: st.map(v => v / m), imp, t0: (a - o) / fs * 1000, dt: 1000 / fs };
+  }
+
+  /* ---------- correzione a fase mista (magnitudine e fase): magnitudine + fase in eccesso alle basse frequenze ----------
+     irs: risposte all'impulso dello stesso canale nelle varie posizioni, w: pesi.
+     Restituisce un FIR = (FIR a fase minima della magnitudine) * (passa-tutto che raddrizza la fase in eccesso sotto fMix),
+     con un ritardo fisso 'pre' uguale per tutti i canali. */
+  function designMixed(meas, irs, w, opts) {
+    const fs = opts.fs || 48000, taps = opts.taps || 16384, pre = opts.pre || 1024, fMix = opts.fMix || 350, maxGd = (opts.maxGdMs || 15) / 1000;
+    const mp = designFIR(meas, { ...opts, taps: Math.min(8192, taps / 2) });
+    const N = 4 * pow2(taps);
+    // media complessa delle posizioni, ciascuna allineata al proprio arrivo
+    const avR = new Float64Array(N), avI = new Float64Array(N); let wt = 0;
+    irs.forEach((ir, j) => {
+      if (!ir) return; const { onset: o } = onset(ir, fs); const a = Math.max(0, o - Math.round(fs * 0.001));
+      const L = Math.min(ir.length - a, Math.round(fs * 0.5)), re = new Float64Array(N), im = new Float64Array(N);
+      for (let i = 0; i < L; i++) { const fo = i > L * 0.7 ? 0.5 + 0.5 * Math.cos(Math.PI * (i - L * 0.7) / (L * 0.3)) : 1; re[i] = ir[a + i] * fo; }
+      fft(re, im); const q = w[j] || 1; for (let k = 0; k < N; k++) { avR[k] += q * re[k]; avI[k] += q * im[k]; } wt += q;
+    });
+    if (!wt) return { ...mp, mixed: false, pre: 0 };
+    // fase minima della media (cepstro)
+    const cr = new Float64Array(N), ci = new Float64Array(N);
+    for (let k = 0; k < N; k++) cr[k] = Math.log(Math.sqrt(avR[k] * avR[k] + avI[k] * avI[k]) / wt + 1e-12);
+    fft(cr, ci, true); for (let n = 1; n < N / 2; n++) { cr[n] *= 2; ci[n] *= 2; } for (let n = N / 2 + 1; n < N; n++) { cr[n] = 0; ci[n] = 0; } fft(cr, ci);
+    // fase in eccesso srotolata, ritardo di gruppo lisciato e limitato
+    const K = Math.floor(N / 2), dw = 2 * Math.PI * fs / N; const ex = new Float64Array(K + 1); let prev = 0, acc = 0;
+    for (let k = 0; k <= K; k++) { let p = Math.atan2(avI[k], avR[k]) - ci[k]; let d = p - prev; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); acc += d; prev = p; ex[k] = acc; }
+    const gd = new Float64Array(K + 1); for (let k = 1; k <= K; k++) gd[k] = -(ex[k] - ex[k - 1]) / dw;
+    const gs = new Float64Array(K + 1);
+    for (let k = 1; k <= K; k++) { const f = k * fs / N; const h = Math.max(1, Math.round(k * (Math.pow(2, 1 / 6) - 1))); let s = 0, c = 0; for (let j = Math.max(1, k - h); j <= Math.min(K, k + h); j++) { s += gd[j]; c++; } gs[k] = s / c; }
+    const ref = (() => { let s = 0, c = 0; for (let k = 1; k <= K; k++) { const f = k * fs / N; if (f >= fMix && f < fMix * 1.5) { s += gs[k]; c++; } } return c ? s / c : 0; })();
+    const ph = new Float64Array(K + 1); let phi = 0;
+    for (let k = 1; k <= K; k++) {
+      const f = k * fs / N; let fade = f < 15 ? 0 : f < 20 ? (f - 15) / 5 : f <= fMix ? 1 : f < fMix * 1.5 ? 0.5 + 0.5 * Math.cos(Math.PI * (f - fMix) / (fMix * 0.5)) : 0;
+      const g = Math.max(-maxGd, Math.min(maxGd, gs[k] - ref)) * fade; phi += g * dw; ph[k] = phi; // correzione = opposto del ritardo in eccesso
+    }
+    // passa-tutto con ritardo 'pre'
+    const ar = new Float64Array(N), ai = new Float64Array(N);
+    for (let k = 0; k <= K; k++) { const p = ph[k] - k * dw * pre / fs; ar[k] = Math.cos(p); ai[k] = Math.sin(p); if (k > 0 && k < K) { ar[N - k] = ar[k]; ai[N - k] = -ai[k]; } }
+    fft(ar, ai, true);
+    const apL = Math.min(taps, N), ap = new Float32Array(apL), fo = Math.round(apL * 0.15);
+    for (let n = 0; n < apL; n++) { let wv = 1; if (n > apL - fo) wv = 0.5 + 0.5 * Math.cos(Math.PI * (n - (apL - fo)) / fo); ap[n] = ar[n] * wv; }
+    const fir = convolve(mp.fir, ap, taps);
+    const fo2 = Math.round(taps * 0.05); for (let n = taps - fo2; n < taps; n++) fir[n] *= 0.5 + 0.5 * Math.cos(Math.PI * (n - (taps - fo2)) / fo2);
+    return { ...mp, fir, mixed: true, pre };
+  }
+  // FIR a fase minima con un ritardo fisso (per allineare i canali senza correzione di fase al ritardo della fase mista)
+  function delayFir(h, pre, taps) { const o = new Float32Array(taps); for (let i = 0; i < h.length && i + pre < taps; i++) o[i + pre] = h[i]; return o; }
+
+  const api = { fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CinemaCal = api;
+})(typeof window !== 'undefined' ? window : globalThis);

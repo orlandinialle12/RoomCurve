@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoomCurve</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="dspapp.css">
+</head><body>
+<header class="top">
+  <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Preset</dt><dd id="iDsp">—</dd></dl>
+  <div class="pill" id="pill"><span class="led" id="onair"></span><div><b id="pSt">Spento</b><span id="pSub">Correzione non attiva</span></div></div>
+  <div class="fader"><span>Volume</span><button data-a="v-dn" aria-label="Abbassa">−</button><output class="tc" id="vv">0.0 dB</output><button data-a="v-up" aria-label="Alza">+</button><button data-a="mute" id="bMute">Muto</button></div>
+</header>
+<div class="wrap">
+<nav class="side" id="nav"></nav>
+<main>
+
+<section class="view" id="v-motore"><div class="ovg2">
+  <div class="panel"><h3>Correzione dell'audio del PC</h3>
+    <p class="note" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
+    <label class="lbl" for="eIn">Sorgente: scheda virtuale (es. CABLE Input)</label>
+    <select id="eIn"></select>
+    <label class="lbl" for="eOut">Uscita: scheda audio vera (multicanale, collegata all'impianto)</label>
+    <select id="eOut"></select>
+    <div class="row"><button class="big" data-a="eng-start" id="bEng">Avvia la correzione</button><button data-a="dev-ref">Aggiorna schede</button></div>
+    <label class="chk"><input type="checkbox" id="eAuto"> Avvia la correzione da sola all'apertura</label>
+    <p class="note" id="eMsg"></p>
+  </div>
+  <div class="panel"><h3>Impianto e contenuti stereo</h3>
+    <label class="lbl">Impianto</label>
+    <div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div>
+    <label class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</label>
+    <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">Converti in 5.1</button></div>
+    <p class="note">"Converti in 5.1" si attiva solo quando arriva un audio stereo: i film già in 5.1/7.1 restano come sono.</p>
+    <label class="lbl">DSP</label>
+    <div class="row" style="margin:0"><button data-a="dsp-on" id="bDsp">DSP attivo</button><button data-a="night" id="bNight">Modalità notte</button></div>
+    <h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl>
+  </div>
+  <div class="panel"><h3>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>stereo → 5.1</span></h3><div class="met" data-met="in"></div></div>
+  <div class="panel"><h3>Uscita (verso la scheda audio, dopo il DSP)</h3><div class="met" data-met="out"></div>
+    <h3 class="sp">Prova canali · rumore rosa −20 dBFS</h3>
+    <div class="row" id="tBtns" style="margin:0"></div>
+    <div class="row"><button data-a="tcyc" id="bCyc">Ciclo automatico</button><button data-a="tstop">Ferma</button></div>
+    <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP.</p>
+  </div>
+</div></section>
+
+<section class="view" id="v-dsp"><div id="dspView"></div></section>
+<section class="view" id="v-calibrazione"><div id="calView"></div></section>
+<section class="view" id="v-rta"><div id="rtaView"></div></section>
+
+<section class="view" id="v-guida"><div class="panel guide"><h3>Come collegare tutto (una volta sola)</h3>
+  <ol>
+    <li><b>Installa la scheda virtuale VB-CABLE</b> (gratuita) da <a href="#" data-a="url" data-u="https://vb-audio.com/Cable/">vb-audio.com/Cable</a>, poi riavvia il PC.</li>
+    <li>Apri le <a href="#" data-a="cpl">impostazioni audio classiche di Windows</a>: scheda <b>Riproduzione</b> &gt; <b>CABLE Input</b> &gt; <b>Configura</b> &gt; scegli <b>5.1 Surround</b> (o 7.1 se il tuo impianto è 7.1) &gt; Avanti fino alla fine.</li>
+    <li>Nella stessa finestra imposta anche la <b>scheda audio vera</b> in 5.1 (o 7.1) se non lo è già.</li>
+    <li>Rendi <b>CABLE Input</b> il <b>dispositivo predefinito</b> di Windows: tutti i programmi (YouTube, Netflix…) manderanno l'audio a RoomCurve.</li>
+    <li>In VLC: <b>Strumenti &gt; Preferenze &gt; Audio</b>: uscita <b>CABLE Input</b> (oppure "Predefinito"), e <b>Canali in uscita: 5.1</b> se lo chiede.</li>
+    <li>Qui in <b>Correzione</b> scegli: Sorgente = <b>CABLE Input</b>, Uscita = <b>la tua scheda audio multicanale</b>, poi <b>Avvia la correzione</b>.</li>
+    <li>Fai la <b>Calibrazione</b> con un microfono di misura (es. UMIK-1) e salva i filtri in uno slot.</li>
+  </ol>
+  <h3 class="sp">Sincronia labiale</h3>
+  <p class="note">Il passaggio nella correzione aggiunge un piccolo ritardo (lo vedi in Stato). In VLC compensalo una volta sola: <b>Strumenti &gt; Sincronizzazione traccia</b> &gt; "Sincronizzazione traccia audio" con lo stesso valore in secondi, in negativo (es. −0,080 s).</p>
+  <h3 class="sp">Perché la scheda virtuale</h3>
+  <p class="note">Windows non permette a un programma di modificare l'audio di un altro direttamente: i programmi suonano sulla scheda virtuale, RoomCurve la ascolta con tutti i canali, la corregge e la manda alla scheda audio vera.</p>
+</div></section>
+
+<section class="view" id="v-impostazioni"><div class="ovg2">
+  <div class="panel"><h3>Avvio</h3>
+    <label class="chk"><input type="checkbox" id="sLogin"> Apri RoomCurve all'avvio di Windows (nascosto nella barra)</label>
+    <p class="note">Chiudendo la finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio. Per fermare tutto: clic destro sull'icona &gt; Esci.</p>
+    <div class="row"><button data-a="quit">Esci da RoomCurve</button></div>
+  </div>
+  <div class="panel" id="pCinema" hidden><h3>Prendi da Cinema</h3>
+    <p class="note" style="margin-top:0">Copia preset DSP, calibrazione e misure già fatti nel programma Cinema su questo PC.</p>
+    <div class="row"><button data-a="imp-cinema">Importa da Cinema</button></div>
+  </div>
+  <div class="panel"><h3>Configurazione</h3>
+    <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button data-a="logs">Apri registro</button></div>
+    <p class="note" id="appInfo"></p>
+  </div>
+</div></section>
+
+</main>
+</div>
+<div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
+<div class="toast" id="toast"></div>
+<script src="dsp.js"></script>
+<script src="calmath.js"></script>
+<script src="app.js"></script>
+<script src="dspui.js"></script>
+<script src="art.js"></script>
+<script src="calui.js"></script>
+<script src="rta.js"></script>
+</body></html>

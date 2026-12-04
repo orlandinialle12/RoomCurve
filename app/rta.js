@@ -1,0 +1,135 @@
+/* RoomCurve - analizzatore in tempo reale (RTA) a 1/3 d'ottava, come quello dei processori cinema.
+   Rumore rosa su un canale alla volta (o niente, per ascoltare un film), microfono con il suo file di calibrazione,
+   barre a 1/3 d'ottava con la curva obiettivo sovrapposta. Il rumore può passare dal DSP (per controllare la correzione)
+   oppure andare diretto alla scheda (risposta della sala senza correzione). */
+{
+const A=window.__app,CAL=window.CinemaCal;
+const {$,esc,clamp}=A;
+const NAMES=['Sinistro','Destro','Centrale','Subwoofer','Surround sin.','Surround des.','Posteriore sin.','Posteriore des.'];
+const BANDS=[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
+const st={ch:null,path:'dsp',level:-20,avg:'slow',hold:false,on:false,mem:null,spl:115,scale:'rel',micId:null,devs:[],noise:null,noiseRun:false,
+  ctx:null,src:null,gain:null,mic:null,an:null,stream:null,bars:null,peak:null,acc:null,n:0,timer:null};
+const C=()=>A.D.calib||{};
+const chans=()=>A.chList();
+const fmt=f=>f>=1000?(f/1000)+'k':String(f);
+
+function pink(ctx){const n=ctx.sampleRate*4,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,s=0;
+ for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;const p=b0+b1+b2+b3+b4+b5+b6+w*.5362;b6=w*.115926;d[i]=p;s+=p*p}
+ const k=1/Math.sqrt(s/n);for(let i=0;i<n;i++)d[i]*=k;return b}
+
+async function outCtx(){
+ // percorso diretto: la scheda vera, con il motore muto. Percorso DSP: la scheda virtuale, il motore applica la correzione.
+ if(st.path==='direct'){A.audio();A.stopAll();return A.AC}
+ if(!st.ctx){st.ctx=new AudioContext({latencyHint:'playback'});await A.sinkCtx(st.ctx,A.D.eng.inName)}
+ return st.ctx}
+const calMic=()=>(C().mics||[])[0]||{};
+const micId=()=>st.micId??calMic().deviceId??'';
+const calPts=()=>{const m=calMic();return m.pts&&(!st.micId||st.micId===m.deviceId)?m.pts:null};
+async function micOn(ctx){
+ if(st.an&&st.an.context===ctx&&st.stream&&st.stream.active)return;micOff();
+ const m={deviceId:micId()};
+ st.stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:m.deviceId?{exact:m.deviceId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+ st.mic=ctx.createMediaStreamSource(st.stream);st.an=ctx.createAnalyser();st.an.fftSize=32768;st.an.smoothingTimeConstant=0;st.mic.connect(st.an)}
+function micOff(){if(st.stream)st.stream.getTracks().forEach(t=>t.stop());try{st.mic&&st.mic.disconnect()}catch(e){}st.stream=null;st.an=null;st.mic=null}
+function noiseOff(){if(st.src){try{st.src.stop()}catch(e){}st.src.disconnect();st.src=null}}
+async function start(ch){
+ try{
+  noiseOff();st.ch=ch;if(ch==null&&!st.userScale)st.scale='abs';if(ch!=null&&!st.userScale)st.scale='rel';const ctx=await outCtx();await ctx.resume();await micOn(ctx);
+  if(ch!=null){const src=ctx.createBufferSource();src.buffer=pink(ctx);src.loop=true;const g=ctx.createGain();g.gain.value=Math.pow(10,st.level/20);
+   let n=src;if(ch===3){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=120;src.connect(f);n=f}
+   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,ch);m.connect(ctx.destination);src.start();st.src=src;st.gain=g}
+  st.on=true;st.acc=null;st.n=0;st.peak=null;clearInterval(st.timer);st.timer=setInterval(tick,100);render();
+ }catch(e){A.toast('RTA: '+e.message);stop()}}
+async function noiseFloor(){
+ if(st.noiseRun)return;st.noiseRun=true;render();
+ try{const was=st.on,ch=st.ch;noiseOff();const ctx=await outCtx();await ctx.resume();await micOn(ctx);
+  if(!st.timer){st.timer=setInterval(tick,100)}st.on=true;
+  const saveAvg=st.avg;st.avg='inf';st.acc=null;await new Promise(r=>setTimeout(r,3500));
+  st.noise=st.bars?st.bars.slice():null;st.avg=saveAvg;st.acc=null;
+  if(was&&ch!=null)await start(ch);else if(!was)stop();
+  A.toast('Rumore di fondo misurato');
+ }catch(e){A.toast('RTA: '+e.message)}finally{st.noiseRun=false;render()}}
+function stop(){noiseOff();clearInterval(st.timer);st.timer=null;st.on=false;if(st.path==='direct')A.measureEnd();micOff();render()}
+
+/* misura: potenza per banda da 1/3 d'ottava, con correzione del microfono */
+function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.context.sampleRate,buf=new Float32Array(N);st.an.getFloatFrequencyData(buf);
+ const cal=calPts();const bw=fs/(2*N);
+ const cur=BANDS.map(fc=>{const lo=fc/Math.pow(2,1/6),hi=fc*Math.pow(2,1/6);let p=0;for(let i=Math.max(1,Math.floor(lo/bw));i<=Math.min(N-1,Math.ceil(hi/bw));i++)p+=Math.pow(10,buf[i]/10);
+  return 10*Math.log10(p+1e-20)-(cal?CAL.interpLog(cal,fc):0)});
+ if(!st.acc||st.avg==='fast'){st.acc=cur.map(v=>Math.pow(10,v/10));st.n=1}
+ else if(st.avg==='slow'){const a=0.12;st.acc=st.acc.map((p,i)=>p*(1-a)+a*Math.pow(10,cur[i]/10))}
+ else{st.acc=st.acc.map((p,i)=>(p*st.n+Math.pow(10,cur[i]/10))/(st.n+1));st.n++}
+ st.bars=st.acc.map(p=>10*Math.log10(p+1e-20));
+ st.peak=st.hold?(st.peak?st.peak.map((v,i)=>Math.max(v,st.bars[i])):st.bars.slice()):null;
+ draw();const tot=10*Math.log10(st.acc.reduce((a,b)=>a+b,0)+1e-20),e=$('#rtSpl');if(e)e.textContent=(tot+st.spl).toFixed(1)}
+
+function targetPts(){const c=C(),g=c.groups&&(st.ch===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts:CAL.targetPts('x')}
+function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+ g.fillStyle='#0b0d10';g.fillRect(0,0,w,h);const L=46,R=12,T=14,B=30,bw=(w-L-R)/BANDS.length;
+ const bars=st.bars,abs=st.scale==='abs',i1k=BANDS.indexOf(1000);
+ const ref=abs?-st.spl:(bars?(bars[i1k-2]+bars[i1k-1]+bars[i1k]+bars[i1k+1]+bars[i1k+2])/5:0);
+ const ymax=abs?110:18,ymin=abs?20:-30,gy=d=>T+(ymax-d)/(ymax-ymin)*(h-T-B);
+ g.font='11px IBM Plex Mono, monospace';g.fillStyle='#8e98a5';g.strokeStyle='#20262d';
+ for(let d=ymin;d<=ymax;d+=abs?10:6){const y=gy(d);g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.textAlign='right';g.fillText(abs?String(d):(d>0?'+':'')+d,L-6,y+4)}
+ g.textAlign='center';BANDS.forEach((f,i)=>{if(i%2===0||w>900)g.fillText(fmt(f),L+bw*(i+.5),h-10)});
+ // curva obiettivo
+ const tp=targetPts(),t1k=CAL.target(null,tp,1000)-(abs&&bars?(bars[i1k-2]+bars[i1k-1]+bars[i1k]+bars[i1k+1]+bars[i1k+2])/5-ref:0);
+ g.strokeStyle='#ffcf5c';g.lineWidth=2;g.setLineDash([6,4]);g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(CAL.target(null,tp,f)-t1k);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([]);
+ // tolleranza ±3 dB come nelle tarature cinema
+ g.fillStyle='rgba(255,207,92,.07)';g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(CAL.target(null,tp,f)-t1k+3);i?g.lineTo(x,y):g.moveTo(x,y)});for(let i=BANDS.length-1;i>=0;i--)g.lineTo(L+bw*(i+.5),gy(CAL.target(null,tp,BANDS[i])-t1k-3));g.closePath();g.fill();
+ if(st.mem){g.strokeStyle='#cfd6de';g.lineWidth=1.5;g.setLineDash([2,3]);g.beginPath();st.mem.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])}
+ if(st.noise){g.strokeStyle='#9aa3ad';g.lineWidth=2;g.beginPath();st.noise.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(clamp(v-ref,ymin,ymax));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle='#9aa3ad';g.textAlign='left';g.fillText('rumore di fondo',L+6,gy(clamp(st.noise[0]-ref,ymin,ymax))-6)}
+ if(!bars)return;
+ bars.forEach((v,i)=>{const d=v-ref,x=L+bw*i+2,y=gy(clamp(d,ymin,ymax)),tg=CAL.target(null,tp,BANDS[i])-t1k,err=Math.abs(d-tg);
+  const weak=st.noise&&st.ch!=null&&v<st.noise[i]+10;
+  g.fillStyle=st.ch==null?'#4c9be8':weak?'#4a525d':err<=3?'#3fcf8e':err<=6?'#d9a441':'#ff5c5c';g.fillRect(x,y,bw-4,gy(ymin)-y);
+  if(d>ymax){g.fillStyle='#fff';g.beginPath();g.moveTo(x+(bw-4)/2,T-2);g.lineTo(x+2,T+8);g.lineTo(x+bw-6,T+8);g.fill()}
+  if(st.peak){g.fillStyle='#fff';g.fillRect(x,gy(clamp(st.peak[i]-ref,ymin,ymax))-1,bw-4,2)}});
+ st.rel=bars.map(v=>v-ref)}
+
+function render(){if(location.hash!=='#rta'||!A.D)return;const D=A.D,E=A.E||{};
+ $('#rtaView').innerHTML=`<div class="panel"><h3>Analizzatore in tempo reale · 1/3 d'ottava</h3>
+  <div class="rtch">${chans().map(k=>`<button class="${st.on&&st.ch===k?'act':''}" data-r="ch" data-k="${k}"><b>${A.LBL[k]}</b><small>${NAMES[k]}</small></button>`).join('')}<button class="${st.on&&st.ch==null?'act':''}" data-r="ch" data-k="mic"><b>MIC</b><small>solo ascolto</small></button><button class="warn" data-r="stop"${st.on?'':' disabled'}><b>■</b><small>ferma</small></button></div>
+  <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas>
+  <div class="leg"><span><i class="sw" style="background:#3fcf8e"></i> entro ±3 dB dall'obiettivo</span><span><i class="sw" style="background:#d9a441"></i> ±6 dB</span><span><i class="sw" style="background:#ff5c5c"></i> oltre</span><span><i class="sw" style="background:#ffcf5c"></i> curva obiettivo (allineata a 1 kHz)</span>${st.noise?'<span><i class="sw" style="background:#9aa3ad"></i> rumore di fondo · barre grigie: segnale troppo vicino al rumore</span>':''}${st.mem?'<span><i class="sw" style="background:#cfd6de"></i> memoria</span>':''}</div>
+  ${st.on&&st.ch==null?'<p class="note">Modalità ascolto: senza rumore di prova il grafico mostra quello che il microfono sente (film, musica o il rumore della stanza). Con la stanza in silenzio è normale che i bassi siano più alti: ventole, ronzii e traffico stanno quasi tutti sotto i 200 Hz. Per tarare usa i tasti dei canali (L, R, C…).</p>':''}</div>
+ <div class="ovg" style="margin-top:14px"><div class="panel"><h3>Rumore rosa</h3>
+  <label class="lbl" style="margin-top:0">Percorso</label><select data-r="path"><option value="dsp"${st.path==='dsp'?' selected':''}>Attraverso il DSP (controlla la correzione)</option><option value="direct"${st.path==='direct'?' selected':''}>Diretto alla scheda (sala senza correzione)</option></select>
+  ${st.path==='dsp'&&!E.running?'<p class="note bad">La correzione non è avviata: avviala nella pagina Correzione, altrimenti il rumore non arriva alle casse.</p>':''}
+  <label class="lbl">Livello del rumore</label><div class="row" style="margin:0"><input type="range" min="-40" max="-6" step="1" value="${st.level}" data-r="level"><output class="tc" id="rtL">${st.level} dBFS</output></div>
+  <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p></div>
+ <div class="panel"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
+  <label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
+  <label class="lbl">Media</label><select data-r="avg"><option value="fast"${st.avg==='fast'?' selected':''}>Veloce</option><option value="slow"${st.avg==='slow'?' selected':''}>Lenta</option><option value="inf"${st.avg==='inf'?' selected':''}>Continua (finché non riparti)</option></select>
+  <label class="chk"><input type="checkbox" data-r="hold"${st.hold?' checked':''}> Mantieni i picchi</label>
+  <div class="row"><button class="sm" data-r="noise"${st.noiseRun?' disabled':''}>${st.noiseRun?'Ascolto il silenzio…':'Misura il rumore di fondo'}</button>${st.noise?'<button class="sm" data-r="noisex">Togli</button>':''}</div>
+  <div class="row"><button class="sm" data-r="mem">Memorizza</button>${st.mem?'<button class="sm" data-r="memx">Cancella memoria</button>':''}<button class="sm" data-r="reset">Azzera media</button></div></div>
+ <div class="panel"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'Microfono predefinito di Windows')}</option></select>
+  <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa l\'UMIK-1 con il suo file (Calibra › Microfoni).'}</p>
+  <label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl">
+  <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>`;
+ requestAnimationFrame(draw);fillMics()}
+async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
+ const cur=micId(),cm=calMic();sel.innerHTML=d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('')||'<option value="">Microfono predefinito di Windows</option>'}
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#rtaView'))return;const a=t.dataset.r;
+ if(a==='ch'){const k=t.dataset.k==='mic'?null:+t.dataset.k;if(st.on&&st.ch===k){stop();return}start(k)}
+ else if(a==='stop')stop();
+ else if(a==='mem'){if(st.rel){st.mem=st.rel.slice();A.toast('Curva memorizzata')}render()}
+ else if(a==='memx'){st.mem=null;render()}
+ else if(a==='reset'){st.acc=null;st.peak=null}
+ else if(a==='noise')noiseFloor();
+ else if(a==='noisex'){st.noise=null;render()}});
+document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#rtaView'))return;
+ if(t.dataset.r==='level'){st.level=+t.value;$('#rtL').textContent=st.level+' dBFS';if(st.gain)st.gain.gain.value=Math.pow(10,st.level/20)}});
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#rtaView'))return;const r=t.dataset.r;
+ if(r==='path'){const was=st.on,ch=st.ch;stop();st.path=t.value;if(was)start(ch);else render()}
+ else if(r==='avg'){st.avg=t.value;st.acc=null}
+ else if(r==='scale'){st.scale=t.value;st.userScale=true;draw()}
+ else if(r==='mic'){st.micId=t.value;const was=st.on,ch=st.ch;micOff();if(was)start(ch);else render()}
+ else if(r==='hold'){st.hold=t.checked;st.peak=null}
+ else if(r==='spl'){st.spl=+t.value||0}});
+const prev=window.__routed;window.__routed=v=>{if(v==='rta')render();else if(st.on)stop();prev&&prev(v)};
+window.addEventListener('resize',()=>{if(location.hash==='#rta')draw()});
+if(location.hash==='#rta')setTimeout(render,0);
+}

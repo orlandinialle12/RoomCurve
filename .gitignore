@@ -1,0 +1,6 @@
+node_modules/
+installer/
+engine/bin/
+engine/obj/
+build-log.txt
+build-ok.txt

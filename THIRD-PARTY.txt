@@ -1,0 +1,28 @@
+RoomCurve - componenti di terze parti / third-party components
+================================================================
+
+RoomCurve includes or uses the following software. Each keeps its own license.
+
+- Electron (MIT License) - https://www.electronjs.org
+  Copyright (c) Electron contributors, Copyright (c) 2013-2020 GitHub Inc.
+  The installed program also contains Chromium and its licenses
+  (files LICENSE.electron.txt and LICENSES.chromium.html in the program folder).
+
+- NAudio / NAudio.Wasapi (MIT License) - https://github.com/naudio/NAudio
+  Copyright (c) 2020 Mark Heath
+
+- .NET runtime (MIT License) - https://github.com/dotnet/runtime
+  Copyright (c) .NET Foundation and Contributors
+  (included in RoomCurveEngine.exe as a self-contained runtime)
+
+- electron-builder, rcedit (MIT License) - used only to build the installer.
+
+Not included / non incluso:
+- VB-CABLE (VB-Audio Software, donationware) is NOT part of RoomCurve.
+  Each user downloads it from https://vb-audio.com/Cable/ and accepts its license.
+
+Trademarks / marchi:
+- All product names mentioned in the documentation (e.g. UMIK-1, VB-CABLE, VLC,
+  Windows) belong to their owners. RoomCurve is not affiliated with them.
+- "Curva X" refers to the X-curve defined in the public standards
+  SMPTE ST 202 / ISO 2969.

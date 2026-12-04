@@ -1,0 +1,67 @@
+ROOMCURVE - correzione acustica dell'audio del PC (2.0 / 2.1 / 5.1 / 7.1)
+============================================================
+
+Cosa fa
+  Tutto l'audio del PC (VLC, YouTube, Netflix, giochi...) suona su una scheda
+  audio virtuale. RoomCurve la ascolta con tutti i canali, applica livelli,
+  ritardi, EQ, gestione dei bassi e la correzione calcolata dalla calibrazione,
+  e manda il risultato alla scheda audio vera collegata all'impianto.
+  I contenuti stereo possono restare stereo o essere convertiti in 5.1.
+
+Requisiti
+  - Windows 10 o 11 a 64 bit
+  - Una scheda audio collegata all'impianto: stereo per il 2.0, multicanale per
+    2.1 (sub sull'uscita LFE), 5.1 e 7.1. Con 2.0/2.1 i film 5.1/7.1 vengono
+    ridotti a stereo dal programma.
+  - VB-CABLE (gratuito, donationware): https://vb-audio.com/Cable/
+  - Per la calibrazione: un microfono di misura USB (es. UMIK-1) con il suo
+    file di calibrazione
+
+Installazione (una volta sola)
+  1. Installa VB-CABLE (tasto destro su VBCABLE_Setup_x64.exe > Esegui come
+     amministratore) e riavvia il PC.
+  2. Pannello audio di Windows (Win+R, scrivi mmsys.cpl) > Riproduzione >
+     CABLE Input > Configura > 5.1 Surround (o 7.1) > Avanti fino alla fine.
+     Fai lo stesso con la scheda audio vera.
+  3. Rendi CABLE Input il dispositivo predefinito di Windows.
+  4. Installa "RoomCurve Setup x.y.z.exe". Windows può mostrare "Windows ha
+     protetto il PC" perché il programma non è firmato: Ulteriori informazioni
+     > Esegui comunque.
+  5. In RoomCurve: Correzione > Sorgente = CABLE Input, Uscita = la scheda
+     vera > Avvia la correzione.
+
+Calibrazione (pagina Calibra, 7 passi)
+  1 Impianto     5.1 o 7.1 e quali diffusori misurare
+  2 Microfoni    uno o più microfoni, ognuno con il suo file di calibrazione
+                 (per l'UMIK-1 usa il file _90deg con il microfono verso il soffitto)
+  3 Volumi       ogni canale deve arrivare al microfono tra -35 e -18 dBFS
+                 (c'è la regolazione automatica)
+  4 Disposizione poltrona, divano, letto o sala: il disegno mostra dove
+                 mettere il microfono
+  5 Misura       misura tutti i punti (circa 30 secondi a punto con 6 canali)
+  6 Curve e filtri  curva obiettivo trascinabile (curva X SMPTE ST 202 di
+                 riferimento), tende per i limiti, gestione bassi,
+                 EQ parametrica / FIR a fase minima / FIR a fase mista
+  7 Esporta      fino a 4 slot da attivare al volo, progetto salvabile
+
+Altro
+  - Incrocio di ogni cassa: pagina DSP, colonna Incrocio (o "Grande")
+  - Controllo dei bassi: il sub viene allineato su tutti i punti misurati
+  - RTA: pagina RTA, rumore rosa canale per canale, barre a 1/3 d'ottava con la
+    curva obiettivo; il rumore può passare dal DSP o andare diretto alla scheda
+
+Sincronia labiale
+  La correzione aggiunge un piccolo ritardo (vedi Correzione > Stato; con la
+  fase mista circa 21 ms in più). In VLC: Strumenti > Sincronizzazione traccia
+  > audio: stesso valore in negativo.
+
+Creare il programma dai sorgenti
+  Doppio clic su CREA-INSTALLER.bat: installa da solo Node.js e .NET 8 SDK se
+  mancano (conferma le richieste di Windows). Il setup finisce nella cartella
+  installer\<versione>.
+
+Licenza
+  RoomCurve è software libero con licenza MIT (vedi LICENSE.txt).
+  Componenti di terze parti: vedi THIRD-PARTY.txt.
+  Il programma è fornito "così com'è", senza garanzie: usa volumi prudenti
+  durante prove e misure.
