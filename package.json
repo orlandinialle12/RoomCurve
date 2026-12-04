@@ -1,7 +1,7 @@
 {
   "name": "roomcurve",
   "productName": "RoomCurve",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Correzione acustica dell'audio del PC (livelli, ritardi, EQ, calibrazione automatica) con misure in più punti e curva X",
   "main": "main.js",
   "author": "RoomCurve contributors",
@@ -43,6 +43,10 @@
       {
         "from": "LEGGIMI.txt",
         "to": "LEGGIMI.txt"
+      },
+      {
+        "from": "build/vbcable.ps1",
+        "to": "vbcable.ps1"
       }
     ],
     "win": {

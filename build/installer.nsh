@@ -1,5 +1,21 @@
-; RoomCurve - salva la lingua scelta nell'installazione (1040 = italiano, 1033 = inglese)
+; RoomCurve - lingua scelta nell'installazione (1040 = italiano, 1033 = inglese) e VB-CABLE dal sito ufficiale
 !macro customInstall
   WriteRegStr HKCU "Software\RoomCurve" "Language" "$LANGUAGE"
   Delete "$APPDATA\RoomCurve\lingua.txt"
+  StrCpy $1 "it"
+  ${If} $LANGUAGE == 1033
+    StrCpy $1 "en"
+  ${EndIf}
+  nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\vbcable.ps1" -check`
+  Pop $0
+  ${If} $0 != "0"
+    ${If} $1 == "en"
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve needs VB-CABLE, a free virtual sound card made by VB-Audio (not included in RoomCurve).$\r$\n$\r$\nDownload it now from the official site (vb-audio.com) and open its setup?" IDNO rcVbSkip
+    ${Else}
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve ha bisogno di VB-CABLE, una scheda audio virtuale gratuita di VB-Audio (non inclusa in RoomCurve).$\r$\n$\r$\nVuoi scaricarla adesso dal sito ufficiale (vb-audio.com) e aprire il suo setup?" IDNO rcVbSkip
+    ${EndIf}
+    nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\vbcable.ps1" -lang $1`
+    Pop $0
+    rcVbSkip:
+  ${EndIf}
 !macroend

@@ -110,7 +110,7 @@ function renderDevs(){const R=E.devs;
  if(!R.some(d=>isVirt(d.name)))msg='Non vedo la scheda virtuale VB-CABLE: installala (vedi Guida).';
  else if(vi&&vi.ch<6)msg='La scheda virtuale è impostata a '+vi.ch+' canali: mettila in 5.1 o 7.1 da Windows (vedi Guida), altrimenti i film arrivano in stereo.';
  else if(vi&&!vi.isDefault)msg='Consiglio: rendi "'+vi.name+'" il dispositivo predefinito di Windows, così tutti i programmi passano dalla correzione.';
- $('#eMsg').textContent=E.err||msg}
+ $('#eMsg').textContent=E.err||msg;const vr=$('#vbcRow');if(vr)vr.hidden=R.some(d=>isVirt(d.name))}
 function startEngine(){
  if(!D.eng.in||!D.eng.out){toast('Scegli sorgente e uscita');return}
  if(D.eng.in===D.eng.out){toast('Sorgente e uscita devono essere schede diverse');return}
@@ -188,6 +188,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'logs':X.openLogs();break;
   case'cfg-exp':{const ok=await X.saveText('roomcurve-configurazione.json',JSON.stringify(D,null,1));if(ok)toast('Configurazione esportata');break}
   case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
+  case'vbcable':{if(!X.installVbcable){toast('Disponibile solo nel programma installato');break}toast('Scarico VB-CABLE dal sito ufficiale…');const c=await X.installVbcable();toast(c===0?'Setup di VB-CABLE chiuso: riavvia il PC, poi imposta CABLE Input in 5.1':'VB-CABLE non installato: scaricalo da vb-audio.com/Cable');break}
   case'imp-cinema':{const r=await X.importCinema();if(!r.ok){toast(r.msg);break}
    try{const o=JSON.parse(r.cfg);D.dsp={...D.dsp,...o.dsp,presets:(o.dsp.presets||[]).map(q=>DSP.normPreset(q))};if(!D.dsp.presets.length)D.dsp.presets=[DSP.normPreset({name:'Predefinito'})];if(!D.dsp.presets.some(q=>q.id===D.dsp.cur))D.dsp.cur=D.dsp.presets[0].id;
     if(o.calib)D.calib={...DEF.calib,...o.calib};for(const k in FIRS)delete FIRS[k];save();await applyDSP();window.__renderDsp&&window.__renderDsp();

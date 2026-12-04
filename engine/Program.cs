@@ -35,7 +35,7 @@ public static class Program
             if (!want || eng.Running || lastIn == null) return;
             try { eng.Start(lastIn, lastOut); } catch { }
         }, null, 3000, 3000);
-        Emit(new { ev = "ready", version = "1.7.0" });
+        Emit(new { ev = "ready", version = "1.7.1" });
         string line;
         while ((line = Console.In.ReadLine()) != null)
         {

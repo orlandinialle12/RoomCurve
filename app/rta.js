@@ -32,10 +32,15 @@ async function micOn(ctx){
  st.mic=ctx.createMediaStreamSource(st.stream);st.an=ctx.createAnalyser();st.an.fftSize=32768;st.an.smoothingTimeConstant=0;st.mic.connect(st.an)}
 function micOff(){if(st.stream)st.stream.getTracks().forEach(t=>t.stop());try{st.mic&&st.mic.disconnect()}catch(e){}st.stream=null;st.an=null;st.mic=null}
 function noiseOff(){if(st.src){try{st.src.stop()}catch(e){}st.src.disconnect();st.src=null}}
+// livello del microfono senza rumore di prova (mezzo secondo): serve a capire se il rumore rosa arriva davvero alla stanza
+function micTotal(){if(!st.an)return -200;const N=st.an.frequencyBinCount,fs=st.an.context.sampleRate,b=new Float32Array(N);st.an.getFloatFrequencyData(b);const bw=fs/(2*N);let p=0;for(let i=Math.floor(20/bw);i<Math.min(N,Math.ceil(20000/bw));i++)p+=Math.pow(10,b[i]/10);return 10*Math.log10(p+1e-20)}
+async function quietLevel(){let p=0,n=0;for(let k=0;k<6;k++){await new Promise(r=>setTimeout(r,100));const v=micTotal();if(v>-190){p+=Math.pow(10,v/10);n++}}return n?10*Math.log10(p/n):null}
 async function start(ch){
  try{
   noiseOff();st.ch=ch;if(ch==null&&!st.userScale)st.scale='abs';if(ch!=null&&!st.userScale)st.scale='rel';const ctx=await outCtx();await ctx.resume();await micOn(ctx);
-  if(ch!=null){const src=ctx.createBufferSource();src.buffer=pink(ctx);src.loop=true;const g=ctx.createGain();g.gain.value=Math.pow(10,st.level/20);
+  st.base=null;st.noSig=false;st.rise=null;
+  if(ch!=null){st.base=st.noise?10*Math.log10(st.noise.reduce((a,v)=>a+Math.pow(10,v/10),0)):await quietLevel();st.chkAt=Date.now()+1800;
+   const src=ctx.createBufferSource();src.buffer=pink(ctx);src.loop=true;const g=ctx.createGain();g.gain.value=Math.pow(10,st.level/20);
    let n=src;if(ch===3){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=120;src.connect(f);n=f}
    const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,ch);m.connect(ctx.destination);src.start();st.src=src;st.gain=g}
   st.on=true;st.acc=null;st.n=0;st.peak=null;clearInterval(st.timer);st.timer=setInterval(tick,100);render();
@@ -49,7 +54,7 @@ async function noiseFloor(){
   if(was&&ch!=null)await start(ch);else if(!was)stop();
   A.toast('Rumore di fondo misurato');
  }catch(e){A.toast('RTA: '+e.message)}finally{st.noiseRun=false;render()}}
-function stop(){noiseOff();clearInterval(st.timer);st.timer=null;st.on=false;if(st.path==='direct')A.measureEnd();micOff();render()}
+function stop(){noiseOff();st.base=null;st.noSig=false;clearInterval(st.timer);st.timer=null;st.on=false;if(st.path==='direct')A.measureEnd();micOff();render()}
 
 /* misura: potenza per banda da 1/3 d'ottava, con correzione del microfono */
 function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.context.sampleRate,buf=new Float32Array(N);st.an.getFloatFrequencyData(buf);
@@ -61,7 +66,10 @@ function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.contex
  else{st.acc=st.acc.map((p,i)=>(p*st.n+Math.pow(10,cur[i]/10))/(st.n+1));st.n++}
  st.bars=st.acc.map(p=>10*Math.log10(p+1e-20));
  st.peak=st.hold?(st.peak?st.peak.map((v,i)=>Math.max(v,st.bars[i])):st.bars.slice()):null;
- draw();const tot=10*Math.log10(st.acc.reduce((a,b)=>a+b,0)+1e-20),e=$('#rtSpl');if(e)e.textContent=(tot+st.spl).toFixed(1)}
+ const tot=10*Math.log10(st.acc.reduce((a,b)=>a+b,0)+1e-20);
+ if(st.ch!=null&&st.base!=null&&Date.now()>st.chkAt){st.rise=tot-st.base;const was=st.noSig;st.noSig=st.rise<6;if(was!==st.noSig)sigNote()}
+ draw();const e=$('#rtSpl');if(e)e.textContent=(tot+st.spl).toFixed(1)}
+function sigNote(){const e=$('#rtSig');if(!e)return;e.hidden=!st.noSig;if(st.noSig)e.textContent='Il microfono non sente il rumore rosa (solo +'+Math.max(0,st.rise).toFixed(1)+' dB rispetto al silenzio): la cassa non suona. Controlla collegamenti, volume dell\'amplificatore e che la correzione sia avviata (percorso DSP). Le barre grigie sono solo il rumore della stanza.'}
 
 function targetPts(){if(st.tgt&&st.tgt!=='cal')return CAL.targetPts(st.tgt);const c=C(),g=c.groups&&(st.ch===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts:CAL.targetPts('x')}
 // curva obiettivo per banda: relativa = 0 dB a 1 kHz; assoluta = ferma al livello di riferimento (somma delle bande = dB SPL scelti), come sui processori cinema
@@ -83,7 +91,7 @@ function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixe
  if(st.noise){g.strokeStyle='#9aa3ad';g.lineWidth=2;g.beginPath();st.noise.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(clamp(v-ref,ymin,ymax));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle='#9aa3ad';g.textAlign='left';g.fillText('rumore di fondo',L+6,gy(clamp(st.noise[0]-ref,ymin,ymax))-6)}
  if(!bars)return;
  bars.forEach((v,i)=>{const d=v-ref,x=L+bw*i+2,y=gy(clamp(d,ymin,ymax)),tg=TL[i],err=Math.abs(d-tg);
-  const weak=st.noise&&st.ch!=null&&v<st.noise[i]+10;
+  const weak=st.ch!=null&&(st.noSig||(st.noise&&v<st.noise[i]+10));
   g.fillStyle=st.ch==null?'#4c9be8':weak?'#4a525d':err<=3?'#3fcf8e':err<=6?'#d9a441':'#ff5c5c';g.fillRect(x,y,bw-4,gy(ymin)-y);
   if(d>ymax){g.fillStyle='#fff';g.beginPath();g.moveTo(x+(bw-4)/2,T-2);g.lineTo(x+2,T+8);g.lineTo(x+bw-6,T+8);g.fill()}
   if(st.peak){g.fillStyle='#fff';g.fillRect(x,gy(clamp(st.peak[i]-ref,ymin,ymax))-1,bw-4,2)}});
@@ -93,7 +101,7 @@ function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixe
 function render(){if(location.hash!=='#rta'||!A.D)return;const D=A.D,E=A.E||{};
  $('#rtaView').innerHTML=`<div class="panel"><h3>Analizzatore in tempo reale · 1/3 d'ottava</h3>
   <div class="rtch">${chans().map(k=>`<button class="${st.on&&st.ch===k?'act':''}" data-r="ch" data-k="${k}"><b>${A.LBL[k]}</b><small>${NAMES[k]}</small></button>`).join('')}<button class="${st.on&&st.ch==null?'act':''}" data-r="ch" data-k="mic"><b>MIC</b><small>solo ascolto</small></button><button class="warn" data-r="stop"${st.on?'':' disabled'}><b>■</b><small>ferma</small></button></div>
-  <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas>
+  <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas><p class="note bad" id="rtSig" hidden></p>
   <div class="leg"><span><i class="sw" style="background:#3fcf8e"></i> entro ±3 dB dall'obiettivo</span><span><i class="sw" style="background:#d9a441"></i> ±6 dB</span><span><i class="sw" style="background:#ff5c5c"></i> oltre</span><span><i class="sw" style="background:#ffcf5c"></i> curva obiettivo (${st.scale==='abs'?'ferma a '+st.refSpl+' dB SPL':'allineata a 1 kHz'})</span>${st.noise?'<span><i class="sw" style="background:#9aa3ad"></i> rumore di fondo · barre grigie: segnale troppo vicino al rumore</span>':''}${st.mem?'<span><i class="sw" style="background:#cfd6de"></i> memoria</span>':''}</div>
   ${st.on&&st.ch==null?'<p class="note">Modalità ascolto: senza rumore di prova il grafico mostra quello che il microfono sente (film, musica o il rumore della stanza). Con la stanza in silenzio è normale che i bassi siano più alti: ventole, ronzii e traffico stanno quasi tutti sotto i 200 Hz. Per tarare usa i tasti dei canali (L, R, C…).</p>':''}</div>
  <div class="ovg" style="margin-top:14px"><div class="panel"><h3>Rumore rosa</h3>
@@ -114,7 +122,7 @@ function render(){if(location.hash!=='#rta'||!A.D)return;const D=A.D,E=A.E||{};
   <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa l\'UMIK-1 con il suo file (Calibra › Microfoni).'}</p>
   <label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl">
   <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>`;
- requestAnimationFrame(draw);fillMics()}
+ requestAnimationFrame(draw);fillMics();sigNote()}
 async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
  const cur=micId(),cm=calMic();sel.innerHTML=d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('')||'<option value="">Microfono predefinito di Windows</option>'}
 

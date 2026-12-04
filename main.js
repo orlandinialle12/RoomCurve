@@ -148,4 +148,11 @@ ipcMain.handle('import-cinema', () => {
   return { ok: true, cfg, files: n };
 });
 ipcMain.handle('has-cinema', () => { try { return fs.statSync(path.join(app.getPath('appData'), 'Cinema', 'cabina-config.json')).isFile(); } catch (e) { return false; } });
+ipcMain.handle('install-vbcable', () => new Promise(res => {
+  const c = [path.join(process.resourcesPath || '', 'vbcable.ps1'), path.join(__dirname, 'build', 'vbcable.ps1')];
+  const ps = c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } });
+  if (!ps) return res(9);
+  const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps, '-lang', LANG], { windowsHide: true });
+  p.on('exit', code => { log('[vbcable] uscita ' + code); res(code); }); p.on('error', () => res(8));
+}));
 ipcMain.handle('quit',() => { quitting = true; app.quit(); });

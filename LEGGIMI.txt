@@ -18,8 +18,10 @@ Requisiti
     file di calibrazione
 
 Installazione (una volta sola)
-  1. Installa VB-CABLE (tasto destro su VBCABLE_Setup_x64.exe > Esegui come
-     amministratore) e riavvia il PC.
+  1. VB-CABLE: il setup di RoomCurve se manca chiede se scaricarlo dal sito
+     ufficiale e apre il suo programma di installazione (premi Install
+     Driver), poi riavvia il PC. Si può fare anche dopo, dalla pagina
+     Correzione (Scarica e installa VB-CABLE), o a mano da vb-audio.com/Cable.
   2. Pannello audio di Windows (Win+R, scrivi mmsys.cpl) > Riproduzione >
      CABLE Input > Configura > 5.1 Surround (o 7.1) > Avanti fino alla fine.
      Fai lo stesso con la scheda audio vera.
@@ -90,8 +92,10 @@ Requirements
     calibration file
 
 Install (once)
-  1. Install VB-CABLE (right-click VBCABLE_Setup_x64.exe > Run as
-     administrator) and restart the PC.
+  1. VB-CABLE: if it is missing, the RoomCurve setup offers to download it
+     from the official site and opens its installer (press Install Driver),
+     then restart the PC. You can also do it later from the Correction page
+     (Download and install VB-CABLE), or by hand from vb-audio.com/Cable.
   2. Windows sound panel (Win+R, type mmsys.cpl) > Playback > CABLE Input >
      Configure > 5.1 Surround (or 7.1) > Next until the end. Do the same for
      the real sound card.
