@@ -52,7 +52,7 @@ function pinkBuf(AC){const n=AC.sampleRate*3,b=AC.createBuffer(1,n,AC.sampleRate
 function startLevel(ch){stopLevel();A.audio();const AC=A.AC;if(!AC)return;A.stopAll();
  const src=AC.createBufferSource();src.buffer=pinkBuf(AC);src.loop=true;const g=AC.createGain();g.gain.value=outGain(ch);
  let n=src;if(ch===3){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=100;src.connect(f);n=f}else{const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1000;f.Q.value=0.25;src.connect(f);n=f}
- n.connect(g);g.connect(measOut(),0,ch);src.start();levelTest={src,g,ch};paintVol()}
+ n.connect(g);g.connect(measOut(),0,A.wch(A.AC,ch));src.start();levelTest={src,g,ch};paintVol()}
 function stopLevel(){if(levelTest){try{levelTest.src.stop()}catch(e){}levelTest.src.disconnect();levelTest=null;if(!busy)A.measureEnd()}paintVol()}
 
 /* ---------- microfoni (uno o più) ---------- */
@@ -94,7 +94,7 @@ async function measure(pi){
   const sweep=CAL.makeSweep(fs,SWEEP_T),sb=AC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
   const recs=recordAll();await sleep(400);
   const t0=AC.currentTime+0.3,starts=[];
-  chs.forEach((k,i)=>{const s=AC.createBufferSource();s.buffer=sb;const g=AC.createGain();g.gain.value=outGain(k);s.connect(g);g.connect(measOut(),0,k);const t=t0+i*(SWEEP_T+GAP);s.start(t);starts.push(t)});
+  chs.forEach((k,i)=>{const s=AC.createBufferSource();s.buffer=sb;const g=AC.createGain();g.gain.value=outGain(k);s.connect(g);g.connect(measOut(),0,A.wch(AC,k));const t=t0+i*(SWEEP_T+GAP);s.start(t);starts.push(t)});
   const end=t0+chs.length*(SWEEP_T+GAP)+0.3;
   while(AC.currentTime<end){if(cancel)break;const i=clamp(Math.floor((AC.currentTime-t0)/(SWEEP_T+GAP)),0,chs.length-1);progress=(AC.currentTime-t0)/(end-t0);msg=`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[chs[i]]}…`;paintMeas();await sleep(150)}
   const outs=recs.map(r=>r.stop());progress=0;

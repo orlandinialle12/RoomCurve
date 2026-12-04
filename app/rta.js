@@ -42,7 +42,7 @@ async function start(ch){
   if(ch!=null){st.base=st.noise?10*Math.log10(st.noise.reduce((a,v)=>a+Math.pow(10,v/10),0)):await quietLevel();st.chkAt=Date.now()+1800;
    const src=ctx.createBufferSource();src.buffer=pink(ctx);src.loop=true;const g=ctx.createGain();g.gain.value=Math.pow(10,st.level/20);
    let n=src;if(ch===3){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=120;src.connect(f);n=f}
-   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,ch);m.connect(ctx.destination);src.start();st.src=src;st.gain=g}
+   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g}
   st.on=true;st.acc=null;st.n=0;st.peak=null;clearInterval(st.timer);st.timer=setInterval(tick,100);render();
  }catch(e){A.toast('RTA: '+e.message);stop()}}
 async function noiseFloor(){

@@ -20,6 +20,8 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 - Rotatable 3D view of the measurement points
 - 4 presets you can switch instantly, limiter, night mode, stereo to 5.1 upmix
 - Native low-latency audio engine (C#, WASAPI)
+- English and Italian interface; checks GitHub for new versions at startup
+- If VB-CABLE is missing, the installer can download it from the official VB-Audio site
 
 **Not supported:** Dolby Atmos. Atmos leaves the PC as a bitstream and is decoded by the AVR,
 and Windows virtual cables carry at most 8 channels.

@@ -76,6 +76,8 @@ function applyVol(){X.engine({cmd:'volume',db:D.vol,mute:D.mute||E.measuring});r
 let AC=null,TC=null,TN=null,TB=null,tCh=-1,cyc=null;
 async function sinkFor(name){if(!name)return null;try{const L=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput'&&d.deviceId!=='default'&&d.deviceId!=='communications');
  const n=name.toLowerCase();return(L.find(d=>d.label.toLowerCase()===n)||L.find(d=>d.label&&(d.label.toLowerCase().includes(n)||n.includes(d.label.toLowerCase().replace(/\s*\(.*$/,'')))))?.deviceId||null}catch(e){return null}}
+// canale RoomCurve (L R C LFE Ls Rs Lr Rr) -> posizione nell'uscita del browser. Con 8 canali Windows mette prima i posteriori (4,5) e poi i laterali (6,7)
+function wch(ctx,ch){const n=ctx&&ctx.destination?ctx.destination.channelCount:2;return n>=8&&ch>=4&&ch<=7?[6,7,4,5][ch-4]:ch}
 async function sinkCtx(ctx,name){const id=await sinkFor(name);if(id&&ctx.setSinkId){try{await ctx.setSinkId(id)}catch(e){}}try{ctx.destination.channelCount=ctx.destination.maxChannelCount}catch(e){}return!!id}
 function audio(){if(AC){AC.resume().catch(()=>{});return}
  try{AC=new AudioContext({latencyHint:'playback'});sinkCtx(AC,D.eng.outName)}catch(e){AC=null;toast('Audio del browser non disponibile')}}
@@ -95,7 +97,7 @@ async function test(ch,keepCyc){stopTest(keepCyc);
  const M=TC.createChannelMerger(n);M.connect(TC.destination);
  TB=TB&&TB.sampleRate===TC.sampleRate?TB:noiseBuf(TC);TN=TC.createBufferSource();TN.buffer=TB;TN.loop=true;let x=TN;
  if(ch===3){const f=TC.createBiquadFilter();f.type='lowpass';f.frequency.value=120;TN.connect(f);x=f}
- x.connect(M,0,ch);TN.onended=()=>{try{M.disconnect()}catch(e){}};TN.start();tCh=ch;renderTest()}
+ x.connect(M,0,wch(TC,ch));TN.onended=()=>{try{M.disconnect()}catch(e){}};TN.start();tCh=ch;renderTest()}
 function renderTest(){$('#tBtns').innerHTML=chList().map(i=>[LBL[i],i]).map(([l,i])=>`<button class="sm ${i===tCh?'act':''}" data-a="tch" data-i="${i}" style="min-width:56px;min-height:44px">${l}</button>`).join('');$('#bCyc').classList.toggle('act',!!cyc)}
 
 /* ---------- motore: comandi ed eventi ---------- */
@@ -165,7 +167,15 @@ function route(){const h=location.hash.replace('#','');const v=KEYS.includes(h)?
  KEYS.forEach(x=>$('#v-'+x).classList.toggle('cur',x===v));$$('#nav a').forEach(a=>a.classList.toggle('cur',a.getAttribute('href')==='#'+v));
  if(v==='impostazioni')renderSettings();window.__routed&&window.__routed(v)}
 window.addEventListener('hashchange',route);
-async function renderSettings(){try{$('#pCinema').hidden=!(await X.hasCinema())}catch(e){}$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO')}
+// controlla su GitHub se c'è una versione più nuova (solo lettura, nessun dato inviato)
+const REPO='orlandinialle12/RoomCurve';let UPD=null;
+const vnum=v=>String(v||'').replace(/^v/,'').split('.').map(x=>parseInt(x)||0);
+const newer=(a,b)=>{const x=vnum(a),y=vnum(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false};
+async function checkUpdate(){try{const i=await X.appInfo();const c=new AbortController();setTimeout(()=>c.abort(),8000);
+ const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;const j=await r.json();
+ if(j&&j.tag_name&&newer(j.tag_name,i.version)){UPD={v:j.tag_name.replace(/^v/,''),url:j.html_url||('https://github.com/'+REPO+'/releases/latest')};toast('È disponibile RoomCurve '+UPD.v+': scaricala da Opzioni');updBox()}}catch(e){}}
+function updBox(){const b=$('#updBox');if(!b)return;b.hidden=!UPD;if(UPD)b.innerHTML='<b>È disponibile RoomCurve '+esc(UPD.v)+'</b><div class="row"><button data-a="upd">Scarica la nuova versione</button></div>'}
+async function renderSettings(){try{$('#pCinema').hidden=!(await X.hasCinema())}catch(e){}$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -188,6 +198,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'logs':X.openLogs();break;
   case'cfg-exp':{const ok=await X.saveText('roomcurve-configurazione.json',JSON.stringify(D,null,1));if(ok)toast('Configurazione esportata');break}
   case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
+  case'upd':{if(UPD)X.openUrl(UPD.url);break}
   case'vbcable':{if(!X.installVbcable){toast('Disponibile solo nel programma installato');break}toast('Scarico VB-CABLE dal sito ufficiale…');const c=await X.installVbcable();toast(c===0?'Setup di VB-CABLE chiuso: riavvia il PC, poi imposta CABLE Input in 5.1':'VB-CABLE non installato: scaricalo da vb-audio.com/Cable');break}
   case'imp-cinema':{const r=await X.importCinema();if(!r.ok){toast(r.msg);break}
    try{const o=JSON.parse(r.cfg);D.dsp={...D.dsp,...o.dsp,presets:(o.dsp.presets||[]).map(q=>DSP.normPreset(q))};if(!D.dsp.presets.length)D.dsp.presets=[DSP.normPreset({name:'Predefinito'})];if(!D.dsp.presets.some(q=>q.id===D.dsp.cur))D.dsp.cur=D.dsp.presets[0].id;
@@ -201,11 +212,11 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='sLogin'){X.setLogin(t.checked)}});
 X.on('tray',v=>{if(v==='toggle-dsp'){D.dsp.on=!D.dsp.on;save();applyDSP();toast(D.dsp.on?'DSP attivo':'DSP spento')}});
 
-window.__app={chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
+window.__app={wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash)location.hash='motore';
- X.engine({cmd:'devices'})})();
+ X.engine({cmd:'devices'});setTimeout(checkUpdate,4000)})();
 }

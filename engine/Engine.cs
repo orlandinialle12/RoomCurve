@@ -13,12 +13,13 @@ public sealed class Engine : IDisposable
     WasapiLoopbackCapture cap;
     WasapiOut wout;
     OutProvider prov;
-    readonly object lk = new();
+    readonly object lk = new(), stopLk = new();
     public GraphConfig Config;
     Graph graph;
     // FIFO di ingresso (8 canali, ordine Cinema)
     double[][] fifo = new double[8][]; int fifoLen, fifoCap = 1 << 16; double readPos;
     int[] inMap = new int[0];                 // canale del dispositivo -> canale Cinema (o -1)
+    int[] outMap = new int[0];                // canale del dispositivo di uscita <- canale Cinema (o -1)
     int inCh, outCh; double inRate, outRate;
     public bool Running { get; private set; }
     // misure
@@ -83,6 +84,7 @@ public sealed class Engine : IDisposable
         if (inDev.ID == outDev.ID) throw new Exception("La sorgente e l'uscita non possono essere la stessa scheda (l'audio entrerebbe in loop)");
         var outFmt = outDev.AudioClient.MixFormat;
         outCh = outFmt.Channels; outRate = outFmt.SampleRate;
+        outMap = MapByMask(outFmt);   // 7.1: Windows mette prima i posteriori e poi i laterali
         cap = new WasapiLoopbackCapture(inDev);
         var inFmt = cap.WaveFormat;
         if (inFmt.Encoding != WaveFormatEncoding.IeeeFloat && !(inFmt is WaveFormatExtensible && inFmt.BitsPerSample == 32))
@@ -95,10 +97,10 @@ public sealed class Engine : IDisposable
             graph = Config != null ? new Graph(Config, outRate, Block) : null;
         }
         cap.DataAvailable += OnData;
-        cap.RecordingStopped += (s, e) => { if (Running) emit(new { ev = "error", msg = "Cattura fermata: " + (e.Exception?.Message ?? "dispositivo cambiato") }); };
+        cap.RecordingStopped += (s, e) => { if (Running) { emit(new { ev = "error", msg = "Cattura fermata: " + (e.Exception?.Message ?? "dispositivo cambiato") }); Task.Run(Stop); } };
         prov = new OutProvider(this, outFmt);
         wout = new WasapiOut(outDev, AudioClientShareMode.Shared, true, 20);
-        wout.PlaybackStopped += (s, e) => { if (Running) emit(new { ev = "error", msg = "Uscita fermata: " + (e.Exception?.Message ?? "dispositivo cambiato") }); };
+        wout.PlaybackStopped += (s, e) => { if (Running) { emit(new { ev = "error", msg = "Uscita fermata: " + (e.Exception?.Message ?? "dispositivo cambiato") }); Task.Run(Stop); } };   // il motore riprova da solo ogni 3 s
         wout.Init(prov);
         cap.StartRecording();
         wout.Play();
@@ -114,7 +116,8 @@ public sealed class Engine : IDisposable
 
     public void Stop()
     {
-        bool was = Running; Running = false;
+        bool was;
+        lock (stopLk) { was = Running; Running = false; }
         try { cap?.StopRecording(); } catch { }
         try { wout?.Stop(); } catch { }
         try { cap?.Dispose(); } catch { }
@@ -229,7 +232,7 @@ public sealed class Engine : IDisposable
                 for (int i = 0; i < n; i++)
                 {
                     int src = (curPos + i) * 8, dst0 = (written + i) * outCh;
-                    for (int c = 0; c < outCh; c++) dst[dst0 + c] = c < 8 ? (float)Math.Clamp(cur[src + c], -1.0, 1.0) : 0f;
+                    for (int c = 0; c < outCh; c++) { int m = c < outMap.Length ? outMap[c] : -1; dst[dst0 + c] = m >= 0 ? (float)Math.Clamp(cur[src + m], -1.0, 1.0) : 0f; }
                 }
                 curPos += n; written += n;
             }
