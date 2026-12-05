@@ -28,6 +28,11 @@ public sealed class Engine : IDisposable
     int target = 2048;
     double stereoMs = 0;
     long underruns;
+    // passaggi senza scatti: dissolvenza quando la sorgente si ferma o riparte, e tra un grafo e il nuovo
+    const int Fade = 192;                     // ~4 ms
+    int fadeIn;
+    Graph oldGraph; int xPos; const int XBlocks = 16;   // ~85 ms di dissolvenza incrociata quando cambia la configurazione
+    readonly double[][] blkOld = Enumerable.Range(0, 8).Select(_ => new double[Block]).ToArray();
 
     public Engine(Action<object> emit)
     {
@@ -93,8 +98,8 @@ public sealed class Engine : IDisposable
         lock (lk)
         {
             fifoLen = 0; readPos = 0; primed = false; integ = 0; ratioAdj = 0;
-            target = Math.Max(1024, (int)(inRate * 0.040));     // 40 ms di margine
-            graph = Config != null ? new Graph(Config, outRate, Block) : null;
+            target = Math.Max(2048, (int)(inRate * 0.060));     // 60 ms di margine contro i ritardi della cattura
+            graph = Config != null ? new Graph(Config, outRate, Block) : null; oldGraph = null; fadeIn = 0;
         }
         cap.DataAvailable += OnData;
         cap.RecordingStopped += (s, e) => { if (Running) { emit(new { ev = "error", msg = "Cattura fermata: " + (e.Exception?.Message ?? "dispositivo cambiato") }); Task.Run(Stop); } };
@@ -129,7 +134,12 @@ public sealed class Engine : IDisposable
     public void SetConfig(GraphConfig c)
     {
         var g = new Graph(c, outRate > 0 ? outRate : 48000, Block);
-        lock (lk) { g.UpActive = c.Upmix == "on" || (c.Upmix == "auto" && graph != null && graph.UpActive); Config = c; graph = g; }
+        lock (lk)
+        {
+            g.UpActive = c.Upmix == "on" || (c.Upmix == "auto" && graph != null && graph.UpActive);
+            if (graph != null) { g.CopyStateFrom(graph); if (Running) { oldGraph = graph; xPos = 0; } }
+            Config = c; graph = g;
+        }
     }
     public void SetVolume(double db, bool mute)
     {
@@ -143,7 +153,7 @@ public sealed class Engine : IDisposable
         var span = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(e.Buffer.AsSpan(0, frames * 4 * inCh));
         lock (lk)
         {
-            if (fifoLen + frames > fifoCap) { fifoLen = 0; readPos = 0; primed = false; }   // troppo pieno: riparte
+            if (fifoLen + frames > fifoCap) { fifoLen = 0; readPos = 0; primed = false; fadeIn = 0; }   // troppo pieno: riparte
             for (int f = 0; f < frames; f++)
             {
                 int w = fifoLen + f;
@@ -157,22 +167,33 @@ public sealed class Engine : IDisposable
     // Prende Block campioni (al ritmo dell'uscita) dalla FIFO con interpolazione cubica e rapporto adattivo
     readonly double[][] blkIn = Enumerable.Range(0, 8).Select(_ => new double[Block]).ToArray();
     readonly double[][] blkOut = Enumerable.Range(0, 8).Select(_ => new double[Block]).ToArray();
-    bool Pull()
+    void ZeroIn() { for (int k = 0; k < 8; k++) Array.Clear(blkIn[k], 0, Block); }
+    // Riempie sempre un blocco: quando la sorgente si ferma (cambio di file, pausa: la cattura loopback smette di mandare dati)
+    // il segnale scende a zero con una breve dissolvenza e il DSP continua a lavorare sul silenzio, così filtri e code dei FIR
+    // si spengono da soli invece di interrompersi di colpo. Quando i dati tornano si riparte con una dissolvenza in entrata.
+    void Pull()
     {
         double baseRatio = inRate / outRate;
         int avail = fifoLen - (int)readPos;
-        if (!primed) { if (avail < target) return false; primed = true; integ = 0; }
+        if (!primed)
+        {
+            if (avail < target) { ZeroIn(); return; }
+            primed = true; integ = 0; fadeIn = Fade;
+        }
         // regolatore PI sul riempimento della FIFO
         double err = (avail - target) / (double)target;
         integ = Math.Clamp(integ + err * 1e-4, -0.002, 0.002);
         ratioAdj = Math.Clamp(err * 2e-4 + integ, -0.003, 0.003);
         double r = baseRatio * (1 + ratioAdj);
         int need = (int)Math.Ceiling(readPos + r * Block) + 3;
-        if (need >= fifoLen) { primed = false; underruns++; return false; }
-        double p = readPos;
+        bool starving = need >= fifoLen;
+        double p = readPos; int real = 0;
         for (int i = 0; i < Block; i++, p += r)
         {
-            int i0 = (int)p; double t = p - i0;
+            int i0 = (int)p;
+            if (starving && i0 + 2 >= fifoLen) { for (int k = 0; k < 8; k++) blkIn[k][i] = 0; continue; }
+            real = i + 1;
+            double t = p - i0;
             int im1 = Math.Max(0, i0 - 1), i1 = i0 + 1, i2 = i0 + 2;
             for (int k = 0; k < 8; k++)
             {
@@ -183,6 +204,21 @@ public sealed class Engine : IDisposable
                 blkIn[k][i] = ((c3 * t + c2) * t + c1) * t + y1;
             }
         }
+        if (fadeIn > 0)
+        {
+            int n = Math.Min(Block, fadeIn);
+            for (int i = 0; i < n; i++) { double g = 1.0 - (fadeIn - i) / (double)Fade; for (int k = 0; k < 8; k++) blkIn[k][i] *= g; }
+            fadeIn -= n;
+        }
+        if (starving)
+        {
+            // la sorgente si è fermata: dissolvenza in uscita sugli ultimi campioni veri, poi silenzio
+            int f = Math.Min(Fade, real); double lvl = 0;
+            for (int j = 0; j < f; j++) { double g = (f - j) / (double)(f + 1); int i = real - f + j; for (int k = 0; k < 8; k++) { lvl = Math.Max(lvl, Math.Abs(blkIn[k][i])); blkIn[k][i] *= g; } }
+            if (lvl > 1e-3) underruns++;          // conta solo le interruzioni con audio in corso, non le pause
+            fifoLen = 0; readPos = 0; primed = false;
+            return;
+        }
         readPos = p;
         // compatta la FIFO tenendo un campione prima per l'interpolazione
         int drop = (int)readPos - 1;
@@ -191,7 +227,6 @@ public sealed class Engine : IDisposable
             for (int k = 0; k < 8; k++) Array.Copy(fifo[k], drop, fifo[k], 0, fifoLen - drop);
             fifoLen -= drop; readPos -= drop;
         }
-        return true;
     }
 
     // Rileva se l'ingresso è solo stereo (per l'upmix automatico)
@@ -201,8 +236,9 @@ public sealed class Engine : IDisposable
         double front = 0, rest = 0;
         for (int i = 0; i < Block; i++) { front = Math.Max(front, Math.Max(Math.Abs(blkIn[0][i]), Math.Abs(blkIn[1][i]))); for (int k = 2; k < 8; k++) rest = Math.Max(rest, Math.Abs(blkIn[k][i])); }
         double ms = Block * 1000.0 / outRate;
-        if (front > 0.003 && rest < 0.001) stereoMs += ms; else if (rest >= 0.001) stereoMs = 0;
-        bool up = stereoMs >= 1000;
+        // stereo solo se gli altri canali sono silenzio digitale: i surround di un film 5.1 possono essere molto bassi ma non zero
+        if (front > 0.003 && rest < 1e-5) stereoMs += ms; else if (rest >= 1e-4) stereoMs = 0;
+        bool up = stereoMs >= 2000;
         if (up != graph.UpActive) { graph.UpActive = up; emit(new { ev = "upmix", active = up }); }
     }
 
@@ -217,15 +253,23 @@ public sealed class Engine : IDisposable
             {
                 if (cur == null || curPos >= Block)
                 {
-                    if (Pull())
+                    Pull();
+                    DetectStereo();
+                    if (graph != null)
                     {
-                        DetectStereo();
-                        if (graph != null) graph.Process(blkIn, blkOut);
-                        else for (int k = 0; k < 8; k++) Array.Copy(blkIn[k], blkOut[k], Block);
-                        cur ??= new double[Block * 8];
-                        for (int i = 0; i < Block; i++) for (int k = 0; k < 8; k++) { double v = blkOut[k][i]; cur[i * 8 + k] = v; double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; }
+                        graph.Process(blkIn, blkOut);
+                        if (oldGraph != null)
+                        {
+                            // dissolvenza incrociata dal vecchio grafo al nuovo: niente scatti quando cambiano preset o impostazioni
+                            oldGraph.Process(blkIn, blkOld);
+                            double tot = XBlocks * (double)Block;
+                            for (int i = 0; i < Block; i++) { double t = Math.Min(1, (xPos + i) / tot); for (int k = 0; k < 8; k++) blkOut[k][i] = blkOld[k][i] * (1 - t) + blkOut[k][i] * t; }
+                            xPos += Block; if (xPos >= tot) oldGraph = null;
+                        }
                     }
-                    else { cur ??= new double[Block * 8]; Array.Clear(cur, 0, cur.Length); }
+                    else for (int k = 0; k < 8; k++) Array.Copy(blkIn[k], blkOut[k], Block);
+                    cur ??= new double[Block * 8];
+                    for (int i = 0; i < Block; i++) for (int k = 0; k < 8; k++) { double v = blkOut[k][i]; cur[i * 8 + k] = v; double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; }
                     curPos = 0;
                 }
                 int n = Math.Min(frames - written, Block - curPos);

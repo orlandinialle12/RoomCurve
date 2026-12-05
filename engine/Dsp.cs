@@ -210,11 +210,14 @@ public sealed class Graph
     readonly double[] gain = new double[CH];
     public bool UpActive;
     public double Master = 1;
+    double curMaster = -1, upMix;          // volume e upmix cambiano con una rampa, mai di colpo
+    readonly double[][] workU = new double[CH][];
+    public void CopyStateFrom(Graph g) { curMaster = g.curMaster; upMix = g.upMix; }
 
     public Graph(GraphConfig c, double fs, int block)
     {
         cfg = c; this.fs = fs; B = block;
-        for (int k = 0; k < CH; k++) { work[k] = new double[B]; tmp[k] = new double[B]; }
+        for (int k = 0; k < CH; k++) { work[k] = new double[B]; tmp[k] = new double[B]; workU[k] = new double[B]; }
         mp = Fix(c.MatPass); mu = Fix(c.MatUp ?? c.MatPass);
         for (int k = 0; k < CH; k++)
         {
@@ -242,7 +245,7 @@ public sealed class Graph
         }
         bmLfe = Chain.From(c.BmLfe); bass = new double[B];
         Master = (c.Mute ? 0 : Math.Pow(10, c.MasterDb / 20));
-        UpActive = c.Upmix == "on";
+        UpActive = c.Upmix == "on"; upMix = UpActive ? 1 : 0;
     }
     static double[][] Fix(double[][] m)
     {
@@ -261,15 +264,26 @@ public sealed class Graph
             if (used == 6) for (int i = 0; i < n; i++) { output[4][i] += input[6][i] * 0.7071 * Master; output[5][i] += input[7][i] * 0.7071 * Master; }
             return;
         }
-        var m = UpActive ? mu : mp;
-        // 1) matrice
+        // 1) matrice (con passaggio graduale, ~40 ms, quando l'upmix si accende o si spegne)
+        double upT = UpActive ? 1 : 0, u0 = upMix, step = 1.0 / 2048;
+        bool blend = u0 != upT;
         for (int k = 0; k < CH; k++)
         {
             var w = work[k]; Array.Clear(w, 0, n);
             if (k >= used) continue;
+            var m = (blend || upT == 0) ? mp : mu;
             for (int j = 0; j < CH; j++) { double g = m[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) w[i] += g * x[i]; }
-            if (UpActive && k >= 4) { upDelay[k].Process(w, n); upPost[k].Process(w, n); }
+            if (!blend && upT == 1 && k >= 4) { upDelay[k].Process(w, n); upPost[k].Process(w, n); }
+            if (blend)
+            {
+                var wu = workU[k]; Array.Clear(wu, 0, n);
+                for (int j = 0; j < CH; j++) { double g = mu[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) wu[i] += g * x[i]; }
+                if (k >= 4) { upDelay[k].Process(wu, n); upPost[k].Process(wu, n); }
+                double u = u0;
+                for (int i = 0; i < n; i++) { u = upT > u ? Math.Min(upT, u + step) : Math.Max(upT, u - step); w[i] = w[i] * (1 - u) + wu[i] * u; }
+            }
         }
+        if (blend) { double u = u0; for (int i = 0; i < n; i++) u = upT > u ? Math.Min(upT, u + step) : Math.Max(upT, u - step); upMix = u; }
         // 2) gestione dei bassi
         if (cfg.BmOn)
         {
@@ -287,12 +301,14 @@ public sealed class Graph
             for (int i = 0; i < n; i++) lfe[i] += bass[i] * cfg.BmSubGain;
         }
         // 3) catena di ogni canale
+        double m0 = curMaster < 0 ? Master : curMaster, m1 = Master;
         for (int k = 0; k < CH; k++)
         {
             var w = work[k]; var o = output[k];
             if (k >= used) { Array.Clear(o, 0, n); continue; }
-            double g = gain[k] * Master;
-            for (int i = 0; i < n; i++) w[i] *= g;
+            double g = gain[k];
+            if (m0 == m1) { double gm = g * m1; for (int i = 0; i < n; i++) w[i] *= gm; }
+            else for (int i = 0; i < n; i++) w[i] *= g * (m0 + (m1 - m0) * (i + 1) / n);
             delay[k].Process(w, n);
             peq[k].Process(w, n);
             fir[k]?.Process(w, n);
@@ -300,5 +316,6 @@ public sealed class Graph
             lim[k]?.Process(w, n);
             Array.Copy(w, o, n);
         }
+        curMaster = m1;
     }
 }
