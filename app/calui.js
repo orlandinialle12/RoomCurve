@@ -23,6 +23,13 @@ const chans=()=>A.chList().filter(k=>!(C().excl||[]).includes(k));
 const r3=a=>a.map(v=>Math.round(v*1000)/1000);
 const groupOf=k=>GROUPS.find(g=>g.ch.includes(k)).id;
 const liveGroups=()=>GROUPS.filter(g=>g.ch.some(k=>chans().includes(k)));
+// gruppi delle curve: per gruppo (L/R insieme) oppure una curva per ogni cassa
+const CHN=['Sinistro (L)','Destro (R)','Centrale (C)','Subwoofer (LFE)','Surround sinistro (Ls)','Surround destro (Rs)','Posteriore sinistro (Lr)','Posteriore destro (Rr)'];
+const CGS=[0,1,2,4,5,6,7].map(k=>({id:'k'+k,name:CHN[k],ch:[k]})).concat([GROUPS[4]]);
+const curveGroups=()=>C().perCh?CGS:GROUPS;
+const cgFind=id=>curveGroups().find(g=>g.id===id)||GROUPS.find(g=>g.id===id)||GROUPS[0];
+const cgOf=k=>C().perCh?(k===3?'sub':'k'+k):groupOf(k);
+const liveCG=()=>curveGroups().filter(g=>g.ch.some(k=>chans().includes(k)));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- configurazione (con i valori mancanti) ---------- */
@@ -35,6 +42,9 @@ function ensure(){const c=C();
  c.fMix=c.fMix||350;c.pre=c.pre||1024;c.slots=c.slots||[null,null,null,null];c.cur=c.cur||0;
  if(!c.bm){const b=A.curPreset().bm;c.bm={on:b.on!==false,xover:b.xover||80}}
  c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};c.groups[g.id]={base:o.base||'x',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'x'),lo:o.lo??null,hi:o.hi??null}}
+ // curve delle singole casse: se mancano partono da quella del loro gruppo
+ for(const g of CGS){if(g.id==='sub'||c.groups[g.id])continue;const o=c.groups[groupOf(g.ch[0])];c.groups[g.id]={base:o.base,pts:o.pts.map(p=>({...p})),lo:o.lo,hi:o.hi}}
+ if(c.perCh&&c.same)c.same=false;
  if(c.same==null)c.same=true;
  return c}
 async function loadM(){if(M)return M;try{const t=await A.X.loadBlob('misure.json');if(t)M=JSON.parse(t)}catch(e){}return M}
@@ -142,7 +152,7 @@ function compute(only){
  const out=R&&only?R:{ch:{},fs,date:Date.now()};
  const avg={},sm={};for(const k of chs){const L=[],W=[];M.positions.forEach((p,i)=>{if(p&&p.ch[k]){L.push(p.ch[k].mag);W.push(i===0?c.firstWeight:1)}});
   avg[k]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[k]=CAL.smooth(avg[k],3)}
- const tg=k=>c.groups[c.same&&k!==3?'fr':groupOf(k)];
+ const tg=k=>c.groups[c.same&&k!==3?'fr':cgOf(k)];
  const lvl=k=>{const t=GRID.map(f=>CAL.target(null,tg(k).pts,f)),d=sm[k].map((v,i)=>v-t[i]);return k===3?CAL.bandMean(d,35,80):CAL.bandMean(d,500,2000)};
  const mains=chs.filter(k=>k!==3),ref=mains.reduce((t,k)=>t+lvl(k),0)/Math.max(1,mains.length);
  const p0=M.positions.find(p=>p),arr={};for(const k of chs)arr[k]=p0.ch[k]?p0.ch[k].arr:null;
@@ -156,7 +166,7 @@ function compute(only){
   delay[3]=(delay[0]||0)+sub.delayMs;const mn=Math.min(...chs.map(k=>delay[k]));if(mn<0)for(const k of chs)delay[k]-=mn}
  for(const k of chs){
   if(only&&!only.includes(k)&&out.ch[k])continue;
-  const g=c.same&&k!==3?'fr':groupOf(k),isSub=k===3,rg=rangeFor(groupOf(k),k);
+  const g=c.same&&k!==3?'fr':cgOf(k),isSub=k===3,rg=rangeFor(cgOf(k),k);
   const trim=clamp((isSub?ref+(+c.subOffset||0):ref)-lvl(k),-15,15);
   const opts={target:null,custom:tg(k).pts,fmin:rg.fmin,fmax:rg.fmax,fixedRange:rg.fixed,maxBoost:+c.maxBoost||0,maxCut:+c.maxCut||12,maxFilters:12,isSub,subMax:subTop(),fs,taps:8192};
   let res;
@@ -168,6 +178,11 @@ function compute(only){
   out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null&&k!==3?Math.round((arr[k]-amax)*343*100):null,
    peq:res.filters||[],fir:res.fir||null,meas:CAL.smooth(avg[k],12),spread:L.length>1?CAL.spread(L):null,target:res.target,pred:res.predicted,range:res.range,
    snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],opts}}}
+ // controllo delle casse: alti molto diversi dalle altre (tweeter guasto, cavo, EQ del processore)
+ out.warn=[];const mm=chs.filter(k=>k!==3);if(mm.length>=3){const d={};for(const k of mm)d[k]=CAL.bandMean(sm[k],3000,12000)-CAL.bandMean(sm[k],300,2000);
+  const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
+  for(const k of mm){const x=d[k]-med;if(x<-6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(-x)} dB più bassa delle altre casse. Controlla tweeter, cavi e impostazioni del processore: la correzione può alzarla al massimo di ${c.maxBoost} dB.`);
+   else if(x>6)out.warn.push(`${A.LBL[k]}: sopra i 3 kHz è circa ${Math.round(x)} dB più alta delle altre casse. Controlla le impostazioni del processore o dell'amplificatore.`)}}
  out.sub=sub;out.mode=c.mode;return out}
 function scheduleCalc(chs){clearTimeout(recalcT);recalcT=setTimeout(async()=>{msg='Ricalcolo…';paintFil();await sleep(20);R=compute(chs&&R?chs:null);msg='';render()},120)}
 
@@ -227,7 +242,7 @@ const FMIN=20,FMAX=20000;
 function gx(f,w){return 46+(Math.log10(f/FMIN)/Math.log10(FMAX/FMIN))*(w-60)}
 function fx(x,w){return FMIN*Math.pow(FMAX/FMIN,clamp((x-46)/(w-60),0,1))}
 function drawFil(){const cv=$('#cfGraph');if(!cv)return;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
- const c=C(),grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=GROUPS.find(x=>x.id===selG).ch.filter(k=>R&&R.ch[k]);
+ const c=C(),grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R&&R.ch[k]);
  let lo=Infinity,hi=-Infinity;for(const k of ks)R.ch[k].meas.forEach((v,i)=>{if(GRID[i]>25&&GRID[i]<16000){lo=Math.min(lo,v);hi=Math.max(hi,v)}});
  if(!isFinite(lo)){lo=-20;hi=10}const ymax=Math.ceil((hi+6)/5)*5,ymin=Math.max(ymax-60,Math.floor((lo-8)/5)*5);
  const gy=db=>12+(ymax-db)/(ymax-ymin)*(h-40),dy=y=>ymax-(y-12)/(h-40)*(ymax-ymin);gbox={w,h,gy,dy,ymin,ymax};
@@ -248,7 +263,7 @@ function drawFil(){const cv=$('#cfGraph');if(!cv)return;const dpr=window.deviceP
   g.strokeStyle='#ff6b6b';g.lineWidth=2;for(const x of [x1,x2]){g.beginPath();g.moveTo(x,12);g.lineTo(x,h-28);g.stroke();g.fillStyle='#ff6b6b';g.fillRect(x-5,h/2-16,10,32)}
   g.fillStyle='#ffb3b3';g.textAlign='left';g.fillText(Math.round(rg[0])+' Hz',x1+8,26);g.textAlign='right';g.fillText((rg[1]>=1000?(rg[1]/1000).toFixed(1)+' kHz':Math.round(rg[1])+' Hz'),x2-8,26)}}
 function drawTime(){const cv=$('#cfTime');if(!cv||!R)return;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
- g.fillStyle='#0f1216';g.fillRect(0,0,w,h);const ks=GROUPS.find(x=>x.id===selG).ch.filter(k=>R.ch[k]);const p0=M.positions.find(p=>p);if(!p0)return;
+ g.fillStyle='#0f1216';g.fillRect(0,0,w,h);const ks=cgFind(selG).ch.filter(k=>R.ch[k]);const p0=M.positions.find(p=>p);if(!p0)return;
  const ms=selG==='sub'?250:60,X=t=>46+(t+5)/(ms+5)*(w-60),Y=v=>h/2-v*(h/2-20);
  g.strokeStyle='#262c34';g.fillStyle='#8e98a5';g.font='11px IBM Plex Sans, sans-serif';g.textAlign='center';
  for(let t=0;t<=ms;t+=ms/6){const x=X(t);g.beginPath();g.moveTo(x,10);g.lineTo(x,h-24);g.stroke();g.fillText(Math.round(t)+' ms',x,h-8)}
@@ -262,21 +277,21 @@ function drawTime(){const cv=$('#cfTime');if(!cv||!R)return;const dpr=window.dev
 function bindGraph(){const cv=$('#cfGraph');if(!cv)return;
  const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  const grp=()=>C().groups[C().same&&selG!=='sub'?'fr':selG];
- cv.onpointerdown=e=>{if(!R||!gbox)return;const [x,y]=pos(e),G=grp(),off=G._off||0,ks=GROUPS.find(q=>q.id===selG).ch.filter(k=>R.ch[k]);
+ cv.onpointerdown=e=>{if(!R||!gbox)return;const [x,y]=pos(e),G=grp(),off=G._off||0,ks=cgFind(selG).ch.filter(k=>R.ch[k]);
   const pi=G.pts.findIndex(p=>Math.hypot(gx(p.f,gbox.w)-x,gbox.gy(p.db+off)-y)<10);
   if(pi>=0){snapT();drag={t:'pt',i:pi};cv.setPointerCapture(e.pointerId);return}
   if(ks.length&&view.curtain){const rg=R.ch[ks[0]].range;for(const [j,f] of rg.entries())if(Math.abs(gx(f,gbox.w)-x)<9){snapT();drag={t:'cu',j};cv.setPointerCapture(e.pointerId);return}}};
  cv.onpointermove=e=>{const [x,y]=pos(e);if(!drag){if(!R||!gbox)return;const G=grp(),off=G._off||0;const near=G.pts.some(p=>Math.hypot(gx(p.f,gbox.w)-x,gbox.gy(p.db+off)-y)<10);cv.style.cursor=near?'grab':'crosshair';return}
   const G=grp();if(drag.t==='pt'){const p=G.pts[drag.i],f=fx(x,gbox.w),lo=drag.i?G.pts[drag.i-1].f*1.05:20,hi=drag.i<G.pts.length-1?G.pts[drag.i+1].f/1.05:20000;
    p.f=Math.round(clamp(drag.i===0?20:drag.i===G.pts.length-1?20000:f,lo,hi));p.db=Math.round(clamp(gbox.dy(y)-(G._off||0),-30,20)*10)/10;G.base='custom';
-   const ks=GROUPS.find(q=>q.id===selG).ch.filter(k=>R.ch[k]);for(const k of ks){R.ch[k].target=GRID.map(f=>CAL.target(null,G.pts,f)+(G._off||0))}drawFil();tipPt(p)}
-  else{const ks=GROUPS.find(q=>q.id===selG).ch.filter(k=>R.ch[k]);const f=Math.round(fx(x,gbox.w));const o=C().groups[selG];const rg=R.ch[ks[0]].range;
+   const ks=cgFind(selG).ch.filter(k=>R.ch[k]);for(const k of ks){R.ch[k].target=GRID.map(f=>CAL.target(null,G.pts,f)+(G._off||0))}drawFil();tipPt(p)}
+  else{const ks=cgFind(selG).ch.filter(k=>R.ch[k]);const f=Math.round(fx(x,gbox.w));const o=C().groups[selG];const rg=R.ch[ks[0]].range;
    if(drag.j===0)o.lo=clamp(f,15,(o.hi??rg[1])/2);else o.hi=clamp(f,(o.lo??rg[0])*2,20000);if(o.lo==null)o.lo=Math.round(rg[0]);if(o.hi==null)o.hi=Math.round(rg[1]);
    for(const k of ks)R.ch[k].range=[o.lo,o.hi];drawFil()}};
- cv.onpointerup=e=>{if(!drag)return;drag=null;A.save();const ks=C().same&&selG!=='sub'?chans().filter(k=>k!==3):GROUPS.find(q=>q.id===selG).ch;scheduleCalc(ks)};
+ cv.onpointerup=e=>{if(!drag)return;drag=null;A.save();const ks=C().same&&selG!=='sub'?chans().filter(k=>k!==3):cgFind(selG).ch;scheduleCalc(ks)};
  cv.ondblclick=e=>{if(!R||!gbox)return;snapT();const [x,y]=pos(e),G=grp(),off=G._off||0;const pi=G.pts.findIndex(p=>Math.hypot(gx(p.f,gbox.w)-x,gbox.gy(p.db+off)-y)<10);
   if(pi>0&&pi<G.pts.length-1)G.pts.splice(pi,1);else if(pi<0){G.pts.push({f:Math.round(fx(x,gbox.w)),db:Math.round((gbox.dy(y)-off)*10)/10});G.pts.sort((a,b)=>a.f-b.f)}else return;
-  G.base='custom';A.save();scheduleCalc(C().same&&selG!=='sub'?chans().filter(k=>k!==3):GROUPS.find(q=>q.id===selG).ch)}}
+  G.base='custom';A.save();scheduleCalc(C().same&&selG!=='sub'?chans().filter(k=>k!==3):cgFind(selG).ch)}}
 function tipPt(p){const t=$('#cfTip');if(t)t.textContent=`Punto: ${p.f>=1000?(p.f/1000).toFixed(2)+' kHz':p.f+' Hz'} · ${p.db>0?'+':''}${p.db} dB`}
 
 /* ---------- interfaccia ---------- */
@@ -353,7 +368,7 @@ function vMis(){const c=C(),pts=ARR[c.arr].pts,done=measured(),nm=c.mics.length;
   ${last!=null?`<canvas id="cmGraph" class="mgraph" data-p="${last}"></canvas><div class="leg">${chans().map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}${M.positions[last].ch[k]?` · ${M.positions[last].ch[k].snr} dB`:''}</span>`).join('')}</div>`:'<p class="empty">Qui comparirà la risposta di ogni cassa dopo la prima misura.</p>'}
   <div class="prog" style="margin-top:10px"><i id="cProg" style="width:${progress*100}%"></i></div><p class="note" id="cMsg">${esc(msg)}</p>
   <p class="note">Ogni punto dura circa ${Math.round(chans().length*(SWEEP_T+GAP))} s: silenzio in stanza. Il numero accanto a ogni cassa è il rapporto segnale/rumore (sopra 35 dB ottimo, sotto 25 rimisura). Tocca un punto già misurato per vederlo, rimisurarlo o cancellarlo.</p></div></div>
- <div class="mbtns">${busy?'<button class="warn" data-c="cancel">Annulla la misura</button>':`<button class="big" data-c="meas">${done.length===pts.length?'Tutti misurati · rimisura il punto '+(c.cur+1):'Misura il prossimo punto ('+(c.cur+1)+(nm>1?'–'+Math.min(pts.length,c.cur+nm):'')+')'}</button>
+ <div class="mbtns">${busy?'<button class="warn" data-c="cancel">Annulla la misura</button>':`<button class="big" data-c="meas">${done.length===pts.length?'Tutti misurati · rimisura il punto '+(c.cur+1):'Misura il prossimo punto ('+(c.cur+1)+(nm>1?'–'+Math.min(pts.length,c.cur+nm):'')+')'}</button>${done.length<pts.length?`<button data-c="skip" title="Per i punti che non si possono raggiungere (per esempio dentro il muro)">Salta questo punto</button>`:''}
   <button class="pink" data-c="remeas"${sel==null?' disabled':''}>Rimisura il punto scelto${sel!=null?' ('+(sel+1)+')':''}</button><button class="pink" data-c="delpt"${sel==null?' disabled':''}>Cancella il punto${sel!=null?' ('+(sel+1)+')':''}</button>`}
   <span class="sp1"></span>${done.length?`<button class="sm" data-c="export">Esporta misure</button><button class="sm" data-c="rew">Per REW</button><button class="sm" data-c="torew">Invia a REW</button><button class="sm" data-c="clear">Cancella tutto</button>`:''}<button class="sm" data-c="import">Importa</button><button class="sm" data-c="fromrewapi">Da REW aperto</button><button class="sm" data-c="fromrewwav">Da file WAV di REW</button></div>`}
 function drawMeas(){const cv=$('#cmGraph');if(!cv||!M)return;const p=M.positions[+cv.dataset.p];if(!p)return;
@@ -366,16 +381,17 @@ function drawMeas(){const cv=$('#cmGraph');if(!cv||!M)return;const p=M.positions
  for(const [k,m] of L){g.strokeStyle=COL[k];g.lineWidth=1.6;g.beginPath();m.forEach((v,i)=>{const x=gx(GRID[i],w),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
 
 function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel"><p class="empty">Prima fai almeno una misura.</p></div>';
- if(!R)R=compute();const gl=liveGroups();if(!gl.some(g=>g.id===selG))selG=gl[0].id;
- const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=GROUPS.find(g=>g.id===selG).ch.filter(k=>R.ch[k]);
- return`${slotBar()}<div class="filg"><div class="panel graphp"><h3>Curva obiettivo · ${esc(GROUPS.find(g=>g.id===selG).name)}<span class="tc" id="cfTip"></span></h3>
+ if(!R)R=compute();const gl=liveCG();if(!gl.some(g=>g.id===selG))selG=gl[0].id;
+ const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R.ch[k]);
+ return`${slotBar()}<div class="filg"><div class="panel graphp"><h3>Curva obiettivo · ${esc(cgFind(selG).name)}<span class="tc" id="cfTip"></span></h3>
   <canvas id="cfGraph" class="fgraph" aria-label="Risposta misurata, obiettivo e risultato"></canvas>
   ${view.time?'<canvas id="cfTime" class="tgraph" aria-label="Risposta al gradino"></canvas>':''}
   <div class="leg">${ks.map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${NAMES[k]}</span>`).join('')}<span><i class="sw" style="background:#ffcf5c"></i> obiettivo</span><span>linea sottile: misura · linea spessa: dopo la correzione</span><span><i class="sw" style="background:rgba(255,77,77,.5)"></i> non corretto (tende)</span></div>
   <p class="note">Trascina i punti gialli per modificare la curva · doppio clic per aggiungere o togliere un punto · trascina le maniglie rosse per decidere da dove a dove correggere. ${esc(msg)}</p></div>
  <div class="side2">
   <div class="panel"><h3>Gruppi di canali</h3>${gl.map(g=>`<button class="grpb ${g.id===selG?'cur':''}" data-c="grp" data-v="${g.id}">${esc(g.name)}<small>${g.ch.filter(k=>R.ch[k]).map(k=>A.LBL[k]).join(' ')}</small></button>`).join('')}
-   <label class="chk"><input type="checkbox" data-v="same"${c.same?' checked':''}> Stessa curva per tutti i diffusori (non il sub)</label></div>
+   <label class="chk"><input type="checkbox" data-v="same"${c.same?' checked':''}> Stessa curva per tutti i diffusori (non il sub)</label>
+   <label class="chk"><input type="checkbox" data-v="perch"${c.perCh?' checked':''}> Una curva per ogni cassa (L e R separati)</label></div>
   <div class="panel"><h3>Curva di riferimento</h3><select data-v="base">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}</select>
    <div class="row"><button class="sm" data-c="undo"${(undo[gKey()]||[]).length?'':' disabled'}>↶ Annulla</button><button class="sm" data-c="redo"${(redo[gKey()]||[]).length?'':' disabled'}>↷ Ripeti</button><button class="sm" data-c="treset">Ripristina</button></div><div class="row"><button class="sm" data-c="tgall">Applica a tutti i gruppi</button><button class="sm" data-c="cauto">Tende automatiche</button>${selG!=='sub'?'<button class="sm" data-c="tfit">Adatta i bassi al diffusore</button>':''}</div>
    <p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi −3 dB per ottava, come si tarano gli impianti dei cinema. In una stanza piccola spesso suona meglio la versione per sale piccole.</p></div>
@@ -390,7 +406,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <p class="note">La fase mista aggiunge ${Math.round(c.pre/R.fs*1000)} ms di ritardo: in VLC sposta l'audio di −${(c.pre/R.fs).toFixed(3)} s in più.</p>`:''}</div>
   <div class="panel"><h3>Vista</h3><div class="chks">${[['meas','Misura (media)'],['spread','Dispersione tra i punti'],['target','Obiettivo'],['pred','Dopo la correzione'],['curtain','Tende'],['snap','Istantanea'],['time','Risposta al gradino']].map(([k,l])=>`<label class="chk" style="margin:0"><input type="checkbox" data-view="${k}"${view[k]?' checked':''}> ${l}</label>`).join('')}</div>
    <div class="row"><button class="sm" data-c="snap">Scatta istantanea</button></div></div>
-  <div class="panel"><h3>Risultato</h3><table><thead><tr><th>Canale</th><th class="n">Livello</th><th class="n">Ritardo</th><th class="n">Diff. distanza</th></tr></thead><tbody>${Object.entries(R.ch).map(([k,r])=>`<tr><td>${A.LBL[k]}</td><td class="n tc">${r.trim>0?'+':''}${r.trim}</td><td class="n tc">${r.delay} ms</td><td class="n tc">${r.dist!=null?(r.dist>0?'+':'')+r.dist+' cm':'—'}</td></tr>`).join('')}</tbody></table><p class="note">Diff. distanza: di quanto ogni cassa è più vicina (−) a te rispetto alla più lontana, misurato al punto 1. I ritardi la compensano.</p></div>
+  <div class="panel"><h3>Risultato</h3>${(R.warn||[]).map(w=>`<p class="note bad">⚠ ${esc(w)}</p>`).join('')}<table><thead><tr><th>Canale</th><th class="n">Livello</th><th class="n">Ritardo</th><th class="n">Diff. distanza</th></tr></thead><tbody>${Object.entries(R.ch).map(([k,r])=>`<tr><td>${A.LBL[k]}</td><td class="n tc">${r.trim>0?'+':''}${r.trim}</td><td class="n tc">${r.delay} ms</td><td class="n tc">${r.dist!=null?(r.dist>0?'+':'')+r.dist+' cm':'—'}</td></tr>`).join('')}</tbody></table><p class="note">Diff. distanza: di quanto ogni cassa è più vicina (−) a te rispetto alla più lontana, misurato al punto 1. I ritardi la compensano.</p></div>
  </div></div>${navBtnsInline()}`}
 function navBtnsInline(){return''}
 const gKey=()=>C().same&&selG!=='sub'?'fr':selG;
@@ -438,9 +454,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'remeas':if(selPt!=null){c.cur=selPt;measure(selPt);return}break;
   case'delpt':if(selPt==null||!M)return;if(!confirmed(t))return;M.positions[selPt]=null;await saveM();R=null;c.cur=selPt;msg=`Punto ${selPt+1} cancellato: misuralo di nuovo.`;selPt=null;break;
   case'meas':measure(c.cur);return;
+  case'skip':{const pts=ARR[c.arr].pts,n=pts.length;for(let j=1;j<n;j++){const i=(c.cur+j)%n;if(!M||!M.positions[i]){c.cur=i;break}}selPt=null;msg=`Punto saltato: ora il punto ${c.cur+1}.`;A.save();break}
   case'clear':if(!confirmed(t))return;M=null;R=null;await saveM();c.cur=0;msg='Misure cancellate';break;
   case'export':{const r=await A.X.saveText('misure-roomcurve.json',JSON.stringify(M));if(r)A.toast('Misure esportate');return}
-  case'rew':{R=R||compute();const k=+Object.keys(R.ch)[0],sel=GROUPS.find(g=>g.id===selG).ch.find(x=>R.ch[x])??k,r=R.ch[sel];const txt='* RoomCurve - '+NAMES[sel]+' (media di '+measured().length+' punti)\n'+GRID.map((f,i)=>f.toFixed(2)+' '+r.meas[i].toFixed(2)).join('\n');const x=await A.X.saveText('roomcurve-'+A.LBL[sel]+'.txt',txt);if(x)A.toast('Esportato per REW');return}
+  case'rew':{R=R||compute();const k=+Object.keys(R.ch)[0],sel=cgFind(selG).ch.find(x=>R.ch[x])??k,r=R.ch[sel];const txt='* RoomCurve - '+NAMES[sel]+' (media di '+measured().length+' punti)\n'+GRID.map((f,i)=>f.toFixed(2)+' '+r.meas[i].toFixed(2)).join('\n');const x=await A.X.saveText('roomcurve-'+A.LBL[sel]+'.txt',txt);if(x)A.toast('Esportato per REW');return}
   case'expfilt':{R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}if(!A.X.saveBundle){A.toast('Disponibile solo nel programma installato');return}
    const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name;const x0=xoFor(0);
    const peqAlt=k=>{const r=R.ch[k];return r.src?CAL.autoPEQ(r.src.avg,r.src.opts).filters||[]:(r.peq||[])};
@@ -456,15 +473,15 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'undo':{const k=gKey();if(!(undo[k]||[]).length)return;(redo[k]=redo[k]||[]).push(curT());restoreT(undo[k].pop());A.save();R=null;break}
   case'redo':{const k=gKey();if(!(redo[k]||[]).length)return;(undo[k]=undo[k]||[]).push(curT());restoreT(redo[k].pop());A.save();R=null;break}
   case'treset':{snapT();const g=c.groups[gKey()];if(g.base==='custom')g.base='x';g.pts=CAL.targetPts(g.base);c.groups[selG].lo=null;c.groups[selG].hi=null;A.save();R=null;break}
-  case'tfit':{R=R||compute();const ks=GROUPS.find(g=>g.id===selG).ch.filter(k=>R.ch[k]);if(!ks.length)return;
+  case'tfit':{R=R||compute();const ks=cgFind(selG).ch.filter(k=>R.ch[k]);if(!ks.length)return;
    const sm=CAL.smooth(GRID.map((_,i)=>ks.reduce((a,k)=>a+R.ch[k].meas[i],0)/ks.length),3),ref=CAL.bandMean(sm,300,2000);let f3=20;for(let i=GRID.findIndex(f=>f>=200);i>0;i--)if(sm[i]<ref-6){f3=GRID[i];break}
    if(f3<=25){A.toast('Il diffusore arriva già in fondo ai bassi: curva invariata');break}snapT();
    const g=c.groups[gKey()],keep=g.pts.filter(p=>p.f>f3*1.6),k16=CAL.target(null,g.pts,f3*1.6);g.pts=[{f:20,db:Math.round(-12*Math.log2(f3/20)*10)/10},{f:Math.round(f3),db:Math.round((k16-6)*10)/10},{f:Math.round(f3*1.6),db:Math.round(k16*10)/10},...keep];g.base='custom';
    A.save();R=null;A.toast(`Curva adattata: il diffusore scende sotto ${Math.round(f3)} Hz`);break}
 
-  case'tgall':{snapT();const src=c.groups[c.same&&selG!=='sub'?'fr':selG];for(const g of GROUPS)if(g.id!=='sub')c.groups[g.id]={...c.groups[g.id],base:src.base,pts:src.pts.map(p=>({...p}))};A.save();R=null;break}
-  case'cauto':{snapT();const g=c.same&&selG!=='sub'?GROUPS.filter(x=>x.id!=='sub').map(x=>x.id):[selG];for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}A.save();R=null;break}
-  case'snap':if(R){snap={g:selG,ch:{}};for(const k of GROUPS.find(g=>g.id===selG).ch)if(R.ch[k])snap.ch[k]=R.ch[k].pred.slice();view.snap=true;A.toast('Istantanea salvata: ora cambia la curva e confronta')}break;
+  case'tgall':{snapT();const src=c.groups[c.same&&selG!=='sub'?'fr':selG];for(const id of Object.keys(c.groups))if(id!=='sub'&&id!==selG)c.groups[id]={...c.groups[id],base:src.base,pts:src.pts.map(p=>({...p}))};A.save();R=null;break}
+  case'cauto':{snapT();const g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}A.save();R=null;break}
+  case'snap':if(R){snap={g:selG,ch:{}};for(const k of cgFind(selG).ch)if(R.ch[k])snap.ch[k]=R.ch[k].pred.slice();view.snap=true;A.toast('Istantanea salvata: ora cambia la curva e confronta')}break;
   case'toslot':await exportSlot(+t.dataset.i);return;
   case'useslot':useSlot(+t.dataset.i);return;
   case'ab':A.D.dsp.on=!A.D.dsp.on;A.save();await A.applyDSP();A.toast(A.D.dsp.on?'Correzione accesa':'Correzione spenta: ascolti l\'impianto senza DSP');break;
@@ -484,7 +501,8 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
  if(t.dataset.view){view[t.dataset.view]=t.checked;render();return}
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG];
  switch(v){
-  case'same':c.same=t.checked;break;
+  case'same':c.same=t.checked;if(c.same)c.perCh=false;break;
+  case'perch':c.perCh=t.checked;if(c.perCh)c.same=false;ensure();break;
   case'base':snapT();grp.base=t.value;grp.pts=CAL.targetPts(t.value);break;
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
   case'subo':c.subOffset=clamp(+t.value,-6,15);break;
