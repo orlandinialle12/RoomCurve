@@ -1,5 +1,5 @@
-# Programmi per Linux e macOS: si costruiscono da soli quando esce una nuova versione e si aggiungono alla release
-name: Linux e macOS
+# Programmi per Windows, Linux e macOS: si costruiscono da soli quando esce una nuova versione e si aggiungono alla release
+name: Windows, Linux e macOS
 on:
   release:
     types: [published]
@@ -16,6 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: windows-latest
+            args: --win nsis
           - os: ubuntu-latest
             args: --linux AppImage deb --x64
           - os: macos-latest
@@ -29,6 +31,13 @@ jobs:
         with:
           node-version: 20
       - run: node test/run.js
+      - name: Motore audio (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - if: runner.os == 'Windows'
+        run: dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o engine/bin/publish
       - run: npm install --no-audit --no-fund
       - name: Costruisci
         env:
@@ -41,6 +50,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          files=(installer/*/*.AppImage installer/*/*.deb installer/*/*.dmg)
+          files=(installer/*/*.AppImage installer/*/*.deb installer/*/*.dmg installer/*/*Setup*.exe)
+          if [ "$RUNNER_OS" = "Windows" ]; then files+=(docs/*.pdf); fi
           ls -la "${files[@]}"
           gh release upload "$TAG" "${files[@]}" --clobber
