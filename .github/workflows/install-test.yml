@@ -21,6 +21,8 @@ jobs:
           gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe
           Start-Process .\RoomCurve-Windows.exe -ArgumentList '/S' -Wait
           $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
+          # il setup silenzioso può finire di copiare dopo che il processo principale è uscito: aspetta fino a 90 s
+          for ($i = 0; $i -lt 90 -and !(Test-Path "$d\resources\engine\RoomCurveEngine.exe"); $i++) { Start-Sleep 1 }
           if (!(Test-Path "$d\RoomCurve.exe")) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select-Object FullName; throw "RoomCurve.exe non installato" }
           if (!(Test-Path "$d\resources\engine\RoomCurveEngine.exe")) { throw "motore audio non installato" }
           "installato in $d"
