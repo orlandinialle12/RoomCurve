@@ -98,5 +98,15 @@ fs.writeFileSync(path.join(out, 'fir-L.wav'), Buffer.from(CC.wavF32(fir, fsr)));
 const cfgF = DSP.engineConfig({ ...preset }, { layout: '5.1', fs: fsr, firB64: [Buffer.from(fir.buffer).toString('base64')] });
 check('pulse-fir', CC.build(cfgF, { ...base, firPath: k => k === 0 ? path.join(out, 'fir-L.wav') : null }));
 
+// prova d'ascolto per la verifica su GitHub: un impulso passa dal vero camilladsp e test/compare.js
+// controlla che esca uguale al calcolo fatto qui con le stesse formule (vedi .github/workflows/ci.yml)
+const N = 24000, imp = new Float32Array(N * 8); for (let c = 0; c < 8; c++) imp[c] = 0.25;
+fs.writeFileSync(path.join(out, 'impulso.raw'), Buffer.from(imp.buffer));
+const rend = JSON.parse(JSON.stringify(conf51));
+rend.devices = { samplerate: fsr, chunksize: 1024, capture: { type: 'RawFile', filename: path.join(out, 'impulso.raw'), channels: 8, format: 'F32_LE' },
+  playback: { type: 'File', filename: path.join(out, 'uscita.raw'), channels: 8, format: 'F32_LE' } };
+fs.writeFileSync(path.join(out, 'ascolto.yml'), CC.toYaml(rend, 'impulso attraverso camilladsp'));
+fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfg));
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

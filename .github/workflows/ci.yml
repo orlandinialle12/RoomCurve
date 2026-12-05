@@ -28,3 +28,7 @@ jobs:
           for f in test/out/check/*.yml; do echo "== $f"; ./camilladsp --check "$f"; done
           # anche la versione con PulseAudio, come la usa il programma su Linux
           ./camilladsp --check test/out/pulse-51.yml
+      - name: Un impulso attraverso camilladsp suona come il calcolo di RoomCurve
+        run: |
+          ./camilladsp test/out/ascolto.yml
+          node test/compare.js
