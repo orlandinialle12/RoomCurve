@@ -1,13 +1,23 @@
 ﻿# RoomCurve - scarica VB-CABLE dal sito ufficiale di VB-Audio e avvia il suo setup.
 # VB-CABLE non e' incluso in RoomCurve: e' un prodotto di VB-Audio Software (donationware).
-# -check : esce con 0 se VB-CABLE e' gia' installato, 1 se manca.
-param([switch]$check, [string]$lang = 'it')
+# -check : esce con 0 se VB-CABLE funziona, 1 se manca, 2 se e' installato ma guasto (es. codice 10).
+# -status: scrive ok / missing / broken.
+param([switch]$check, [switch]$status, [string]$lang = 'it')
 function T($it, $en) { if ($lang -eq 'en') { $en } else { $it } }
-function Installed { [bool](Get-CimInstance Win32_SoundDevice -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*VB-Audio*' -or $_.Name -like '*CABLE*' }) }
-if ($check) { if (Installed) { exit 0 } else { exit 1 } }
+function State {
+  $d = @(Get-CimInstance Win32_SoundDevice -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*VB-Audio*' -or $_.Name -like '*CABLE*' })
+  if (-not $d.Count) { return 'missing' }
+  if ($d | Where-Object { $_.Status -eq 'OK' -and ($_.ConfigManagerErrorCode -eq 0 -or $_.ConfigManagerErrorCode -eq $null) }) { return 'ok' }
+  return 'broken'
+}
+function Installed { (State) -eq 'ok' }
+if ($status) { Write-Output (State); exit 0 }
+if ($check) { switch (State) { 'ok' { exit 0 } 'missing' { exit 1 } default { exit 2 } } }
 Add-Type -AssemblyName System.Windows.Forms
 function Box($msg, $icon = 'Information') { [void][System.Windows.Forms.MessageBox]::Show($msg, 'RoomCurve - VB-CABLE', 'OK', $icon) }
-if (Installed) { Box (T 'VB-CABLE è già installato.' 'VB-CABLE is already installed.'); exit 0 }
+$st0 = State
+if ($st0 -eq 'ok') { Box (T 'VB-CABLE è già installato e funziona.' 'VB-CABLE is already installed and working.'); exit 0 }
+if ($st0 -eq 'broken') { Box (T "VB-CABLE è installato ma Windows non riesce ad avviarlo (in Gestione dispositivi ha il triangolo giallo, di solito codice 10).`n`nOra lo scarico di nuovo dal sito ufficiale e apro il suo setup per reinstallarlo." "VB-CABLE is installed but Windows cannot start it (Device Manager shows a yellow triangle, usually code 10).`n`nIt will now be downloaded again from the official site and its setup opened to reinstall it.") 'Warning' }
 $tmp = Join-Path $env:TEMP 'RoomCurve-VBCABLE'
 Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory $tmp -Force | Out-Null

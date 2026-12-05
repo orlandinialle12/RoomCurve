@@ -95,6 +95,39 @@ async function autoVolume(){if(busy)return;autoVol=true;busy=true;
  }catch(e){msg='Errore: '+e.message}
  finally{stopLevel();busy=false;autoVol=false;cancel=false;A.measureEnd();A.save();render()}}
 
+/* ---------- misura di verifica: lo sweep passa dalla scheda virtuale e dalla correzione, come un film ---------- */
+async function verify(){
+ if(busy)return;if(!A.E.running){A.toast('Prima avvia la correzione nella pagina Correzione');return}
+ if(!A.D.dsp.on){A.toast('La correzione è spenta: riaccendila per verificarla');return}
+ stopLevel();busy=true;cancel=false;const c=C();let TC=null;
+ try{
+  await openMics();const AC=A.AC,fs=AC.sampleRate,chs=chans();
+  TC=new AudioContext({latencyHint:'playback',sampleRate:fs});const ok=await A.sinkCtx(TC,A.D.eng.inName);
+  if(!ok)throw new Error('non trovo la scheda virtuale ('+(A.D.eng.inName||'CABLE Input')+')');
+  const n=TC.destination.channelCount;if(chs.some(k=>A.wch(TC,k)>=n))throw new Error('la scheda virtuale ha solo '+n+' canali: impostala in 5.1 o 7.1');
+  try{TC.destination.channelInterpretation='discrete'}catch(e){}
+  const mer=TC.createChannelMerger(n);mer.connect(TC.destination);await TC.resume();
+  const sweep=CAL.makeSweep(fs,SWEEP_T),sb=TC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
+  const recs=recordAll();await sleep(400);
+  const off=AC.currentTime-TC.currentTime,t0=TC.currentTime+0.4,starts=[],g0=Math.pow(10,c.level/20);
+  chs.forEach((k,i)=>{const s=TC.createBufferSource();s.buffer=sb;const g=TC.createGain();g.gain.value=g0;s.connect(g);g.connect(mer,0,A.wch(TC,k));const t=t0+i*(SWEEP_T+GAP);s.start(t);starts.push(t+off)});
+  const end=starts[starts.length-1]+SWEEP_T+GAP+0.3;
+  while(AC.currentTime<end){if(cancel)break;const i=clamp(Math.floor((AC.currentTime-starts[0])/(SWEEP_T+GAP)),0,chs.length-1);msg=`Verifica: misuro ${NAMES[chs[i]]} con la correzione attiva…`;paintFil();await sleep(150)}
+  const outs=recs.map(r=>r.stop());if(cancel){msg='Verifica annullata';return}
+  const {data,first}=outs[0],cal=c.mics[0].pts,v={date:new Date().toISOString(),pt:0,vol:A.D.vol||0,ch:{}};
+  for(const [i,k] of chs.entries()){const sf=Math.round(starts[i]*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
+   const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);
+   let nn=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){nn+=ir[j]*ir[j];cnt++}
+   const snr=20*Math.log10(o.amp/Math.sqrt(nn/Math.max(1,cnt)+1e-30));
+   const res=CAL.response(ir,fs,Math.max(0,o.onset-Math.round(fs*0.002)));
+   v.ch[k]={mag:r3(res.mag.map((x,j)=>x-c.level-(A.D.vol||0)-(cal?CAL.interpLog(cal,GRID[j]):0))),snr:Math.round(snr)}}
+  M.verify=v;await saveM();av.what='ver';av.pt='0';
+  const weak=chs.filter(k=>v.ch[k].snr<25).map(k=>A.LBL[k]);
+  msg=weak.length?'Verifica fatta, ma segnale debole su '+weak.join(', ')+': controlla volume e microfono.':'Verifica fatta: nel grafico "Tutte le casse" la linea spessa è la risposta misurata con la correzione.';
+  A.ev('info','Calibrazione: '+msg);A.toast('Verifica completata');
+ }catch(e){msg='Errore nella verifica: '+e.message;A.ev('err',msg)}
+ finally{if(TC)TC.close().catch(()=>{});busy=false;render()}}
+
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
 async function measure(pi){
  if(busy)return;busy=true;cancel=false;stopLevel();A.stopAll();
@@ -179,6 +212,11 @@ function compute(only){
    peq:res.filters||[],fir:res.fir||null,meas:CAL.smooth(avg[k],12),spread:L.length>1?CAL.spread(L):null,target:res.target,pred:res.predicted,range:res.range,
    snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],opts},
    corr:res.predicted&&res.smoothed?res.predicted.map((v,i)=>v-res.smoothed[i]):null}}
+ // incrocio consigliato: dove la cassa (media dei punti) scende di 6 dB sotto i medi, con un margine di un terzo d'ottava
+ out.xoRec={};for(const k of chs){if(k===3)continue;const v=sm[k],ref=CAL.bandMean(v,300,2000);let f6=null;
+  for(let i=GRID.findIndex(f=>f>=250);i>0;i--){const f=GRID[i];if(f<25)break;if(CAL.bandMean(v,f/1.26,f)<ref-6&&CAL.bandMean(v,f/2,f/1.26)<ref-6){f6=f;break}}
+  const want=f6?Math.max(60,f6*1.12):60,rec=[60,70,80,90,100,110,120,150].find(x=>x>=want)||150,gk=groupOf(k);
+  out.xoRec[gk]=Math.max(out.xoRec[gk]||0,rec)}
  // controllo delle casse: alti molto diversi dalle altre (tweeter guasto, cavo, EQ del processore)
  out.warn=[];const mm=chs.filter(k=>k!==3);if(mm.length>=3){const d={};for(const k of mm)d[k]=CAL.bandMean(sm[k],3000,12000)-CAL.bandMean(sm[k],300,2000);
   const v=mm.map(k=>d[k]).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)];
@@ -400,7 +438,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <p class="note">La linea spessa segue la curva solo tra le tende rosse e può alzare al massimo di ${c.maxBoost} dB: fuori dalle tende, o dove la cassa non arriva, resta uguale alla misura. Con i bassi al sub, sotto l\'incrocio lavora la curva del gruppo Subwoofer.</p><p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi −3 dB per ottava, come si tarano gli impianti dei cinema. In una stanza piccola spesso suona meglio la versione per sale piccole.</p></div>
   <div class="panel"><h3>Gestione dei bassi</h3><label class="chk" style="margin-top:0"><input type="checkbox" data-v="bm"${c.bm.on?' checked':''}> Bassi dei diffusori al subwoofer</label>
    <label class="lbl">Incrocio generale (Hz)</label><select data-v="xo">${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option${f===c.bm.xover?' selected':''}>${f}</option>`).join('')}</select>
-   ${c.bm.on?`<label class="lbl">Incrocio di ogni gruppo</label><div class="xog">${liveGroups().filter(g=>g.id!=='sub').map(g=>{const v=(c.bmx||{})[g.id];return`<span>${esc(g.name)}</span><select data-bmx="${g.id}" aria-label="Incrocio ${esc(g.name)}"><option value="g"${v==null?' selected':''}>Generale (${c.bm.xover})</option>${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option value="${f}"${v===f?' selected':''}>${f} Hz</option>`).join('')}<option value="large"${v==='large'?' selected':''}>Grande, nessun taglio</option></select>`}).join('')}</div><p class="note">Casse piccole (es. surround) con incrocio più alto, casse grandi più basso o "Grande".</p>`:''}
+   ${c.bm.on?`<label class="lbl">Incrocio di ogni gruppo</label><div class="xog">${liveGroups().filter(g=>g.id!=='sub').map(g=>{const v=(c.bmx||{})[g.id];const rc=R&&R.xoRec?R.xoRec[g.id]:null;return`<span>${esc(g.name)}${rc?`<small class="tc xrec"> · consigliato ${rc} Hz</small>`:''}</span><select data-bmx="${g.id}" aria-label="Incrocio ${esc(g.name)}"><option value="g"${v==null?' selected':''}>Generale (${c.bm.xover})</option>${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option value="${f}"${v===f?' selected':''}>${f} Hz</option>`).join('')}<option value="large"${v==='large'?' selected':''}>Grande, nessun taglio</option></select>`}).join('')}</div>${R&&R.xoRec&&Object.keys(R.xoRec).length?`<div class="row"><button class="sm" data-c="xorec">Usa gli incroci consigliati</button></div>`:''}<p class="note">Casse piccole (es. surround) con incrocio più alto, casse grandi più basso o "Grande". Il consigliato è calcolato dalle tue misure: dove la cassa scende di 6 dB sotto i medi, più un margine.</p>`:''}
    <label class="lbl">Livello del sub (dB, 10 = taratura cinema)</label><input type="number" min="-6" max="15" step="0.5" value="${c.subOffset}" data-v="subo">
    <p class="note">Con 10 dB il canale LFE dei film ha i +10 dB previsti dallo standard e i bassi dei diffusori mandati al sub restano al loro livello. Abbassalo se i bassi sono troppi.</p>${R.sub?`<p class="note">Controllo dei bassi su ${measured().length} punti: sub ${R.sub.delayMs>=0?'ritardato':'anticipato'} di ${Math.abs(R.sub.delayMs).toFixed(1)} ms${R.sub.invert?', fase invertita':''}. All'incrocio la somma guadagna ${Math.max(0,R.sub.gainDb).toFixed(1)} dB e la differenza tra i posti passa da ${R.sub.spreadBefore.toFixed(1)} a ${R.sub.spreadDb.toFixed(1)} dB.</p>`:''}</div>
   <div class="panel"><h3>Correzione</h3><select data-v="mode">${Object.entries(MODES).map(([k,n])=>`<option value="${k}"${c.mode===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -418,21 +456,31 @@ const av={sm:6,what:'both',pt:'avg',norm:false,hide:[]};
 function allPanel(){if(!R)return'';const ks=Object.keys(R.ch).map(Number),pts=measured();
  const o=(v,l,cur)=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${l}</option>`;
  return`<div class="panel allp"><h3>Tutte le casse · risposta in frequenza</h3>
-  <div class="row avrow"><label class="lbl">Mostra</label><select data-av="what">${o('meas','Misura (prima della correzione)',av.what)}${o('pred','Dopo la correzione',av.what)}${o('both','Prima e dopo',av.what)}</select>
+  <div class="row avrow"><label class="lbl">Mostra</label><select data-av="what">${o('meas','Misura (prima della correzione)',av.what)}${o('pred','Dopo la correzione',av.what)}${o('both','Prima e dopo',av.what)}${M&&M.verify?o('ver','Verifica: calcolata e misurata',av.what):''}</select>
    <label class="lbl">Punto</label><select data-av="pt">${o('avg','Media di tutti i punti',av.pt)}${pts.map(i=>o(i,'Punto '+(i+1)+' · '+window.RCPtName(ARR[C().arr].pts[i]),av.pt)).join('')}</select>
    <label class="lbl">Smussatura</label><select data-av="sm">${[[1,'1/1 ottava'],[3,'1/3 ottava'],[6,'1/6 ottava'],[12,'1/12 ottava'],[24,'1/24 ottava'],[48,'1/48 ottava']].map(([v,l])=>o(v,l,av.sm)).join('')}</select>
    <label class="chk" style="margin:0"><input type="checkbox" data-av="norm"${av.norm?' checked':''}> Allinea i livelli (confronta solo la forma)</label></div>
   <canvas id="cfAll" class="agraph" aria-label="Risposte in frequenza di tutte le casse"></canvas>
-  <div class="leg">${ks.map(k=>`<button class="sm avk${av.hide.includes(k)?'':' act'}" data-c="avk" data-k="${k}"><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</button>`).join('')}<span>linea sottile: prima · linea spessa: dopo la correzione (con livelli e sub +10 dB)</span></div>
-  <p class="note">Tocca il nome di una cassa per nasconderla o mostrarla. "Dopo la correzione" è la risposta prevista dal calcolo: per verificarla dal vivo usa la pagina RTA.</p></div>`}
+  <div class="leg">${ks.map(k=>`<button class="sm avk${av.hide.includes(k)?'':' act'}" data-c="avk" data-k="${k}"><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</button>`).join('')}<span>${av.what==='ver'?'linea sottile: calcolata · linea spessa: misurata con la correzione (punto 1)':'linea sottile: prima · linea spessa: dopo la correzione (con livelli e sub +10 dB)'}</span></div>
+  <p class="note">Tocca il nome di una cassa per nasconderla o mostrarla. "Dopo la correzione" è la risposta prevista dal calcolo.</p>
+  <div class="row" style="align-items:center"><button data-c="verify"${busy?' disabled':''}>Misura di verifica</button><span class="note" style="margin:0">Salva e attiva prima la calibrazione in uno slot, metti il microfono sul <b>punto 1</b> e avvia la correzione: ogni cassa viene rimisurata passando dalla correzione, come un film.${M&&M.verify?` Ultima verifica: ${new Date(M.verify.date).toLocaleString()}.`:''}</span></div>
+  ${av.what==='ver'&&M&&M.verify?`<p class="note" id="avDev">${verDev()}</p>`:''}</div>`}
+function verDev(){if(!R||!M||!M.verify)return'';const p0=M.positions[0];const out=[];for(const k of Object.keys(M.verify.ch).map(Number)){const r=R.ch[k];if(!r||!r.corr||!p0||!p0.ch[k])continue;
+ const pr=CAL.smooth(p0.ch[k].mag,6).map((x,i)=>x+r.corr[i]+(r.trim||0)),me=CAL.smooth(M.verify.ch[k].mag,6);let s=0,n=0;
+ const lo=k===3?30:150,hi=k===3?120:8000;GRID.forEach((f,i)=>{if(f>=lo&&f<=hi){s+=Math.abs(me[i]-pr[i]);n++}});
+ const lv=k===3?CAL.bandMean(me,40,80)-CAL.bandMean(pr,40,80):CAL.bandMean(me,500,2000)-CAL.bandMean(pr,500,2000);
+ out.push(`<span>${A.LBL[k]}: scarto medio ${(s/Math.max(1,n)).toFixed(1)} dB, livello ${lv>=0?'+':''}${lv.toFixed(1)} dB</span>`)}
+ return out.length?'<span>Misurata rispetto a calcolata (punto 1):</span> '+out.join(' · ')+' <span>Sotto i 2 dB di scarto la correzione lavora come previsto.</span>':''}
 function drawAll(){const cv=$('#cfAll');if(!cv||!R)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const ks=Object.keys(R.ch).map(Number).filter(k=>!av.hide.includes(k)),pt=av.pt==='avg'?null:M.positions[+av.pt];
  const raw=k=>pt&&pt.ch[k]?pt.ch[k].mag:R.ch[k].src.avg;
  const lines=[];for(const k of ks){const r=R.ch[k],m=CAL.smooth(raw(k),av.sm);
   const ref=v=>av.norm?(k===3?CAL.bandMean(v,40,100):CAL.bandMean(v,500,2000)):0;
-  if(av.what!=='pred'){const o=ref(m);lines.push({k,v:m.map(x=>x-o),wd:av.what==='both'?1.1:1.8,a:av.what==='both'?.55:1})}
-  if(av.what!=='meas'&&r.corr){const lo=GRID.findIndex(f=>f>=(r.range?r.range[0]:20)),p=m.map((x,i)=>x+r.corr[i]+(r.trim||0)),o=ref(p);lines.push({k,v:p.map(x=>x-o),wd:2,a:1})}}
+  if(av.what!=='pred'&&av.what!=='ver'){const o=ref(m);lines.push({k,v:m.map(x=>x-o),wd:av.what==='both'?1.1:1.8,a:av.what==='both'?.55:1})}
+  if(av.what==='ver'){const vc=M.verify&&M.verify.ch[k],p0=M.positions[0];if(r.corr&&p0&&p0.ch[k]){const p=CAL.smooth(p0.ch[k].mag,av.sm).map((x,i)=>x+r.corr[i]+(r.trim||0)),o=ref(p);lines.push({k,v:p.map(x=>x-o),wd:1.1,a:.55})}
+   if(vc){const q=CAL.smooth(vc.mag,av.sm),o=ref(q);lines.push({k,v:q.map(x=>x-o),wd:2,a:1})}continue}
+  if(av.what!=='meas'&&r.corr){const p=m.map((x,i)=>x+r.corr[i]+(r.trim||0)),o=ref(p);lines.push({k,v:p.map(x=>x-o),wd:2,a:1})}}
  let hi=-1e9;lines.forEach(l=>l.v.forEach((v,i)=>{if(GRID[i]>25&&GRID[i]<16000)hi=Math.max(hi,v)}));if(hi<-1e8)hi=0;
  const ymax=Math.ceil((hi+5)/10)*10,ymin=ymax-60,gy=d=>10+(ymax-Math.max(ymin-5,d))/(ymax-ymin)*(h-34);
  g.fillStyle='#0f1216';g.fillRect(0,0,w,h);g.strokeStyle='#262c34';g.fillStyle='#8e98a5';g.font='11px IBM Plex Sans, sans-serif';
@@ -485,6 +533,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'remeas':if(selPt!=null){c.cur=selPt;measure(selPt);return}break;
   case'delpt':if(selPt==null||!M)return;if(!confirmed(t))return;M.positions[selPt]=null;await saveM();R=null;c.cur=selPt;msg=`Punto ${selPt+1} cancellato: misuralo di nuovo.`;selPt=null;break;
   case'meas':measure(c.cur);return;
+  case'verify':verify();render();return;
+  case'xorec':{if(!R||!R.xoRec)return;c.bmx=c.bmx||{};const vals=Object.values(R.xoRec);const gen=Math.max(...vals);c.bm.xover=[40,50,60,70,80,90,100,110,120,150].includes(gen)?gen:80;for(const [g,v] of Object.entries(R.xoRec))c.bmx[g]=v===c.bm.xover?null:v;A.save();R=null;msg='Incroci consigliati applicati: risalva la calibrazione nello slot.';break}
   case'avk':{const k=+t.dataset.k;av.hide=av.hide.includes(k)?av.hide.filter(x=>x!==k):[...av.hide,k];t.classList.toggle('act',!av.hide.includes(k));drawAll();return}
   case'skip':{const pts=ARR[c.arr].pts,n=pts.length;for(let j=1;j<n;j++){const i=(c.cur+j)%n;if(!M||!M.positions[i]){c.cur=i;break}}selPt=null;msg=`Punto saltato: ora il punto ${c.cur+1}.`;A.save();break}
   case'clear':if(!confirmed(t))return;M=null;R=null;await saveM();c.cur=0;msg='Misure cancellate';break;
@@ -531,7 +581,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
  if(t.dataset.bmx!=null){c.bmx=c.bmx||{};c.bmx[t.dataset.bmx]=t.value==='g'?null:t.value==='large'?'large':+t.value;A.save();R=null;msg='Ricalcolo…';render();return}
  if(t.dataset.ex!=null){const k=+t.dataset.ex;c.excl=t.checked?c.excl.filter(x=>x!==k):[...c.excl,k];R=null;A.save();return}
  if(t.dataset.view){view[t.dataset.view]=t.checked;render();return}
- if(t.dataset.av){const a=t.dataset.av;av[a]=a==='norm'?t.checked:a==='sm'?+t.value:t.value;drawAll();return}
+ if(t.dataset.av){const a=t.dataset.av;av[a]=a==='norm'?t.checked:a==='sm'?+t.value:t.value;if(a==='what')render();else drawAll();return}
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG];
  switch(v){
   case'same':c.same=t.checked;if(c.same)c.perCh=false;break;

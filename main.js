@@ -192,6 +192,15 @@ ipcMain.handle('import-cinema', () => {
   return { ok: true, cfg, files: n };
 });
 ipcMain.handle('has-cinema', () => { try { return fs.statSync(path.join(app.getPath('appData'), 'Cinema', 'cabina-config.json')).isFile(); } catch (e) { return false; } });
+ipcMain.handle('vbcable-status', () => new Promise(res => {
+  const c = [path.join(process.resourcesPath || '', 'vbcable.ps1'), path.join(__dirname, 'build', 'vbcable.ps1')];
+  const ps = c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } });
+  if (!ps) return res('unknown');
+  let out = '';
+  const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps, '-status'], { windowsHide: true });
+  p.stdout.on('data', d => { out += d; });
+  p.on('exit', () => { const v = (out.trim().split(/\s+/).pop() || 'unknown'); log('[vbcable] stato ' + v); res(v); }); p.on('error', () => res('unknown'));
+}));
 ipcMain.handle('install-vbcable', () => new Promise(res => {
   const c = [path.join(process.resourcesPath || '', 'vbcable.ps1'), path.join(__dirname, 'build', 'vbcable.ps1')];
   const ps = c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } });

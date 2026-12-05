@@ -109,10 +109,12 @@ function renderDevs(){const R=E.devs;
  if(!R.some(d=>d.id===D.eng.out)){const v=R.find(d=>isReal(d.name))||R.find(d=>!isVirt(d.name)&&d.ch>2);if(v){D.eng.out=v.id;D.eng.outName=v.name}}
  $('#eIn').innerHTML='<option value="">— scegli —</option>'+opt(D.eng.in);$('#eOut').innerHTML='<option value="">— scegli —</option>'+opt(D.eng.out);
  const vi=R.find(d=>d.id===D.eng.in);let msg='';
- if(!R.some(d=>isVirt(d.name)))msg='Non vedo la scheda virtuale VB-CABLE: installala (vedi Guida).';
+ if(!R.some(d=>isVirt(d.name))){checkVbc();msg=VBC==='broken'?'VB-CABLE è installato ma Windows non riesce ad avviarlo (in Gestione dispositivi ha il triangolo giallo, di solito codice 10): premi "Ripara VB-CABLE" e poi riavvia il PC.':'Non vedo la scheda virtuale VB-CABLE: installala con il pulsante qui sotto (vedi Guida).'}
  else if(vi&&vi.ch<6)msg='La scheda virtuale è impostata a '+vi.ch+' canali: mettila in 5.1 o 7.1 da Windows (vedi Guida), altrimenti i film arrivano in stereo.';
  else if(vi&&!vi.isDefault)msg='Consiglio: rendi "'+vi.name+'" il dispositivo predefinito di Windows, così tutti i programmi passano dalla correzione.';
- $('#eMsg').textContent=E.err||msg;const vr=$('#vbcRow');if(vr)vr.hidden=R.some(d=>isVirt(d.name))}
+ $('#eMsg').textContent=E.err||msg;const vr=$('#vbcRow');if(vr){vr.hidden=R.some(d=>isVirt(d.name));const b=vr.querySelector('button');if(b)b.textContent=VBC==='broken'?'Ripara VB-CABLE (reinstalla)':'Scarica e installa VB-CABLE'}}
+// stato del driver VB-CABLE (manca o guasto): chiesto a Windows una volta sola
+let VBC=null,vbcAsk=false;function checkVbc(){if(vbcAsk||!X.vbcableStatus)return;vbcAsk=true;X.vbcableStatus().then(v=>{VBC=v;renderDevs()}).catch(()=>{})}
 function startEngine(){
  if(!D.eng.in||!D.eng.out){toast('Scegli sorgente e uscita');return}
  if(D.eng.in===D.eng.out){toast('Sorgente e uscita devono essere schede diverse');return}

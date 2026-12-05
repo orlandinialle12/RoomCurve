@@ -10,6 +10,7 @@ const BANDS=[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000
 const st={ch:null,path:'dsp',level:-20,avg:'slow',hold:false,on:false,mem:null,spl:115,tgt:'cal',refSpl:85,scale:'rel',micId:null,devs:[],noise:null,noiseRun:false,
   ctx:null,src:null,gain:null,mic:null,an:null,stream:null,bars:null,peak:null,acc:null,n:0,timer:null};
 const C=()=>A.D.calib||{};
+let tgtInit=false;function initTgt(){if(tgtInit||!A.D)return;tgtInit=true;const r=A.D.rta;if(r&&r.tgt)st.tgt=r.tgt}
 const chans=()=>A.chList();
 const fmt=f=>f>=1000?(f/1000)+'k':String(f);
 
@@ -71,7 +72,10 @@ function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.contex
  draw();const e=$('#rtSpl');if(e)e.textContent=(tot+st.spl).toFixed(1)}
 function sigNote(){const e=$('#rtSig');if(!e)return;e.hidden=!st.noSig;if(st.noSig)e.textContent='Il microfono non sente il rumore rosa (solo +'+Math.max(0,st.rise).toFixed(1)+' dB rispetto al silenzio): la cassa non suona. Controlla collegamenti, volume dell\'amplificatore e che la correzione sia avviata (percorso DSP). Le barre grigie sono solo il rumore della stanza.'}
 
-function targetPts(){if(st.tgt&&st.tgt!=='cal')return CAL.targetPts(st.tgt);const c=C(),g=c.groups&&(st.ch===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts:CAL.targetPts('x')}
+// curva personalizzata dell'RTA (punti trascinabili), salvata con le impostazioni
+const RT=()=>{const D=A.D;if(!D.rta)D.rta={tgt:'cal',pts:null};return D.rta};
+function basePts(id){if(id&&id!=='cal'&&id!=='custom')return CAL.targetPts(id);const c=C(),g=c.groups&&(st.ch===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts.map(p=>({...p})):CAL.targetPts('x')}
+function targetPts(){if(st.tgt==='custom'){const r=RT();if(!r.pts||r.pts.length<2)r.pts=basePts('x');return r.pts}if(st.tgt&&st.tgt!=='cal')return CAL.targetPts(st.tgt);const c=C(),g=c.groups&&(st.ch===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts:CAL.targetPts('x')}
 // curva obiettivo per banda: relativa = 0 dB a 1 kHz; assoluta = ferma al livello di riferimento (somma delle bande = dB SPL scelti), come sui processori cinema
 function targetLine(abs){const tp=targetPts(),tv=BANDS.map(f=>CAL.target(null,tp,f));if(!abs){const t=CAL.target(null,tp,1000);return tv.map(v=>v-t)}const sum=10*Math.log10(tv.reduce((a,v)=>a+Math.pow(10,v/10),0));return tv.map(v=>v+st.refSpl-sum)}
 function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
@@ -89,16 +93,18 @@ function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixe
  g.fillStyle='rgba(255,207,92,.07)';g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(TL[i]+3);i?g.lineTo(x,y):g.moveTo(x,y)});for(let i=BANDS.length-1;i>=0;i--)g.lineTo(L+bw*(i+.5),gy(TL[i]-3));g.closePath();g.fill();
  if(st.mem){g.strokeStyle='#cfd6de';g.lineWidth=1.5;g.setLineDash([2,3]);g.beginPath();st.mem.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(v);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])}
  if(st.noise){g.strokeStyle='#9aa3ad';g.lineWidth=2;g.beginPath();st.noise.forEach((v,i)=>{const x=L+bw*(i+.5),y=gy(clamp(v-ref,ymin,ymax));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.fillStyle='#9aa3ad';g.textAlign='left';g.fillText('rumore di fondo',L+6,gy(clamp(st.noise[0]-ref,ymin,ymax))-6)}
- if(!bars)return;
+ if(!bars){drawDots(g,L,bw,gy,abs);return}
  bars.forEach((v,i)=>{const d=v-ref,x=L+bw*i+2,y=gy(clamp(d,ymin,ymax)),tg=TL[i],err=Math.abs(d-tg);
   const weak=st.ch!=null&&(st.noSig||(st.noise&&v<st.noise[i]+10));
   g.fillStyle=st.ch==null?'#4c9be8':weak?'#4a525d':err<=3?'#3fcf8e':err<=6?'#d9a441':'#ff5c5c';g.fillRect(x,y,bw-4,gy(ymin)-y);
   if(d>ymax){g.fillStyle='#fff';g.beginPath();g.moveTo(x+(bw-4)/2,T-2);g.lineTo(x+2,T+8);g.lineTo(x+bw-6,T+8);g.fill()}
   if(st.peak){g.fillStyle='#fff';g.fillRect(x,gy(clamp(st.peak[i]-ref,ymin,ymax))-1,bw-4,2)}});
- g.strokeStyle='#ffcf5c';g.lineWidth=2;g.setLineDash([6,4]);g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(TL[i]);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([]);
+ g.strokeStyle='#ffcf5c';g.lineWidth=2;g.setLineDash([6,4]);g.beginPath();BANDS.forEach((f,i)=>{const x=L+bw*(i+.5),y=gy(TL[i]);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([]);drawDots(g,L,bw,gy,abs);
  st.rel=bars.map(v=>v-ref)}
+function drawDots(g,L,bw,gy,abs){const tp=targetPts(),TL=targetLine(abs),off=TL[BANDS.indexOf(1000)]-CAL.target(null,tp,1000);st.gb={L,bw,gy,off,abs};
+ g.fillStyle='#ffcf5c';g.strokeStyle='#0b0d10';g.lineWidth=2;for(const p of tp){if(p.f<20||p.f>20000)continue;const x=L+bw*(3*Math.log2(p.f/20)+.5),y=gy(p.db+off);g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();g.stroke()}}
 
-function render(){if(location.hash!=='#rta'||!A.D)return;const D=A.D,E=A.E||{};
+function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E=A.E||{};
  $('#rtaView').innerHTML=`<div class="panel"><h3>Analizzatore in tempo reale · 1/3 d'ottava</h3>
   <div class="rtch">${chans().map(k=>`<button class="${st.on&&st.ch===k?'act':''}" data-r="ch" data-k="${k}"><b>${A.LBL[k]}</b><small>${NAMES[k]}</small></button>`).join('')}<button class="${st.on&&st.ch==null?'act':''}" data-r="ch" data-k="mic"><b>MIC</b><small>solo ascolto</small></button><button class="warn" data-r="stop"${st.on?'':' disabled'}><b>■</b><small>ferma</small></button></div>
   <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas><p class="note bad" id="rtSig" hidden></p>
@@ -112,7 +118,8 @@ function render(){if(location.hash!=='#rta'||!A.D)return;const D=A.D,E=A.E||{};
  <div class="panel"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
   <label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
   ${st.scale==='abs'?`<label class="lbl">Livello di riferimento</label><select data-r="refspl">${[[85,'85 dB SPL (cinema, L C R a fader 7.0)'],[82,'82 dB SPL (cinema, ogni surround)'],[79,'79 dB SPL'],[75,'75 dB SPL (casa, volume moderato)']].map(([v,n])=>`<option value="${v}"${st.refSpl===v?' selected':''}>${n}</option>`).join('')}</select>`:''}
-  <label class="lbl">Curva obiettivo</label><select data-r="tgt">${[['cal','Quella della calibrazione'],...Object.entries(CAL.TARGETS).map(([k,v])=>[k,v.name])].map(([k,n])=>`<option value="${k}"${st.tgt===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
+  <label class="lbl">Curva obiettivo</label><select data-r="tgt">${[['cal','Quella della calibrazione'],...Object.entries(CAL.TARGETS).map(([k,v])=>[k,v.name]),['custom','Personalizzata (punti trascinati)']].map(([k,n])=>`<option value="${k}"${st.tgt===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
+  <p class="note">Trascina i punti gialli sul grafico per cambiare la curva (diventa "Personalizzata") · doppio clic per aggiungere o togliere un punto.${st.tgt==='custom'?' <button class="sm" data-r="treset">Ripristina dalla curva X</button>':''}</p>
   <p class="note">${st.scale==='abs'?'La curva resta ferma al livello scelto: alza o abbassa il volume finché le barre entrano nella fascia gialla, come sul CP750.':'Scala relativa: curva e barre sono allineate a 1 kHz, quindi restano ferme anche se cambi il volume. Per tarare il livello usa la scala assoluta.'}</p>
   <label class="lbl">Media</label><select data-r="avg"><option value="fast"${st.avg==='fast'?' selected':''}>Veloce</option><option value="slow"${st.avg==='slow'?' selected':''}>Lenta</option><option value="inf"${st.avg==='inf'?' selected':''}>Continua (finché non riparti)</option></select>
   <label class="chk"><input type="checkbox" data-r="hold"${st.hold?' checked':''}> Mantieni i picchi</label>
@@ -133,18 +140,31 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t
  else if(a==='memx'){st.mem=null;render()}
  else if(a==='reset'){st.acc=null;st.peak=null}
  else if(a==='noise')noiseFloor();
- else if(a==='noisex'){st.noise=null;render()}});
+ else if(a==='noisex'){st.noise=null;render()}
+ else if(a==='treset'){RT().pts=CAL.targetPts('x');A.save();draw()}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#rtaView'))return;
  if(t.dataset.r==='level'){st.level=+t.value;$('#rtL').textContent=st.level+' dBFS';if(st.gain)st.gain.gain.value=Math.pow(10,st.level/20)}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#rtaView'))return;const r=t.dataset.r;
  if(r==='path'){const was=st.on,ch=st.ch;stop();st.path=t.value;if(was)start(ch);else render()}
  else if(r==='avg'){st.avg=t.value;st.acc=null}
  else if(r==='scale'){st.scale=t.value;st.userScale=true;render()}
- else if(r==='tgt'){st.tgt=t.value;draw()}
+ else if(r==='tgt'){if(t.value==='custom'&&!RT().pts)RT().pts=basePts(st.tgt);st.tgt=t.value;RT().tgt=st.tgt;A.save();render()}
  else if(r==='refspl'){st.refSpl=+t.value;render()}
  else if(r==='mic'){st.micId=t.value;const was=st.on,ch=st.ch;micOff();if(was)start(ch);else render()}
  else if(r==='hold'){st.hold=t.checked;st.peak=null}
  else if(r==='spl'){st.spl=+t.value||0}});
+// trascinamento dei punti della curva
+let drag=null;
+function cvPos(e){const cv=$('#rtGraph'),r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,cv]}
+function freqAt(x){const g=st.gb;return 20*Math.pow(2,((x-g.L)/g.bw-.5)/3)}
+function hit(x,y){const g=st.gb;if(!g)return-1;const tp=targetPts();let bi=-1,bd=14;tp.forEach((p,i)=>{const px=g.L+g.bw*(3*Math.log2(p.f/20)+.5),py=g.gy(p.db+g.off),d=Math.hypot(px-x,py-y);if(d<bd){bd=d;bi=i}});return bi}
+function toCustom(){if(st.tgt!=='custom'){RT().pts=targetPts().map(p=>({...p}));st.tgt='custom';RT().tgt='custom'}return RT().pts}
+document.addEventListener('pointerdown',e=>{if(e.target.id!=='rtGraph'||!st.gb)return;const [x,y]=cvPos(e),i=hit(x,y);if(i<0)return;const pts=toCustom();drag={i,y0:y,db0:pts[i].db};e.target.setPointerCapture(e.pointerId);e.preventDefault()});
+document.addEventListener('pointermove',e=>{if(!drag||e.target.id!=='rtGraph')return;const [x,y]=cvPos(e),g=st.gb,u=(g.gy(0)-g.gy(1));const p=RT().pts[drag.i];p.db=Math.round((drag.db0-(y-drag.y0)/u)*2)/2;draw()});
+document.addEventListener('pointerup',e=>{if(!drag)return;drag=null;A.save();const sel=document.querySelector('#rtaView [data-r="tgt"]');if(sel&&sel.value!=='custom')render()});
+document.addEventListener('dblclick',e=>{if(e.target.id!=='rtGraph'||!st.gb)return;const [x,y]=cvPos(e),i=hit(x,y);const pts=toCustom();
+ if(i>=0){if(pts.length>2)pts.splice(i,1)}else{const f=Math.round(clamp(freqAt(x),20,20000));if(f<20||f>20000)return;pts.push({f,db:Math.round(CAL.target(null,pts,f)*2)/2});pts.sort((a,b)=>a.f-b.f)}
+ A.save();render()});
 const prev=window.__routed;window.__routed=v=>{if(v==='rta')render();else if(st.on)stop();prev&&prev(v)};
 window.addEventListener('resize',()=>{if(location.hash==='#rta')draw()});
 if(location.hash==='#rta')setTimeout(render,0);

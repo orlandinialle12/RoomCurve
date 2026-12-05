@@ -10,9 +10,9 @@
   Pop $0
   ${If} $0 != "0"
     ${If} $1 == "en"
-      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve needs VB-CABLE, a free virtual sound card made by VB-Audio (not included in RoomCurve).$\r$\n$\r$\nDownload it now from the official site (vb-audio.com) and open its setup?" IDNO rcVbSkip
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve needs VB-CABLE, a free virtual sound card made by VB-Audio (not included in RoomCurve). It is missing or not working on this PC.$\r$\n$\r$\nDownload it now from the official site (vb-audio.com) and open its setup?" IDNO rcVbSkip
     ${Else}
-      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve ha bisogno di VB-CABLE, una scheda audio virtuale gratuita di VB-Audio (non inclusa in RoomCurve).$\r$\n$\r$\nVuoi scaricarla adesso dal sito ufficiale (vb-audio.com) e aprire il suo setup?" IDNO rcVbSkip
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve ha bisogno di VB-CABLE, una scheda audio virtuale gratuita di VB-Audio (non inclusa in RoomCurve). Su questo PC manca o non funziona.$\r$\n$\r$\nVuoi scaricarla adesso dal sito ufficiale (vb-audio.com) e aprire il suo setup?" IDNO rcVbSkip
     ${EndIf}
     nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\vbcable.ps1" -lang $1`
     Pop $0

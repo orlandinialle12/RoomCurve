@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('cabina', {
   openUrl: u => inv('open-url', u),
   quit: () => inv('quit'),
   installVbcable: () => inv('install-vbcable'),
+  vbcableStatus: () => inv('vbcable-status'),
   rewReq: (m, p, b) => inv('rew-req', m, p, b),
   rewSend: files => inv('rew-send', files),
   openWavs: () => inv('open-wavs'),

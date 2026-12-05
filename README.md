@@ -24,6 +24,10 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 - REW link: send measurements to REW, import measurements from REW (open REW or WAV files)
 - Export filters for other programs: FIR WAV (JRiver, Roon, HQPlayer), Equalizer APO, CamillaDSP, REW PEQ, miniDSP biquads
 - If VB-CABLE is missing, the installer can download it from the official VB-Audio site
+- Target curve for each speaker, one graph with all speakers (before / after), recommended crossovers from your measurements
+- Verification measurement through the correction, to compare the real result with the calculated one
+- Editable target curve in the RTA (drag the points)
+- Detects a missing or broken VB-CABLE (code 10) and offers to reinstall it
 
 **Not supported:** Dolby Atmos. Atmos leaves the PC as a bitstream and is decoded by the AVR,
 and Windows virtual cables carry at most 8 channels.
@@ -53,6 +57,8 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti
 - Analizzatore RTA a 1/3 d'ottava come sui processori cinema, vista 3D dei punti, 4 preset
+- Curva per ogni cassa, grafico con tutte le casse, incroci consigliati, misura di verifica attraverso la correzione
+- Curva modificabile nell'RTA, controllo di VB-CABLE mancante o guasto (codice 10)
 - Il Dolby Atmos non è supportato (viene decodificato dall'amplificatore, non dal PC)
 
 Installazione: scarica il setup da [Releases](../../releases) e leggi `LEGGIMI.txt`.
