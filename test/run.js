@@ -80,8 +80,14 @@ function check(name, conf) {
 }
 const linux = CC.PRESETS.linux;
 const base = { samplerate: fsr, chunksize: 1024, capture: { type: 'Pulse', device: 'roomcurve.monitor', channels: 8 }, playback: { type: 'Pulse', device: 'alsa_output.usb-XMOS-00.analog-surround-71', channels: 8 }, inOrder: linux.inOrder, outOrder: linux.outOrder };
-const cfgSup = DSP.engineConfig({ ...preset, bassSup: [{ ch: 0, gainDb: -6, inv: true, delayMs: 4.2, hp: 40 }, { ch: 4, gainDb: -3, inv: false, delayMs: 0, hp: 40 }] }, { layout: '5.1', fs: fsr });
-ok(cfgSup.Sup.length === 2 && cfgSup.Sup[0].Gain < 0, 'bassi attivi nella configurazione del motore');
+const cfgSup = DSP.engineConfig({ ...preset, bassSup: [{ ch: 0, gainDb: -6, inv: true, delayMs: 4.2, hp: 40 }, { ch: 4, gainDb: -3, inv: false, delayMs: 0, hp: 40 }],
+  subs: { n: 3, list: [{ out: 4, gainDb: -1.5, delayMs: 6.3, inv: true }, { out: 5, gainDb: 0, delayMs: 2.1, inv: false }] } }, { layout: '5.1', fs: fsr });
+ok(cfgSup.SubOut.length === 2 && cfgSup.SubOut[0][1] === 8 && cfgSup.Sup.length === 4, 'sub in più nella configurazione del motore');
+const cfgMeasSub = DSP.engineConfig({ ...preset, subs: { n: 2, list: [{ out: 4 }] } }, { layout: '5.1', fs: fsr, dspOn: false, bypassSub: 8 });
+const cms = CC.build(cfgMeasSub, { samplerate: fsr, capture: { type: 'Pulse', channels: 8 }, playback: { type: 'Pulse', channels: 8 }, inOrder: 'wav', outOrder: 'wav' });
+ok(cms.mixers.rc_uscita.mapping.find(m => m.dest === 4).sources[0].channel === 3 && !cms.mixers.rc_uscita.mapping.find(m => m.dest === 3), 'misura di un sub in più: LFE solo su quel sub');
+check('misura-sub2', cms);
+ok(cfgSup.Sup.length === 4 && cfgSup.Sup[0].Gain < 0, 'bassi attivi nella configurazione del motore');
 check('pulse-51-bassi-attivi', CC.build(cfgSup, { samplerate: fsr, chunksize: 1024, capture: { type: 'Pulse', device: 'roomcurve.monitor', channels: 8 }, playback: { type: 'Pulse', device: 'x', channels: 8 }, inOrder: 'wav', outOrder: 'wav' }));
 const conf51 = CC.build(cfg, base);
 check('pulse-51', conf51);

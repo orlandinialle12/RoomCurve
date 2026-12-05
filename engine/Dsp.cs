@@ -182,7 +182,9 @@ public sealed class GraphConfig
     public double LimCeilDb { get; set; } = -1;
     public double MasterDb { get; set; }
     public bool Mute { get; set; }
-    public BassSupport[] Sup { get; set; }               // bassi attivi: l'uscita del sub esce anche da queste casse
+    public BassSupport[] Sup { get; set; }               // bassi attivi e sub in più: l'uscita del sub esce anche da queste casse
+    public int BypassSub { get; set; }                   // durante la misura di un sub in più (8..12): LFE solo su quel sub
+    public int[][] SubOut { get; set; }                  // [canale della scheda, canale interno 8..12]: dove escono i sub in più
 }
 public sealed class BassSupport
 {
@@ -205,7 +207,7 @@ public sealed class ChannelConfig
 // Il grafo completo; Process lavora su blocchi fissi di B campioni
 public sealed class Graph
 {
-    public const int CH = 8;
+    public const int IN = 8, CH = 13;   // ingresso: 8 canali; uscita: 8 canali RoomCurve + 5 sub in più (S2..S6, canali 8..12)
     public readonly int B; readonly double fs;
     readonly GraphConfig cfg;
     readonly double[][] mp, mu;
@@ -217,7 +219,7 @@ public sealed class Graph
     readonly Dynamics[] night = new Dynamics[CH], lim = new Dynamics[CH];
     readonly double[] gain = new double[CH];
     readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly double[] subOut; bool anySup;
-    static readonly int[] Order = { 3, 0, 1, 2, 4, 5, 6, 7 };   // prima il sub: le casse di supporto ne usano l'uscita
+    static readonly int[] Order = { 3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 };   // prima il sub: le casse di supporto ne usano l'uscita
     public bool UpActive;
     public double Master = 1;
     double curMaster = -1, upMix;          // volume e upmix cambiano con una rampa, mai di colpo
@@ -263,7 +265,7 @@ public sealed class Graph
     static double[][] Fix(double[][] m)
     {
         var r = new double[CH][];
-        for (int k = 0; k < CH; k++) { r[k] = new double[CH]; if (m == null) r[k][k] = 1; else if (k < m.Length && m[k] != null) for (int i = 0; i < CH && i < m[k].Length; i++) r[k][i] = m[k][i]; }
+        for (int k = 0; k < CH; k++) { r[k] = new double[IN]; if (m == null) { if (k < IN) r[k][k] = 1; } else if (k < m.Length && m[k] != null) for (int i = 0; i < IN && i < m[k].Length; i++) r[k][i] = m[k][i]; }
         return r;
     }
 
@@ -275,6 +277,8 @@ public sealed class Graph
         {
             for (int k = 0; k < CH; k++) for (int i = 0; i < n; i++) output[k][i] = k < used ? input[k][i] * Master : 0;
             if (used == 6) for (int i = 0; i < n; i++) { output[4][i] += input[6][i] * 0.7071 * Master; output[5][i] += input[7][i] * 0.7071 * Master; }
+            // misura di un sub in più: il segnale del canale LFE va solo a quel sub
+            if (cfg.BypassSub >= IN && cfg.BypassSub < CH) { Array.Copy(output[3], output[cfg.BypassSub], n); Array.Clear(output[3], 0, n); }
             return;
         }
         // 1) matrice (con passaggio graduale, ~40 ms, quando l'upmix si accende o si spegne)
@@ -285,12 +289,12 @@ public sealed class Graph
             var w = work[k]; Array.Clear(w, 0, n);
             if (k >= used) continue;
             var m = (blend || upT == 0) ? mp : mu;
-            for (int j = 0; j < CH; j++) { double g = m[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) w[i] += g * x[i]; }
+            for (int j = 0; j < IN; j++) { double g = m[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) w[i] += g * x[i]; }
             if (!blend && upT == 1 && k >= 4) { upDelay[k].Process(w, n); upPost[k].Process(w, n); }
             if (blend)
             {
                 var wu = workU[k]; Array.Clear(wu, 0, n);
-                for (int j = 0; j < CH; j++) { double g = mu[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) wu[i] += g * x[i]; }
+                for (int j = 0; j < IN; j++) { double g = mu[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) wu[i] += g * x[i]; }
                 if (k >= 4) { upDelay[k].Process(wu, n); upPost[k].Process(wu, n); }
                 double u = u0;
                 for (int i = 0; i < n; i++) { u = upT > u ? Math.Min(upT, u + step) : Math.Max(upT, u - step); w[i] = w[i] * (1 - u) + wu[i] * u; }
@@ -318,7 +322,8 @@ public sealed class Graph
         foreach (int k in Order)
         {
             var w = work[k]; var o = output[k];
-            if (k >= used) { Array.Clear(o, 0, n); continue; }
+            if (k >= used && k < IN) { Array.Clear(o, 0, n); continue; }
+            if (k >= IN && supG[k] == 0) { Array.Clear(o, 0, n); continue; }   // sub in più non usato
             double g = gain[k];
             if (m0 == m1) { double gm = g * m1; for (int i = 0; i < n; i++) w[i] *= gm; }
             else for (int i = 0; i < n; i++) w[i] *= g * (m0 + (m1 - m0) * (i + 1) / n);

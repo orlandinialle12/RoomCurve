@@ -4,7 +4,7 @@
    Le stesse formule servono ai grafici e alla calibrazione, così quello che vedi è quello che senti.
    Filter formulas and preset format only (no audio runs here): the real-time engines receive these coefficients as-is. */
 (function (root) {
-  const CH = 8;
+  const CH = 13;   // 8 canali (L R C LFE Ls Rs Lr Rr) + 5 sub in più (S2..S6)
   const db2 = d => Math.pow(10, (d || 0) / 20);
   const BW_DB = 20 * Math.log10(Math.SQRT1_2); // Q di Butterworth espresso in dB, come vuole Web Audio per passa-alto/basso
   const MAINS = [0, 1, 2, 4, 5, 6, 7];
@@ -98,6 +98,8 @@
     if (n7) { up[6][0] = .35; up[6][1] = -.35; up[7][1] = .35; up[7][0] = -.35; }
     return { pass, up };
   }
+  // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]
+  function subsOf(p) { const s = p && p.subs; if (!s || !(s.n > 1)) return []; return (s.list || []).slice(0, s.n - 1).map((x, j) => ({ ch: 8 + j, out: +x.out, gainDb: +x.gainDb || 0, delayMs: +x.delayMs || 0, inv: !!x.inv })).filter(x => x.out >= 0); }
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
     const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
@@ -112,12 +114,16 @@
     });
     return { Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpPost: [coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12,
       BmOn: !!p.bm.on && lay !== '2.0', BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
-      Ch: ch, Sup: (Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
+      Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
+      Sup: [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
         .map(x => ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)] })),
+        // sub in più: ricevono l'uscita del sub principale (già corretta) con livello, ritardo e polarità propri
+        ...subsOf(p).filter(x => ch[3].Gain !== 0).map(x => ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [] }))],
+      SubOut: subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0,
       Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 
-  const api = { CH, LAYOUTS, matrices, engineConfig, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };
+  const api = { CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

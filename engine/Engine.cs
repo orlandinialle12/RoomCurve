@@ -22,7 +22,14 @@ public sealed class Engine : IDisposable
     // FIFO di ingresso (8 canali, ordine Cinema)
     double[][] fifo = new double[8][]; int fifoLen, fifoCap = 1 << 16; double readPos;
     int[] inMap = new int[0];                 // canale del dispositivo -> canale Cinema (o -1)
-    int[] outMap = new int[0];                // canale del dispositivo di uscita <- canale Cinema (o -1)
+    int[] outMap = new int[0], outBase = new int[0];   // canale del dispositivo di uscita <- canale Cinema (o -1); outBase = solo dalla maschera di Windows
+    // i sub in più escono sui canali della scheda scelti nel programma (anche oltre l'ottavo)
+    int[] EffMap(GraphConfig c)
+    {
+        var m = (int[])outBase.Clone();
+        if (c?.SubOut != null) foreach (var p in c.SubOut) if (p != null && p.Length == 2 && p[0] >= 0 && p[0] < m.Length && p[1] >= Graph.IN && p[1] < Graph.CH) m[p[0]] = p[1];
+        return m;
+    }
     int inCh, outCh; double inRate, outRate;
     public bool Running { get; private set; }
     public Action<Action> Post = a => Task.Run(a);   // dove eseguire Stop quando la scheda si ferma (il programma usa il suo thread STA)
@@ -36,7 +43,7 @@ public sealed class Engine : IDisposable
     const int Fade = 192;                     // ~4 ms
     int fadeIn;
     Graph oldGraph; int xPos; const int XBlocks = 16;   // ~85 ms di dissolvenza incrociata quando cambia la configurazione
-    readonly double[][] blkOld = Enumerable.Range(0, 8).Select(_ => new double[Block]).ToArray();
+    readonly double[][] blkOld = Enumerable.Range(0, Graph.CH).Select(_ => new double[Block]).ToArray();
 
     public Engine(Action<object> emit)
     {
@@ -95,7 +102,7 @@ public sealed class Engine : IDisposable
         if (inDev.ID == outDev.ID) throw new Exception("La sorgente e l'uscita non possono essere la stessa scheda (l'audio entrerebbe in loop)");
         var outFmt = outDev.AudioClient.MixFormat;
         outCh = outFmt.Channels; outRate = outFmt.SampleRate;
-        outMap = MapByMask(outFmt);   // 7.1: Windows mette prima i posteriori e poi i laterali (anche con ASIO si usa lo stesso ordine dei canali)
+        outBase = MapByMask(outFmt); outMap = EffMap(Config);   // 7.1: Windows mette prima i posteriori e poi i laterali (anche con ASIO si usa lo stesso ordine dei canali)
         cap = new WasapiLoopbackCapture(inDev);
         var inFmt = cap.WaveFormat;
         if (inFmt.Encoding != WaveFormatEncoding.IeeeFloat && !(inFmt is WaveFormatExtensible && inFmt.BitsPerSample == 32))
@@ -177,7 +184,9 @@ public sealed class Engine : IDisposable
         if (names.Length == 0) throw new Exception("nessun driver ASIO installato");
         if (string.IsNullOrEmpty(name) || Array.IndexOf(names, name) < 0) name = names[0];
         asio = new AsioOut(name);
-        int ch = Math.Min(outCh, asio.DriverOutputChannelCount);
+        // con ASIO si possono usare tutte le uscite del driver (fino a 16): servono per i sub in più
+        int ch = Math.Min(16, asio.DriverOutputChannelCount);
+        if (ch > outBase.Length) { var nb = Enumerable.Repeat(-1, ch).ToArray(); Array.Copy(outBase, nb, outBase.Length); outBase = nb; outMap = EffMap(Config); }
         if (ch < 2) throw new Exception("il driver non ha uscite");
         if (!asio.IsSampleRateSupported((int)outRate)) throw new Exception("il driver non accetta " + outRate + " Hz");
         var f = WaveFormat.CreateIeeeFloatWaveFormat((int)outRate, ch);
@@ -224,7 +233,7 @@ public sealed class Engine : IDisposable
         {
             g.UpActive = c.Upmix == "on" || (c.Upmix == "auto" && graph != null && graph.UpActive);
             if (graph != null) { g.CopyStateFrom(graph); if (Running) { oldGraph = graph; xPos = 0; } }
-            Config = c; graph = g;
+            Config = c; graph = g; if (outBase.Length > 0) outMap = EffMap(c);
         }
     }
     public void SetVolume(double db, bool mute)
@@ -252,7 +261,7 @@ public sealed class Engine : IDisposable
 
     // Prende Block campioni (al ritmo dell'uscita) dalla FIFO con interpolazione cubica e rapporto adattivo
     readonly double[][] blkIn = Enumerable.Range(0, 8).Select(_ => new double[Block]).ToArray();
-    readonly double[][] blkOut = Enumerable.Range(0, 8).Select(_ => new double[Block]).ToArray();
+    readonly double[][] blkOut = Enumerable.Range(0, Graph.CH).Select(_ => new double[Block]).ToArray();
     void ZeroIn() { for (int k = 0; k < 8; k++) Array.Clear(blkIn[k], 0, Block); }
     // Riempie sempre un blocco: quando la sorgente si ferma (cambio di file, pausa: la cattura loopback smette di mandare dati)
     // il segnale scende a zero con una breve dissolvenza e il DSP continua a lavorare sul silenzio, così filtri e code dei FIR
@@ -349,19 +358,20 @@ public sealed class Engine : IDisposable
                             // dissolvenza incrociata dal vecchio grafo al nuovo: niente scatti quando cambiano preset o impostazioni
                             oldGraph.Process(blkIn, blkOld);
                             double tot = XBlocks * (double)Block;
-                            for (int i = 0; i < Block; i++) { double t = Math.Min(1, (xPos + i) / tot); for (int k = 0; k < 8; k++) blkOut[k][i] = blkOld[k][i] * (1 - t) + blkOut[k][i] * t; }
+                            for (int i = 0; i < Block; i++) { double t = Math.Min(1, (xPos + i) / tot); for (int k = 0; k < Graph.CH; k++) blkOut[k][i] = blkOld[k][i] * (1 - t) + blkOut[k][i] * t; }
                             xPos += Block; if (xPos >= tot) oldGraph = null;
                         }
                     }
-                    else for (int k = 0; k < 8; k++) Array.Copy(blkIn[k], blkOut[k], Block);
-                    cur ??= new double[Block * 8];
-                    for (int i = 0; i < Block; i++) for (int k = 0; k < 8; k++) { double v = blkOut[k][i]; cur[i * 8 + k] = v; double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; }
+                    else { for (int k = 0; k < 8; k++) Array.Copy(blkIn[k], blkOut[k], Block); for (int k = 8; k < Graph.CH; k++) Array.Clear(blkOut[k], 0, Block); }
+                    const int C = Graph.CH;
+                    cur ??= new double[Block * C];
+                    for (int i = 0; i < Block; i++) for (int k = 0; k < C; k++) { double v = blkOut[k][i]; cur[i * C + k] = v; if (k < 8) { double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; } }
                     curPos = 0;
                 }
                 int n = Math.Min(frames - written, Block - curPos);
                 for (int i = 0; i < n; i++)
                 {
-                    int src = (curPos + i) * 8, dst0 = (written + i) * chOut;
+                    int src = (curPos + i) * Graph.CH, dst0 = (written + i) * chOut;
                     for (int c = 0; c < chOut; c++) { int m = c < outMap.Length ? outMap[c] : -1; dst[dst0 + c] = m >= 0 ? (float)Math.Clamp(cur[src + m], -1.0, 1.0) : 0f; }
                 }
                 curPos += n; written += n;

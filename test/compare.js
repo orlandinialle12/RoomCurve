@@ -19,12 +19,14 @@ w[3] = chain(cfg.BmLfe, w[3]); for (let i = 0; i < N; i++) w[3][i] += bass[i] * 
 for (let k = 0; k < used; k++) { const c = cfg.Ch[k], d = Math.round(c.DelayMs * fsr / 1000), y = new Float64Array(N);
   for (let i = d; i < N; i++) y[i] = w[k][i - d] * c.Gain; w[k] = chain(c.Peq, y); }
 // bassi attivi: copia del sub (dopo la sua catena), passa-alto, ritardo, livello, sommata nella cassa
+for (let k = 8; k < 13; k++) w[k] = new Float64Array(N);
 for (const x of cfg.Sup || []) { const t = chain(x.Hp, w[3]), d = Math.round(x.DelayMs * fsr / 1000); for (let i = d; i < N; i++) w[x.Ch][i] += x.Gain * t[i - d]; }
 // uscita della scheda (ordine standard a 8 canali)
-const ord = CC.orderOf('wav', 8), got = new Float32Array(fs.readFileSync(path.join(out, 'uscita.raw')).buffer.slice(0));
+const ord = CC.orderOf('wav', 8).slice(); for (const [d, k] of cfg.SubOut || []) ord[d] = k;
+const got = new Float32Array(fs.readFileSync(path.join(out, 'uscita.raw')).buffer.slice(0));
 const frames = Math.floor(got.length / 8); let worst = 0, fail = 0;
 for (let j = 0; j < 8; j++) {
-  const k = ord[j], ref = k < used ? w[k] : new Float64Array(N); let err = 0, peak = 0;
+  const k = ord[j], ref = (k < used || k >= 8) ? w[k] : new Float64Array(N); let err = 0, peak = 0;
   for (let i = 0; i < Math.min(N, frames); i++) { err = Math.max(err, Math.abs(got[i * 8 + j] - ref[i])); peak = Math.max(peak, Math.abs(ref[i])); }
   const db = peak > 0 ? 20 * Math.log10(err / peak + 1e-12) : (err < 1e-6 ? -200 : 0);
   console.log(`uscita ${j} (${CC.RC[k] || '-'}): differenza massima ${err.toExponential(2)} (${db.toFixed(0)} dB sotto il picco)`);

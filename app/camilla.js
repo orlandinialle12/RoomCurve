@@ -4,7 +4,7 @@
    Pipeline: ingresso -> matrice -> (upmix) -> gestione bassi (copie dei canali verso il sub) -> livello, ritardo,
              PEQ, FIR, limitatore per canale -> ordine dei canali della scheda d'uscita. */
 (function (root) {
-  const RC = ['L', 'R', 'C', 'LFE', 'Ls', 'Rs', 'Lr', 'Rr'];
+  const RC = ['L', 'R', 'C', 'LFE', 'Ls', 'Rs', 'Lr', 'Rr', 'S2', 'S3', 'S4', 'S5', 'S6'];
   // ordine dei canali delle schede: per ogni posizione del dispositivo, quale canale RoomCurve (0 L,1 R,2 C,3 LFE,4 Ls,5 Rs,6 Lr,7 Rr)
   // wav = Windows, macOS, PulseAudio/PipeWire (FL FR FC LFE BL BR SL SR); alsa = ALSA "hw" (FL FR RL RR FC LFE SL SR)
   const ORDERS = {
@@ -30,6 +30,8 @@
     const devPos = k => inOrd.indexOf(k);           // posizione sul dispositivo d'ingresso del canale RoomCurve k (-1 se non c'è)
     const filters = {}, mixers = {}, processors = {}, pipeline = [];
     const addF = (name, f, chs) => { filters[name] = f; pipeline.push({ type: 'Filter', channels: chs, names: [name] }); };
+    // canali interni: 8, oppure 13 se ci sono sub in più (S2..S6 = 8..12)
+    const NI = (cfg.Sup || []).some(x => x.Ch >= 8) ? 13 : 8; let chN = 8;
     const upOn = !cfg.Bypass && cfg.Upmix === 'on';
     // 1) ingresso -> 8 canali RoomCurve, con la matrice (passante, riduzione 7.1->5.1, oppure upmix)
     const M = cfg.Bypass ? null : (upOn ? cfg.MatUp : cfg.MatPass);
@@ -86,32 +88,38 @@
         const fp = c.Fir && o.firPath ? o.firPath(k) : null;
         if (fp) addF(`rc_${RC[k]}_fir`, { type: 'Conv', parameters: { type: 'Wav', filename: fp } }, [k]);
       }
-      // 4b) bassi attivi: l'uscita del sub (già corretta) esce anche da altre casse, con livello, ritardo e polarità propri
-      const sup = (cfg.Sup || []).filter(x => x.Ch < used && x.Ch !== 3 && x.Gain);
+      // 4b) bassi attivi e sub in più: l'uscita del sub (già corretta) esce anche da altre casse o da altri sub,
+      //     con livello, ritardo e polarità propri (i sub in più sono i canali interni 8..12)
+      const sup = (cfg.Sup || []).filter(x => (x.Ch < used || x.Ch >= 8) && x.Ch !== 3 && x.Gain);
       if (sup.length) {
-        mixers.rc_supporto_copia = { description: 'Copia del sub per le casse di supporto / sub copies for bass support', channels: { in: 8, out: 8 + sup.length },
-          mapping: [...Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }] })), ...sup.map((x, j) => ({ dest: 8 + j, sources: [{ channel: 3, gain: 0, inverted: false }] }))] };
+        mixers.rc_supporto_copia = { description: 'Copia del sub per le casse di supporto e i sub in più / sub copies', channels: { in: 8, out: NI + sup.length },
+          mapping: [...Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }] })), ...sup.map((x, j) => ({ dest: NI + j, sources: [{ channel: 3, gain: 0, inverted: false }] }))] };
         pipeline.push({ type: 'Mixer', name: 'rc_supporto_copia' });
         sup.forEach((x, j) => { const n = RC[x.Ch];
-          (x.Hp || []).forEach((c, i) => addF(`rc_supporto_${n}_passa_alto${i + 1}`, free(c), [8 + j]));
-          if (x.DelayMs) addF(`rc_supporto_${n}_ritardo`, { type: 'Delay', parameters: { delay: r6(x.DelayMs), unit: 'ms', subsample: false } }, [8 + j]);
-          addF(`rc_supporto_${n}_livello`, { type: 'Gain', parameters: { gain: r6(db(x.Gain)), inverted: x.Gain < 0, scale: 'dB' } }, [8 + j]); });
-        mixers.rc_supporto_somma = { description: 'Bassi attivi sommati nelle casse / bass support summed into the speakers', channels: { in: 8 + sup.length, out: 8 },
-          mapping: Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }, ...sup.map((x, j) => x.Ch === k ? { channel: 8 + j, gain: 0, inverted: false } : null).filter(Boolean)] })) };
+          (x.Hp || []).forEach((c, i) => addF(`rc_supporto_${n}_passa_alto${i + 1}`, free(c), [NI + j]));
+          if (x.DelayMs) addF(`rc_supporto_${n}_ritardo`, { type: 'Delay', parameters: { delay: r6(x.DelayMs), unit: 'ms', subsample: false } }, [NI + j]);
+          addF(`rc_supporto_${n}_livello`, { type: 'Gain', parameters: { gain: r6(db(x.Gain)), inverted: x.Gain < 0, scale: 'dB' } }, [NI + j]); });
+        mixers.rc_supporto_somma = { description: 'Bassi sommati nelle casse e nei sub in più / bass summed into speakers and extra subs', channels: { in: NI + sup.length, out: NI },
+          mapping: Array.from({ length: NI }, (_, k) => ({ dest: k, sources: [...(k < 8 ? [{ channel: k, gain: 0, inverted: false }] : []), ...sup.map((x, j) => x.Ch === k ? { channel: NI + j, gain: 0, inverted: false } : null).filter(Boolean)] })).filter(m => m.sources.length) };
         pipeline.push({ type: 'Mixer', name: 'rc_supporto_somma' });
+        chN = NI;
       }
       // 5) modalità notte (compressore) e limitatore
-      const mains = Array.from({ length: used }, (_, k) => k);
+      const mains = [...Array.from({ length: used }, (_, k) => k), ...(chN > 8 ? sup.filter(x => x.Ch >= 8).map(x => x.Ch) : [])];
       if (cfg.Night) {
-        processors.rc_notte = { type: 'Compressor', parameters: { channels: 8, attack: 0.01, release: 0.35, threshold: -32, factor: 4, makeup_gain: 0, monitor_channels: mains, process_channels: mains } };
+        processors.rc_notte = { type: 'Compressor', parameters: { channels: chN, attack: 0.01, release: 0.35, threshold: -32, factor: 4, makeup_gain: 0, monitor_channels: mains, process_channels: mains } };
         pipeline.push({ type: 'Processor', name: 'rc_notte' });
       }
       if (cfg.LimOn) addF('rc_limitatore', { type: 'Limiter', parameters: { soft_clip: false, clip_limit: cfg.LimCeilDb ?? -1 } }, mains);
     }
-    // 6) canali RoomCurve -> ordine della scheda d'uscita
-    const omap = [];
-    for (let j = 0; j < nOut; j++) { const k = outOrd[j]; if (k >= 0 && k < used) omap.push({ dest: j, sources: [{ channel: k, gain: 0, inverted: false }] }); }
-    mixers.rc_uscita = { description: 'Canali RoomCurve -> uscita / RoomCurve channels -> output', channels: { in: 8, out: nOut }, mapping: omap };
+    // 6) canali RoomCurve -> ordine della scheda d'uscita; i sub in più sui canali scelti
+    const route = new Array(nOut).fill(-1);
+    for (let j = 0; j < nOut; j++) { const k = outOrd[j]; if (k >= 0 && k < used) route[j] = k; }
+    if (chN > 8) for (const [d, k] of cfg.SubOut || []) if (d >= 0 && d < nOut) route[d] = k;
+    // misura di un sub in più (DSP in passante): il segnale LFE esce solo da quel sub
+    if (cfg.Bypass && cfg.BypassSub >= 8) { const d = (cfg.SubOut || []).find(x => x[1] === cfg.BypassSub); if (d && d[0] < nOut) { for (let j = 0; j < nOut; j++) if (route[j] === 3) route[j] = -1; route[d[0]] = 3; } }
+    const omap = route.map((k, j) => k >= 0 ? { dest: j, sources: [{ channel: k, gain: 0, inverted: false }] } : null).filter(Boolean);
+    mixers.rc_uscita = { description: 'Canali RoomCurve -> uscita / RoomCurve channels -> output', channels: { in: chN, out: nOut }, mapping: omap };
     pipeline.push({ type: 'Mixer', name: 'rc_uscita' });
 
     const dev = d => { const x = { type: d.type, channels: d.channels }; if (d.device != null && d.device !== '') x.device = d.device; return x; };
