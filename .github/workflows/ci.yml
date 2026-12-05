@@ -40,4 +40,13 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Il motore audio di Windows si compila
-        run: dotnet build engine/RoomCurveEngine.csproj -c Release
+        run: dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o engine/bin/publish
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Anche l'installazione di Windows si crea
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis --publish never
