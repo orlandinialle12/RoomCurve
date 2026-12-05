@@ -38,7 +38,8 @@
 
   // vista frontale con un po' di prospettiva: i punti dietro sono più in alto e più stretti
   // vista dallo schermo verso chi è seduto: la destra di chi è seduto (x > 0) sta a sinistra nel disegno
-  const F = (x, y, z, S) => [(-x * (1 - y * 0.15) + y * 0.38) * S, (-z - y * 0.42) * S];
+  // vista da dietro la seduta, come la vede chi è seduto: la sinistra resta a sinistra (prima era vista dallo schermo, a specchio, e confondeva)
+  const F = (x, y, z, S) => [(x * (1 - y * 0.15) + y * 0.38) * S, (-z - y * 0.42) * S];
   function frontPerson(cx, S, base) {
     // sagoma seduta vista di fronte: testa all'altezza z=0, spalle, braccia, gambe piegate (disegno originale)
     const z = v => v * S, X = v => cx + v * S, seat = base; // base = y dello schermo della seduta
@@ -92,7 +93,7 @@
     }).join('');
     const top = Math.min(...P2.map(p => p[1]), -0.2 * S) - 40, bot = 1.2 * S;
     const x0 = Math.min(-W / 2 * S, ...P2.map(p => p[0] - 30)), x1 = Math.max(W / 2 * S, ...P2.map(p => p[0] + 30));
-    return `<svg viewBox="${x0} ${top} ${x1 - x0} ${bot - top}" class="seat3d" role="img" aria-label="Seduta vista di fronte con i punti di misura">
+    return `<svg viewBox="${x0} ${top} ${x1 - x0} ${bot - top}" class="seat3d" role="img" aria-label="Seduta vista da dietro, come la vedi seduto, con i punti di misura">
       <line x1="${x0}" y1="${bot - 8}" x2="${x1}" y2="${bot - 8}" class="flr"/>
       ${frontFurn(kind, S)}${persons}<g class="cage">${cage}</g>${items}</svg>`;
   }

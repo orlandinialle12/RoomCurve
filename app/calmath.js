@@ -444,7 +444,83 @@
   // FIR a fase minima con un ritardo fisso (per allineare i canali senza correzione di fase al ritardo della fase mista)
   function delayFir(h, pre, taps) { const o = new Float32Array(taps); for (let i = 0; i < h.length && i + pre < taps; i++) o[i + pre] = h[i]; return o; }
 
-  const api = { bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+
+  /* ---------- controllo dei collegamenti ---------- */
+  // p0: microfono al posto principale, p1: lo stesso microfono spostato di circa 40 cm verso sinistra (guardando lo schermo)
+  // ogni canale: { arr (s), mag (dB sulla GRID), snr (dB) }.
+  // La polarità delle casse non si controlla: misurata in una stanza vera non è affidabile (provato su misure reali)
+  // risultato: elenco di controlli { k, sev: 'ok' | 'warn' | 'bad', code, v } e l'esito delle coppie sinistra/destra
+  function checkConn(p0, p1, chs) {
+    const out = [], has = k => p0 && p0[k];
+    const lvl = {}; for (const k of chs) if (has(k)) lvl[k] = bandMean(smooth(p0[k].mag, 3), 500, 2000);
+    const mains = chs.filter(k => k !== 3 && has(k) && p0[k].snr >= 12);
+    const med = mains.length ? mains.map(k => lvl[k]).sort((a, b) => a - b)[Math.floor(mains.length / 2)] : 0;
+    // segnale: assente o debole
+    for (const k of chs) {
+      if (!has(k)) continue; const s = p0[k].snr;
+      if (s < 12) out.push({ k, sev: 'bad', code: 'silent', v: s });
+      else if (s < 25) out.push({ k, sev: 'warn', code: 'weak', v: s });
+    }
+    // volume molto diverso dalle altre casse
+    if (mains.length >= 2) for (const k of mains) { const d = lvl[k] - med; if (Math.abs(d) > 10) out.push({ k, sev: 'warn', code: d > 0 ? 'loud' : 'quiet', v: Math.round(Math.abs(d)) }); }
+    // sub e centrale scambiati: sul canale del sub suona una cassa con gli alti, oppure sul centrale non ci sono alti
+    const hiLo = k => { const m = smooth(p0[k].mag, 3); return bandMean(m, 1000, 4000) - bandMean(m, 40, 90); };
+    if (has(3) && p0[3].snr >= 12 && hiLo(3) > -12) out.push({ k: 3, sev: 'bad', code: 'fullrange-on-lfe', v: Math.round(hiLo(3)) });
+    if (has(2) && p0[2].snr >= 12 && hiLo(2) < -25) out.push({ k: 2, sev: 'bad', code: 'sub-on-center', v: Math.round(hiLo(2)) });
+    // sinistra e destra: spostando il microfono verso sinistra la cassa sinistra arriva prima (rispetto alla destra)
+    const pairs = [];
+    if (p1) for (const [l, r] of [[0, 1], [4, 5], [6, 7]]) {
+      if (!chs.includes(l) || !chs.includes(r) || !has(l) || !has(r) || !p1[l] || !p1[r]) continue;
+      if (p0[l].snr < 12 || p0[r].snr < 12) continue;
+      const d = ((p1[l].arr - p1[r].arr) - (p0[l].arr - p0[r].arr)) * 1000;   // ms: negativo = giusto
+      pairs.push({ l, r, d: Math.round(d * 100) / 100, res: d < -0.1 ? 'ok' : d > 0.1 ? 'swapped' : 'unclear' });
+    }
+    const sw = pairs.filter(p => p.res === 'swapped'), okp = pairs.filter(p => p.res === 'ok');
+    let mirrored = false;
+    if (sw.length && !okp.length && sw.length >= 2) { mirrored = true; out.push({ k: null, sev: 'warn', code: 'mirrored' }); }
+    else for (const p of sw) out.push({ k: p.l, k2: p.r, sev: 'bad', code: pairs.length === 1 ? 'swapped-or-mirrored' : 'swapped', v: p.d });
+    for (const p of pairs) if (p.res === 'unclear') out.push({ k: p.l, k2: p.r, sev: 'warn', code: 'unclear', v: p.d });
+    const order = { bad: 0, warn: 1, ok: 2 }; out.sort((a, b) => order[a.sev] - order[b.sev]);
+    return { items: out, pairs, mirrored, ok: !out.some(x => x.sev === 'bad') };
+  }
+
+  /* ---------- risultato della calibrazione in parole semplici ----------
+     R: risultato di compute() (ch: meas, target, pred, range, trim, delay), art: bassi su tutti i punti */
+  function summary(R) {
+    if (!R || !R.ch) return null;
+    const ks = Object.keys(R.ch).map(Number), mains = ks.filter(k => k !== 3);
+    const idx = (a, b) => GRID.map((f, i) => f >= a && f <= b ? i : -1).filter(i => i >= 0);
+    // scostamento dall'obiettivo (dB, scarto quadratico medio, livello tolto), nella zona che la correzione può toccare
+    const dev = (x, t, a, b) => { const I = idx(a, b); if (!I.length) return null; const d = I.map(i => x[i] - t[i]), m = d.reduce((s, v) => s + v, 0) / d.length; return Math.sqrt(d.reduce((s, v) => s + (v - m) * (v - m), 0) / d.length); };
+    const pp = (x, t, a, b) => { const d = idx(a, b).map(i => x[i] - t[i]).sort((p, q) => p - q); if (d.length < 4) return null; return d[Math.floor(d.length * 0.95)] - d[Math.floor(d.length * 0.05)]; };
+    const mean = a => { const v = a.filter(x => x != null && isFinite(x)); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    const rng = r => [Math.max(30, r.range ? r.range[0] : 30), Math.min(16000, r.range ? r.range[1] : 16000)];
+    const accB = mean(mains.map(k => { const r = R.ch[k], [a, b] = rng(r); return r.target && dev(r.meas, r.target, a, b); }));
+    const accA = mean(mains.map(k => { const r = R.ch[k], [a, b] = rng(r); return r.target && r.pred && dev(r.pred, r.target, a, b); }));
+    // bassi: picchi e buchi tra 25 e 150 Hz (il sub se c'è, se no la media delle casse frontali)
+    const bk = ks.includes(3) ? [3] : mains.filter(k => k <= 1);
+    const bassB = mean(bk.map(k => { const r = R.ch[k]; return r.target && pp(r.meas, r.target, Math.max(25, rng(r)[0]), 150); }));
+    const bassA = mean(bk.map(k => { const r = R.ch[k]; return r.target && r.pred && pp(r.pred, r.target, Math.max(25, rng(r)[0]), 150); }));
+    // voce: centrale (o frontali) tra 300 Hz e 4 kHz
+    const vk = ks.includes(2) ? [2] : mains.filter(k => k <= 1);
+    const voB = mean(vk.map(k => { const r = R.ch[k]; return r.target && dev(r.meas, r.target, 300, 4000); }));
+    const voA = mean(vk.map(k => { const r = R.ch[k]; return r.target && r.pred && dev(r.pred, r.target, 300, 4000); }));
+    const sAcc = d => d == null ? null : Math.max(0, Math.min(100, 100 - 13 * (d - 1)));
+    const sBass = d => d == null ? null : Math.max(0, Math.min(100, 100 - 4 * (d - 6)));
+    const score = (a, b) => { const x = sAcc(a), y = sBass(b); return Math.round(x == null ? y : y == null ? x : 0.6 * x + 0.4 * y); };
+    const art = R.art && R.art.sup && R.art.sup.length ? R.art : null;
+    const trims = mains.map(k => R.ch[k].trim), delays = ks.map(k => R.ch[k].delay || 0);
+    const r1 = v => v == null ? null : Math.round(v * 10) / 10;
+    return {
+      n: ks.length, accBefore: r1(accB), accAfter: r1(accA), bassBefore: r1(bassB), bassAfter: r1(bassA), voiceBefore: r1(voB), voiceAfter: r1(voA),
+      seatsBefore: art ? r1(art.before.sdSeats) : null, seatsAfter: art ? r1(art.after.sdSeats) : null,
+      edtBefore: art && R.art.decay ? Math.round(art.before.edt) : null, edtAfter: art && R.art.decay ? Math.round(art.after.edt) : null,
+      levelSpread: trims.length ? r1(Math.max(...trims) - Math.min(...trims)) : 0, maxDelay: r1(Math.max(0, ...delays)),
+      scoreBefore: score(accB, bassB), scoreAfter: score(accA, bassA)
+    };
+  }
+
+  const api = { checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

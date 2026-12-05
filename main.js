@@ -78,11 +78,18 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => log('[avvio] interfaccia caricata'));
   win.webContents.on('render-process-gone', (e, d) => log('[console] interfaccia chiusa: ' + d.reason));
 }
+// stato mostrato nel menu dell'icona: profilo d'ascolto e Prima/Dopo (lo manda l'interfaccia)
+let trayState = { profile: 'film', dspOn: true };
+ipcMain.on('set-tray', (e, st) => { if (st && typeof st === 'object') { trayState = { profile: String(st.profile || 'film'), dspOn: st.dspOn !== false }; trayMenu(); } });
 function trayMenu() {
   if (!tray) return;
+  const prof = (k, it, en) => ({ label: T(it, en), type: 'radio', checked: trayState.profile === k, click: () => send('tray', 'profile:' + k) });
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: T('Apri RoomCurve', 'Open RoomCurve'), click: () => { win.show(); win.focus(); } },
-    { label: T('DSP acceso / spento', 'DSP on / off'), click: () => send('tray', 'toggle-dsp') },
+    { type: 'separator' },
+    prof('film', 'Film', 'Movies'), prof('music', 'Musica', 'Music'), prof('night', 'Notte (volume basso)', 'Night (low volume)'),
+    { type: 'separator' },
+    { label: T('Senza correzione (Prima)', 'Without correction (Before)'), type: 'checkbox', checked: !trayState.dspOn, click: () => send('tray', 'toggle-dsp') },
     { type: 'separator' },
     { label: T('Esci (ferma la correzione)', 'Exit (stops the correction)'), click: () => { quitting = true; app.quit(); } }
   ]));

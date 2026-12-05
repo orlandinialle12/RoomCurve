@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('cabina', {
   saveBundle: b => inv('save-bundle', b),
   lang: (() => { try { return ipcRenderer.sendSync('get-lang'); } catch (e) { return ''; } })(),
   setLang: l => ipcRenderer.send('set-lang', l),
+  setTray: st => ipcRenderer.send('set-tray', st),
   importCinema: () => inv('import-cinema'),
   updateDownload: o => inv('update-download', o),
   updateInstall: f => inv('update-install', f),

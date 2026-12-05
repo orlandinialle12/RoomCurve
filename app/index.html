@@ -8,16 +8,19 @@
 <header class="top">
   <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Preset</dt><dd id="iDsp">—</dd></dl>
   <div class="pill" id="pill"><span class="led" id="onair"></span><div><b id="pSt">Spento</b><span id="pSub">Correzione non attiva</span></div></div>
+  <div class="prof" id="prof" role="group" aria-label="Profilo d'ascolto"></div>
+  <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
   <div class="fader"><span>Volume</span><button data-a="v-dn" aria-label="Abbassa">−</button><output class="tc" id="vv">0.0 dB</output><button data-a="v-up" aria-label="Alza">+</button><button data-a="mute" id="bMute">Muto</button></div>
 </header>
 <div class="wrap">
 <nav class="side" id="nav"></nav>
 <main>
+<div class="gbar" id="gbar" hidden></div>
 
 <section class="view" id="v-motore"><div class="note updtop" id="updTop" hidden></div><div class="ovg2">
   <div class="panel"><h3>Correzione dell'audio del PC</h3>
     <p class="note" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
-    <div id="engKindRow"><label class="lbl" for="eKind">Motore audio</label>
+    <div id="engKindRow" class="adv"><label class="lbl" for="eKind">Motore audio</label>
     <select id="eKind"><option value="native">RoomCurve (solo Windows)</option><option value="camilla">CamillaDSP (Linux, macOS, Windows)</option></select></div>
     <div id="natBox">
     <label class="lbl" for="eIn">Sorgente: scheda virtuale (es. CABLE Input)</label>
@@ -26,13 +29,14 @@
     <select id="eOut"></select>
     <label class="lbl" for="eMode">Collegamento alla scheda vera</label>
     <select id="eMode"><option value="exclusive">WASAPI esclusivo (consigliato)</option><option value="asio">ASIO (driver della scheda)</option><option value="shared">WASAPI condiviso (passa dal mixer di Windows)</option></select>
+    <p class="note good" id="asioRec" hidden></p>
     <div id="asioRow" hidden><label class="lbl" for="eAsio">Driver ASIO</label><select id="eAsio"></select></div>
-    <p class="note">Esclusivo e ASIO: il suono arriva alla scheda senza passare dal mixer di Windows, con meno ritardo. Le misure passano dalla scheda virtuale con il DSP in passante. Se la scheda non li accetta, RoomCurve usa da solo il modo condiviso.</p>
+    <p class="note adv">Esclusivo e ASIO: il suono arriva alla scheda senza passare dal mixer di Windows, con meno ritardo. Le misure passano dalla scheda virtuale con il DSP in passante. Se la scheda non li accetta, RoomCurve usa da solo il modo condiviso.</p>
     </div>
     <div id="camBox" hidden></div>
     <div class="row"><button class="big" data-a="eng-start" id="bEng">Avvia la correzione</button><button data-a="dev-ref">Aggiorna schede</button></div>
     <label class="chk"><input type="checkbox" id="eAuto"> Avvia la correzione da sola all'apertura</label>
-    <p class="note" id="eMsg"></p>
+    <div class="note" id="eMsg"></div>
     <div class="row" id="vbcRow" hidden><button data-a="vbcable">Scarica e installa VB-CABLE</button></div>
   </div>
   <div class="panel"><h3>Impianto e contenuti stereo</h3>
@@ -41,9 +45,12 @@
     <label class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</label>
     <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">Converti in 5.1</button></div>
     <p class="note">"Converti in 5.1" si attiva solo quando arriva un audio stereo: i film già in 5.1/7.1 restano come sono.</p>
-    <label class="lbl">DSP</label>
-    <div class="row" style="margin:0"><button data-a="dsp-on" id="bDsp">DSP attivo</button><button data-a="night" id="bNight">Modalità notte</button></div>
-    <h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl>
+    <label class="lbl">Profilo d'ascolto</label>
+    <div class="row" style="margin:0" id="profRow"></div>
+    <p class="note">Film: il suono della calibrazione. Musica: lo stereo resta stereo. Notte: esplosioni più basse e dialoghi più alti, per ascoltare piano. Si cambia anche dall'icona vicino all'orologio.</p>
+    <div class="row adv" style="margin:0"><button data-a="dsp-on" id="bDsp">DSP attivo</button></div>
+    <div id="sumMain"></div>
+    <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl></div>
   </div>
   <div class="panel"><h3>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>stereo → 5.1</span></h3><div class="met" data-met="in"></div></div>
   <div class="panel"><h3>Uscita (verso la scheda audio, dopo il DSP)</h3><div class="met" data-met="out"></div>
@@ -80,6 +87,11 @@
   <div class="panel"><h3>Lingua / Language</h3>
     <select id="sLang" aria-label="Lingua / Language" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option></select>
     <p class="note">La lingua si può cambiare in qualsiasi momento: il programma si ricarica.</p>
+  </div>
+  <div class="panel"><h3>Interfaccia</h3>
+    <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
+    <p class="note">Semplice: solo quello che serve per calibrare e ascoltare. Esperto: anche la pagina DSP, l'analizzatore RTA e tutte le regolazioni a mano.</p>
+    <label class="chk"><input type="checkbox" id="sGuide"> Mostra la guida passo passo in alto</label>
   </div>
   <div class="panel"><h3>Avvio</h3>
     <label class="chk"><input type="checkbox" id="sLogin"> Apri RoomCurve all'avvio di Windows (nascosto nella barra)</label>

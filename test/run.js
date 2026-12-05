@@ -121,5 +121,39 @@ rend.devices = { samplerate: fsr, chunksize: 1024, capture: { type: 'RawFile', f
 fs.writeFileSync(path.join(out, 'ascolto.yml'), CC.toYaml(rend, 'impulso attraverso camilladsp'));
 fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
 
+
+// controllo dei collegamenti: stanza finta con casse in posizione nota, microfono al posto e poi 40 cm a sinistra
+{
+  const CAL = require('../app/calmath.js'), G = CAL.GRID;
+  const SPK = { 0: [-1.5, -2.6], 1: [1.5, -2.6], 2: [0, -2.8], 3: [1.2, -2.8], 4: [-2, 0.4], 5: [2, 0.4] };
+  const full = G.map(f => f < 40 ? -12 : f > 16000 ? -6 : 0), sub = G.map(f => f < 120 ? 0 : -24 * Math.log2(f / 120));
+  const meas = (mx, swap) => { const o = {}; for (const k of [0, 1, 2, 3, 4, 5]) { const [x, y] = SPK[k]; o[k] = { arr: Math.hypot(x - mx, y) / 343 + 0.17, mag: (k === 3 ? sub : full).map(v => v - 20), snr: 50 }; }
+    if (swap) { const t = o[swap[0]]; o[swap[0]] = o[swap[1]]; o[swap[1]] = t; } return o; };
+  const chs = [0, 1, 2, 3, 4, 5];
+  let r = CAL.checkConn(meas(0), meas(-0.4), chs);
+  ok(r.ok && !r.items.length && r.pairs.every(p => p.res === 'ok'), 'collegamenti giusti: nessun avviso ' + JSON.stringify(r.items));
+  r = CAL.checkConn(meas(0, [0, 1]), meas(-0.4, [0, 1]), chs);
+  ok(!r.ok && r.items.some(x => x.code === 'swapped' && x.k === 0 && x.k2 === 1) && !r.items.some(x => x.k === 4), 'L e R scambiati: trovati, Ls/Rs giusti');
+  r = CAL.checkConn(meas(0), meas(0.4), chs);
+  ok(r.mirrored && r.items.some(x => x.code === 'mirrored') && r.ok, 'microfono spostato a destra: avviso, non errore dei cavi');
+  r = CAL.checkConn(meas(0, [2, 3]), meas(-0.4, [2, 3]), chs);
+  ok(r.items.some(x => x.code === 'fullrange-on-lfe') && r.items.some(x => x.code === 'sub-on-center'), 'centrale e sub scambiati: trovati');
+  const q = meas(0); q[5].snr = 6; r = CAL.checkConn(q, meas(-0.4), chs);
+  ok(r.items.some(x => x.code === 'silent' && x.k === 5) && !r.pairs.some(p => p.l === 4), 'Rs che non suona: trovato, la coppia surround non viene giudicata');
+  const w = meas(0); w[2].mag = w[2].mag.map(v => v - 14); r = CAL.checkConn(w, null, chs);
+  ok(r.items.some(x => x.code === 'quiet' && x.k === 2 && x.v === 14), 'centrale 14 dB più piano: trovato');
+  r = CAL.checkConn(meas(0), meas(-0.4), [0, 1]);
+  ok(r.ok && r.pairs.length === 1, 'impianto 2.0: solo la coppia L/R');
+  r = CAL.checkConn(meas(0, [0, 1]), meas(-0.4, [0, 1]), [0, 1]);
+  ok(r.items.some(x => x.code === 'swapped-or-mirrored'), '2.0 al contrario: chiede di ricontrollare il microfono prima dei cavi');
+
+  // risultato in parole: una correzione che porta la misura sull'obiettivo alza il voto
+  const tg = G.map(() => 0), bumpy = G.map(f => 6 * Math.sin(Math.log(f) * 5) + (f < 150 ? 8 * Math.sin(f / 9) : 0));
+  const Rx = { ch: { 0: { meas: bumpy, target: tg, pred: bumpy.map(v => v * 0.15), range: [30, 16000], trim: -2, delay: 1.2 }, 1: { meas: bumpy, target: tg, pred: bumpy.map(v => v * 0.15), range: [30, 16000], trim: 0, delay: 0 },
+    3: { meas: bumpy, target: tg, pred: bumpy.map(v => v * 0.2), range: [15, 160], trim: 3, delay: 4 } } };
+  const sm = CAL.summary(Rx);
+  ok(sm.scoreAfter > sm.scoreBefore + 20 && sm.accAfter < sm.accBefore / 3 && sm.bassAfter < sm.bassBefore / 2 && sm.n === 3 && sm.maxDelay === 4, 'riassunto: voto e numeri migliorano ' + JSON.stringify(sm));
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

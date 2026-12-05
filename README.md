@@ -20,7 +20,12 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 *Italiano più sotto.*
 
 ## Features
-- Guided 7-step calibration with measurements at up to 17 listening positions
+- Step-by-step guide from the sound card to the result, with a Simple and an Expert mode
+- Cable check before measuring: speakers that do not play, very different levels, centre/sub swapped, left/right swapped
+- Room score from 0 to 100 before and after, with the result in plain words
+- Before/After at the same loudness and Movies / Music / Night listening profiles (also from the tray icon)
+- Errors explained in plain words, with a button for the fix; ASIO chosen automatically when the card has its own driver
+- Guided calibration with measurements at up to 17 listening positions
   (one or more mics, e.g. UMIK-1 with its calibration file)
 - Draggable target curves, including the cinema X-curve (SMPTE ST 202)
 - Correction with parametric EQ, minimum-phase FIR or mixed-phase FIR (also fixes bass timing)
@@ -92,7 +97,12 @@ Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), s
 guidate in più punti e la curva X SMPTE ST 202 come riferimento. **In fase di sviluppo:** pareri,
 misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issues).
 
-- Calibrazione guidata in 7 passi, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
+- Guida passo passo dalla scheda audio al risultato, con modalità Semplice ed Esperto
+- Controllo dei cavi prima delle misure: casse che non suonano, volumi molto diversi, centrale/sub e sinistra/destra scambiati
+- Voto della stanza da 0 a 100 prima e dopo, con il risultato spiegato in parole semplici
+- Prima/Dopo allo stesso volume e profili Film / Musica / Notte (anche dall'icona vicino all'orologio)
+- Errori spiegati con il pulsante per risolverli; ASIO scelto da solo se la scheda ha il suo driver
+- Calibrazione guidata, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti
 - Analizzatore RTA a 1/3 d'ottava come sui processori cinema, vista 3D dei punti, 4 preset
