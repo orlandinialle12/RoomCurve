@@ -21,6 +21,8 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 - 4 presets you can switch instantly, limiter, night mode, stereo to 5.1 upmix
 - Native low-latency audio engine (C#, WASAPI)
 - English and Italian interface; checks GitHub for new versions at startup
+- REW link: send measurements to REW, import measurements from REW (open REW or WAV files)
+- Export filters for other programs: FIR WAV (JRiver, Roon, HQPlayer), Equalizer APO, CamillaDSP, REW PEQ, miniDSP biquads
 - If VB-CABLE is missing, the installer can download it from the official VB-Audio site
 
 **Not supported:** Dolby Atmos. Atmos leaves the PC as a bitstream and is decoded by the AVR,

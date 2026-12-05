@@ -115,3 +115,12 @@ input.vert{writing-mode:vertical-lr;direction:rtl;width:30px;height:100%;flex:0 
 .seat3d .fl3{fill:#1a1f25}.seat3d .gr3 line{stroke:#2a313a;stroke-width:1}.seat3d .scr3{fill:#2a5b8c;stroke:#4c9be8;stroke-width:2;opacity:.85}
 .seat3d .stand{stroke:#ffcf5c;stroke-width:2;stroke-dasharray:4 3}
 .seat3d .toscr line,.seat3d .toscr polyline{stroke:#4c9be8;stroke-width:3;fill:none}.seat3d .toscr text{fill:#8fc0f0;font:600 12px "IBM Plex Sans",sans-serif;text-anchor:middle}
+
+/* finestra importazione da REW */
+.rewdlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50}
+.rewbox{background:var(--panel,#1b2130);border:1px solid var(--line,#33405a);border-radius:12px;padding:18px 20px;width:min(860px,94vw);max-height:88vh;display:flex;flex-direction:column;gap:8px}
+.rewbox h3{margin:0}
+.rewlist{overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.rewrow{display:grid;grid-template-columns:1fr 210px 260px;gap:8px;align-items:center}
+.rewrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rewbox .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px}

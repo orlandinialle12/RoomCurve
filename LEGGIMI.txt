@@ -55,6 +55,10 @@ Altro
     scheda. In scala assoluta la curva resta ferma al livello di riferimento
     (85 dB SPL per L C R come nei cinema, 82 per i surround, 75 per la casa)
   - Lingua: si sceglie durante l'installazione e si cambia in Opzioni
+  - REW: Calibra > Misura > Invia a REW / Da REW aperto / Da file WAV di REW
+    (in REW attiva l'API: Preferenze > API > Start server)
+  - Calibra > Esporta > Esporta filtri: FIR in WAV, Equalizer APO, CamillaDSP,
+    PEQ per REW, biquad per miniDSP, livelli e ritardi
 
 Sincronia labiale
   La correzione aggiunge un piccolo ritardo (vedi Correzione > Stato; con la

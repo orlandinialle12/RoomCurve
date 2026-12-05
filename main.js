@@ -102,6 +102,50 @@ app.on('before-quit', () => { quitting = true; engWanted = false; try { engineCm
 app.on('window-all-closed', () => {});
 
 /* ---------- IPC ---------- */
+/* ---------- REW (localhost:4735) e file per altri programmi ---------- */
+function rewHttp(method, pth, body) {
+  return new Promise(res => {
+    const data = body != null ? Buffer.from(JSON.stringify(body)) : null;
+    const req = require('http').request({ host: '127.0.0.1', port: 4735, path: pth, method, headers: Object.assign({ Accept: 'application/json' }, data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {}), timeout: 60000 }, r => {
+      const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => { const t = Buffer.concat(ch).toString('utf8'); let j = null; try { j = JSON.parse(t); } catch (e) {} res({ ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, json: j, msg: r.statusCode >= 300 ? (j && (j.message || j.error) || t.slice(0, 200)) : '' }); });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', err => res({ ok: false, status: 0, msg: T("REW non risponde: apri REW e attiva l'API (Preferenze > API > Start server)", 'REW does not answer: open REW and start the API (Preferences > API > Start server)') + ' [' + err.code + ']' }));
+    if (data) req.write(data); req.end();
+  });
+}
+ipcMain.handle('rew-req', (e, method, pth, body) => rewHttp(method, pth, body));
+ipcMain.handle('rew-send', async (e, files) => {
+  const dir = path.join(require('os').tmpdir(), 'RoomCurve-REW', String(Date.now())); fs.mkdirSync(dir, { recursive: true });
+  let n = 0;
+  for (const f of files) {
+    const p = path.join(dir, path.basename(f.name)); fs.writeFileSync(p, Buffer.from(f.b64, 'base64'));
+    const r = await rewHttp('POST', '/import/impulse-response', { path: p.replace(/\\/g, '/') });
+    if (!r.ok) return { ok: false, n, msg: r.msg || ('REW: errore ' + r.status), dir };
+    n++;
+  }
+  log('[rew] inviate ' + n + ' misure');
+  return { ok: true, n, dir };
+});
+ipcMain.handle('open-wavs', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'WAV', extensions: ['wav'] }] });
+  if (r.canceled) return [];
+  return r.filePaths.slice(0, 64).map(p => ({ name: path.basename(p), b64: fs.readFileSync(p).toString('base64') }));
+});
+ipcMain.handle('save-bundle', async (e, b) => {
+  const r = await dialog.showOpenDialog(win, { title: T('Scegli dove salvare i filtri', 'Choose where to save the filters'), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  let dir = path.join(r.filePaths[0], String(b.folder || 'RoomCurve').replace(/[<>:"/\\|?*]/g, '-')), i = 2;
+  while (fs.existsSync(dir)) dir = path.join(r.filePaths[0], String(b.folder).replace(/[<>:"/\\|?*]/g, '-') + ' (' + (i++) + ')');
+  for (const f of b.files || []) {
+    const rel = String(f.name).split('/').map(x => x.replace(/[<>:"\\|?*]/g, '-')).filter(x => x && x !== '..');
+    const p = path.join(dir, ...rel); fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, f.b64 != null ? Buffer.from(f.b64, 'base64') : Buffer.from(String(f.text), 'utf8'));
+  }
+  shell.openPath(dir);
+  return dir;
+});
+
 ipcMain.on('get-lang', e => { e.returnValue = LANG; });
 ipcMain.on('set-lang', (e, l) => { if (l !== 'it' && l !== 'en') return; LANG = l; try { fs.mkdirSync(userDir(), { recursive: true }); fs.writeFileSync(langFile(), l); } catch (err) {} trayMenu(); });
 ipcMain.handle('engine-cmd', (e, o) => engineCmd(o));

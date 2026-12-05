@@ -167,9 +167,27 @@ function compute(only){
   const L=M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].mag);
   out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null?Math.round(arr[k]*343*100)/100:null,
    peq:res.filters||[],fir:res.fir||null,meas:CAL.smooth(avg[k],12),spread:L.length>1?CAL.spread(L):null,target:res.target,pred:res.predicted,range:res.range,
-   snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g}}
+   snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],opts}}}
  out.sub=sub;out.mode=c.mode;return out}
 function scheduleCalc(chs){clearTimeout(recalcT);recalcT=setTimeout(async()=>{msg='Ricalcolo…';paintFil();await sleep(20);R=compute(chs&&R?chs:null);msg='';render()},120)}
+
+/* ---------- misure importate da REW ---------- */
+function resample(x,fi,fo){if(fi===fo)return x;const n=Math.floor(x.length*fo/fi),y=new Float32Array(n),r=fi/fo;for(let i=0;i<n;i++){const t=i*r,j=Math.floor(t),f=t-j;y[i]=(x[j]||0)*(1-f)+(x[j+1]||0)*f}return y}
+async function importIrs(items,opt){const c=C(),fs=items[0].fs;const cal=opt.cal?c.mics[0].pts:null;
+ M={v:2,fs,layout:A.D.dsp.layout,arr:c.arr,positions:[],src:'REW'};
+ const byPt={};for(const it of items)(byPt[it.pt]=byPt[it.pt]||[]).push({...it,ir:resample(it.ir,it.fs,fs),t0:it.t0||0});
+ for(const [pt,list] of Object.entries(byPt)){const pos={ch:{},mic:0,date:new Date().toISOString(),src:'REW'};
+  const on=list.map(it=>({it,o:CAL.onset(it.ir,fs)}));
+  for(const {it,o} of on){const st=Math.max(0,o.onset-Math.round(fs*0.002));const res=CAL.response(it.ir,fs,st);
+   let n=0,cnt=0;for(let j=Math.min(it.ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(it.ir.length,o.peak+Math.round(fs*0.9));j++){n+=it.ir[j]*it.ir[j];cnt++}
+   const snr=cnt?Math.round(20*Math.log10(o.amp/Math.sqrt(n/cnt+1e-30))):40;
+   const mag=res.mag.map((v,i)=>v-(cal?CAL.interpLog(cal,GRID[i]):0)),sc=1e3;
+   const a=Math.max(0,o.onset-Math.round(fs*0.02)),seg=it.ir.slice(a,a+Math.round(fs*IR_MS/1000));
+   // senza riferimento di tempo i ritardi non si possono misurare: tutti i canali arrivano insieme (usa le distanze nella pagina DSP)
+   pos.ch[it.ch]={mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:opt.timing?it.t0+o.onset/fs:0.01,snr:Math.min(99,Math.max(0,snr)),ir:CAL.irEnc(Float32Array.from(seg))}}
+  M.positions[+pt]=pos}
+ M.date=new Date().toISOString();await saveM();R=null;
+ msg=`${items.length} misure importate da REW${opt.timing?'':': senza riferimento di tempo i ritardi restano a 0, impostali con le distanze nella pagina DSP'}.`;A.toast('Misure importate da REW')}
 
 /* ---------- esportazione in uno slot (preset del DSP) ---------- */
 async function exportSlot(n){
@@ -337,7 +355,7 @@ function vMis(){const c=C(),pts=ARR[c.arr].pts,done=measured(),nm=c.mics.length;
   <p class="note">Ogni punto dura circa ${Math.round(chans().length*(SWEEP_T+GAP))} s: silenzio in stanza. Il numero accanto a ogni cassa è il rapporto segnale/rumore (sopra 35 dB ottimo, sotto 25 rimisura). Tocca un punto già misurato per vederlo, rimisurarlo o cancellarlo.</p></div></div>
  <div class="mbtns">${busy?'<button class="warn" data-c="cancel">Annulla la misura</button>':`<button class="big" data-c="meas">${done.length===pts.length?'Tutti misurati · rimisura il punto '+(c.cur+1):'Misura il prossimo punto ('+(c.cur+1)+(nm>1?'–'+Math.min(pts.length,c.cur+nm):'')+')'}</button>
   <button class="pink" data-c="remeas"${sel==null?' disabled':''}>Rimisura il punto scelto${sel!=null?' ('+(sel+1)+')':''}</button><button class="pink" data-c="delpt"${sel==null?' disabled':''}>Cancella il punto${sel!=null?' ('+(sel+1)+')':''}</button>`}
-  <span class="sp1"></span>${done.length?`<button class="sm" data-c="export">Esporta misure</button><button class="sm" data-c="rew">Per REW</button><button class="sm" data-c="clear">Cancella tutto</button>`:''}<button class="sm" data-c="import">Importa</button></div>`}
+  <span class="sp1"></span>${done.length?`<button class="sm" data-c="export">Esporta misure</button><button class="sm" data-c="rew">Per REW</button><button class="sm" data-c="torew">Invia a REW</button><button class="sm" data-c="clear">Cancella tutto</button>`:''}<button class="sm" data-c="import">Importa</button><button class="sm" data-c="fromrewapi">Da REW aperto</button><button class="sm" data-c="fromrewwav">Da file WAV di REW</button></div>`}
 function drawMeas(){const cv=$('#cmGraph');if(!cv||!M)return;const p=M.positions[+cv.dataset.p];if(!p)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const L=chans().filter(k=>p.ch[k]).map(k=>[k,CAL.smooth(p.ch[k].mag,6)]);let hi=-1e9;L.forEach(([k,m])=>m.forEach((v,i)=>{if(GRID[i]>25&&GRID[i]<16000)hi=Math.max(hi,v)}));
@@ -388,7 +406,9 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
  <div class="panel"><h3>Progetto</h3><p class="note" style="margin-top:0">Il progetto contiene misure, curve, tende e impostazioni: puoi riaprirlo e rifare i filtri senza rimisurare.</p>
   <div class="row"><button data-c="psave">Salva progetto</button><button data-c="pload">Apri progetto</button></div>
   <p class="note">${measured().length} punti misurati · ${esc(ARR[M.arr||c.arr]?.name||'')} · ${M.date?new Date(M.date).toLocaleString('it-IT'):''}</p>
-  <p class="note">Dopo il salvataggio lo slot diventa un preset nella pagina DSP: lì puoi ritoccare livelli, ritardi ed EQ a mano.</p></div></div>`}
+  <p class="note">Dopo il salvataggio lo slot diventa un preset nella pagina DSP: lì puoi ritoccare livelli, ritardi ed EQ a mano.</p></div>
+ <div class="panel"><h3>Filtri per altri programmi</h3><p class="note" style="margin-top:0">Esporta la calibrazione per usarla senza il motore di RoomCurve: FIR in WAV (JRiver, Roon, HQPlayer, convoluzione), Equalizer APO, CamillaDSP, filtri PEQ nel formato di REW, biquad per miniDSP e la tabella di livelli e ritardi.</p>
+  <div class="row"><button data-c="expfilt">Esporta filtri…</button></div></div></div>`}
 
 /* ---------- aggiornamenti leggeri ---------- */
 function paintMeters(){for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-45?'':'g'});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>e.textContent=l.rms<-150?'nessun segnale':l.rms.toFixed(1)+' dBFS'+(l.peak>-2?' ⚠':''));
@@ -421,6 +441,16 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'clear':if(!confirmed(t))return;M=null;R=null;await saveM();c.cur=0;msg='Misure cancellate';break;
   case'export':{const r=await A.X.saveText('misure-roomcurve.json',JSON.stringify(M));if(r)A.toast('Misure esportate');return}
   case'rew':{R=R||compute();const k=+Object.keys(R.ch)[0],sel=GROUPS.find(g=>g.id===selG).ch.find(x=>R.ch[x])??k,r=R.ch[sel];const txt='* RoomCurve - '+NAMES[sel]+' (media di '+measured().length+' punti)\n'+GRID.map((f,i)=>f.toFixed(2)+' '+r.meas[i].toFixed(2)).join('\n');const x=await A.X.saveText('roomcurve-'+A.LBL[sel]+'.txt',txt);if(x)A.toast('Esportato per REW');return}
+  case'expfilt':{R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}if(!A.X.saveBundle){A.toast('Disponibile solo nel programma installato');return}
+   const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name;const x0=xoFor(0);
+   const peqAlt=k=>{const r=R.ch[k];return r.src?CAL.autoPEQ(r.src.avg,r.src.opts).filters||[]:(r.peq||[])};
+   A.toast('Preparo i filtri…');try{const d=await window.RCRew.exportFilters(R,{mode:c.mode,target:tn,peqAlt,xover:c.bm.on&&typeof x0==='number'?x0:null});if(d)A.toast('Filtri esportati in '+d)}catch(err){A.toast('Errore: '+err.message)}return}
+  case'torew':{if(!M||!measured().length)return;if(!A.X.rewSend){A.toast('Disponibile solo nel programma installato');return}A.toast('Invio le misure a REW…');const r=await window.RCRew.sendToRew(M);A.toast(r.ok?r.n+' misure inviate a REW. In REW applica il file del microfono con Change cal.':(r.msg||'Errore'));return}
+  case'fromrewapi':case'fromrewwav':{if(busy)return;if(!A.X.openWavs){A.toast('Disponibile solo nel programma installato');return}
+   let items=[];try{if(a==='fromrewapi'){A.toast('Leggo le misure da REW…');items=await window.RCRew.fromRewApi()}else items=await window.RCRew.fromWavFiles()}catch(err){A.toast(err.message);return}
+   if(!items.length)return;const pts=ARR[c.arr].pts;
+   const r=await window.RCRew.importDialog(items,{points:pts.length,pointName:i=>window.RCPtName(pts[i]),chans:chans()});if(!r||!r.items.length)return;
+   await importIrs(r.items,r.opts);break}
   case'import':{const r=await A.X.openText(['json']);if(!r)return;try{const m=JSON.parse(r.text);if(!m.positions)throw 0;M=m;await saveM();R=null;A.toast('Misure importate')}catch(err){A.toast('File non valido')}break}
   case'grp':selG=t.dataset.v;break;
   case'undo':{const k=gKey();if(!(undo[k]||[]).length)return;(redo[k]=redo[k]||[]).push(curT());restoreT(undo[k].pop());A.save();R=null;break}
