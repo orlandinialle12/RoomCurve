@@ -196,11 +196,31 @@ window.addEventListener('hashchange',route);
 const REPO='orlandinialle12/RoomCurve';let UPD=null;
 const vnum=v=>String(v||'').replace(/^v/,'').split('.').map(x=>parseInt(x)||0);
 const newer=(a,b)=>{const x=vnum(a),y=vnum(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false};
-async function checkUpdate(){try{const i=await X.appInfo();const c=new AbortController();setTimeout(()=>c.abort(),8000);
+// il file giusto per questo computer
+function updAsset(j,info){const n=PLAT==='win32'?'RoomCurve-Windows.exe':PLAT==='darwin'?(info.arch==='arm64'?'RoomCurve-Mac-AppleSilicon.dmg':'RoomCurve-Mac-Intel.dmg'):(info.appimage?'RoomCurve-Linux.AppImage':'RoomCurve-Linux.deb');
+ const a=(j.assets||[]).find(x=>x.name===n);return a?{name:n,url:a.browser_download_url}:null}
+const UPS={state:'',p:0,file:null,msg:''};   // '' | 'down' | 'ready' | 'err'
+async function checkUpdate(){try{const i=await X.appInfo();
+ const rd=X.updateReady&&await X.updateReady();if(rd){UPD=UPD||{v:rd.version,url:'https://github.com/'+REPO+'/releases/latest'};UPS.state='ready';UPS.file=rd.file;updBox();return}
+ const c=new AbortController();setTimeout(()=>c.abort(),8000);
  const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;const j=await r.json();
- if(j&&j.tag_name&&newer(j.tag_name,i.version)){UPD={v:j.tag_name.replace(/^v/,''),url:j.html_url||('https://github.com/'+REPO+'/releases/latest')};toast('È disponibile RoomCurve '+UPD.v+': scaricala da Opzioni');updBox()}}catch(e){}}
-function updBox(){const b=$('#updBox');if(!b)return;b.hidden=!UPD;if(UPD)b.innerHTML='<b>È disponibile RoomCurve '+esc(UPD.v)+'</b><div class="row"><button data-a="upd">Scarica la nuova versione</button></div>'}
-async function renderSettings(){try{$('#pCinema').hidden=!(await X.hasCinema())}catch(e){}$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+ if(j&&j.tag_name&&newer(j.tag_name,i.version)){const first=!UPD;UPD={v:j.tag_name.replace(/^v/,''),url:j.html_url||('https://github.com/'+REPO+'/releases/latest'),asset:updAsset(j,i)};
+  if(first)toast('È disponibile RoomCurve '+UPD.v);updBox();
+  if(D.autoUpd!==false&&UPD.asset&&!UPS.state)updDownload(true)}}catch(e){}}
+async function updDownload(auto){if(!UPD||!UPD.asset||UPS.state==='down')return;UPS.state='down';UPS.p=0;updBox();
+ const r=await X.updateDownload({url:UPD.asset.url,name:UPD.asset.name,version:UPD.v,auto:!!auto});
+ if(r&&r.ok){UPS.state='ready';UPS.file=r.file;toast('RoomCurve '+UPD.v+' è pronto da installare')}else{UPS.state='err';UPS.msg=r&&r.msg||''}
+ updBox();if(!auto&&r&&r.ok)updInstall()}
+async function updInstall(){if(!UPS.file)return;const r=await X.updateInstall(UPS.file);
+ if(r&&r.manual)toast(PLAT==='darwin'?'Si è aperto il file: trascina RoomCurve nella cartella Applicazioni e sostituisci quella vecchia':'Si è aperto il pacchetto: installalo e riapri RoomCurve');
+ else if(r&&!r.ok)toast('Aggiornamento non riuscito: '+(r.msg||''))}
+X.on('upd',m=>{UPS.p=m.p||0;const e=document.querySelector('[data-upp]');if(e)e.textContent=Math.round(UPS.p*100)+'%'});
+// avviso in cima alla pagina Correzione e riquadro in Opzioni
+function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${esc(UPD.v)}…</b> <span data-upp>${Math.round(UPS.p*100)}%</span>`
+  :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio.':'Si apre il file da installare.'}</span>`
+  :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':''}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
+ for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
+async function renderSettings(){try{$('#pCinema').hidden=!(await X.hasCinema())}catch(e){}const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -224,6 +244,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'cfg-exp':{const ok=await X.saveText('roomcurve-configurazione.json',JSON.stringify(D,null,1));if(ok)toast('Configurazione esportata');break}
   case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
   case'upd':{if(UPD)X.openUrl(UPD.url);break}
+  case'upd-get':updDownload(false);break;
+  case'upd-inst':updInstall();break;
   case'cam-pick':{const f=await X.camPick();if(f){D.cam.path=f;save();renderCam();ENG({cmd:'devices'})}break}
   case'cam-yml':{try{camDefaults();const y=await window.CamEngine.exportYaml(await compile());const ok=await X.saveText('roomcurve-camilladsp.yml',y);if(ok)toast('Configurazione CamillaDSP salvata')}catch(err){toast('Errore: '+err.message)}break}
   case'vbcable':{if(!X.installVbcable){toast('Disponibile solo nel programma installato');break}toast('Scarico VB-CABLE dal sito ufficiale…');const c=await X.installVbcable();toast(c===0?'Setup di VB-CABLE chiuso: riavvia il PC, poi imposta CABLE Input in 5.1':'VB-CABLE non installato: scaricalo da vb-audio.com/Cable');break}
@@ -243,6 +265,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='eMode'||t.id==='eAsio'){if(t.id==='eMode')D.eng.mode=t.value;else D.eng.asio=t.value;save();renderDevs();if(E.running)startEngine();return}
  if(t.id==='eIn'||t.id==='eOut'){const d=E.devs.find(x=>x.id===t.value);if(t.id==='eIn'){D.eng.in=t.value;D.eng.inName=d?d.name:''}else{D.eng.out=t.value;D.eng.outName=d?d.name:''}save();renderDevs();if(E.running)startEngine()}
  else if(t.id==='eAuto'){D.auto=t.checked;save()}
+ else if(t.id==='sAutoUpd'){D.autoUpd=t.checked;save();if(t.checked)checkUpdate()}
  else if(t.id==='sLogin'){X.setLogin(t.checked)}});
 X.on('tray',v=>{if(v==='toggle-dsp'){D.dsp.on=!D.dsp.on;save();applyDSP();toast(D.dsp.on?'DSP attivo':'DSP spento')}});
 
@@ -254,5 +277,5 @@ window.__app={camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(
  if(!location.hash)location.hash='motore';
  try{const i=await X.appInfo();PLAT=i.platform||'win32'}catch(e){}
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
- ENG({cmd:'devices'});setTimeout(checkUpdate,4000)})();
+ ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,6*3600*1000)})();
 }

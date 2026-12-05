@@ -111,6 +111,32 @@ async function autoVolume(){if(busy)return;autoVol=true;busy=true;
  finally{stopLevel();busy=false;autoVol=false;cancel=false;A.measureEnd();A.save();render()}}
 
 /* ---------- misura di verifica: lo sweep passa dalla scheda virtuale e dalla correzione, come un film ---------- */
+/* ---------- verifica dei bassi in più punti: lo sweep sul canale LFE passa dal DSP (sub, sub in più, casse di supporto, EQ)
+   e si misura nel punto scelto; nel grafico dei bassi diventa la linea blu "misurato" ---------- */
+let vbPt=0;
+async function verifyBass(){
+ if(busy)return;if(!A.E.running){A.toast('Prima avvia la correzione nella pagina Correzione');return}
+ if(!A.D.dsp.on){A.toast('La correzione è spenta: riaccendila per verificarla');return}
+ stopLevel();busy=true;cancel=false;const c=C();let TC=null;
+ try{
+  await openMics();const AC=A.AC,fs=AC.sampleRate;
+  TC=new AudioContext({latencyHint:'playback',sampleRate:fs});const ok=await A.sinkCtx(TC,A.D.eng.inName);
+  if(!ok)throw new Error('non trovo la scheda virtuale ('+(A.D.eng.inName||'CABLE Input')+')');
+  const n=TC.destination.channelCount;try{TC.destination.channelInterpretation='discrete'}catch(e){}
+  const mer=TC.createChannelMerger(n);mer.connect(TC.destination);await TC.resume();
+  const sweep=CAL.makeSweep(fs,SWEEP_T),sb=TC.createBuffer(1,sweep.length,fs);sb.getChannelData(0).set(sweep);
+  const recs=recordAll();await sleep(400);
+  const off=AC.currentTime-TC.currentTime,t0=TC.currentTime+0.4,src=TC.createBufferSource(),g=TC.createGain();src.buffer=sb;g.gain.value=Math.pow(10,c.level/20);src.connect(g);g.connect(mer,0,A.wch(TC,3));src.start(t0);
+  const st=t0+off,end=st+SWEEP_T+GAP+0.3;
+  while(AC.currentTime<end){if(cancel)break;msg=`Verifica dei bassi al punto ${vbPt+1}…`;paintFil();await sleep(150)}
+  const outs=recs.map(r=>r.stop());if(cancel){msg='Verifica annullata';return}
+  const {data,first}=outs[0],cal=c.mics[0].pts,sf=Math.round(st*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
+  const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs),res=CAL.response(ir,fs,Math.max(0,o.onset-Math.round(fs*0.002)));
+  M.vbass=M.vbass||{};M.vbass[vbPt]={date:new Date().toISOString(),mag:r3(res.mag.map((x,j)=>x-c.level-(A.D.vol||0)-(cal?CAL.interpLog(cal,GRID[j]):0)))};
+  await saveM();const np=M.positions.length;msg=`Bassi verificati al punto ${vbPt+1}: linea blu nel grafico.`+(vbPt+1<np?` Sposta il microfono sul punto ${vbPt+2} e ripeti.`:'');
+  vbPt=Math.min(np-1,vbPt+1);A.toast('Verifica dei bassi fatta');
+ }catch(e){msg='Errore nella verifica: '+e.message;A.ev('err',msg)}
+ finally{if(TC)TC.close().catch(()=>{});busy=false;render()}}
 async function verify(){
  if(busy)return;if(!A.E.running){A.toast('Prima avvia la correzione nella pagina Correzione');return}
  if(!A.D.dsp.on){A.toast('La correzione è spenta: riaccendila per verificarla');return}
@@ -403,7 +429,9 @@ function slotBar(){const c=C();return`<div class="slots">${c.slots.map((s,i)=>{c
 function artBox(){if(!R||!R.art)return'';const r=R.art,b=r.before,a=r.after;const nm=k=>k>=8?NAMES[k]:A.LBL[k];
  if(!r.sup.length)return`<p class="note">Con queste misure i bassi attivi non migliorano i bassi (differenza tra i posti ${b.sdSeats.toFixed(1)} dB${r.decay?', rimbombo '+Math.round(b.edt)+' ms':''}): restano spenti.</p>`;
  return`<p class="note"><b>Bassi su tutti i punti, prima → dopo:</b> differenza tra i posti ${b.sdSeats.toFixed(1)} → ${a.sdSeats.toFixed(1)} dB · irregolarità ${b.sdFreq.toFixed(1)} → ${a.sdFreq.toFixed(1)} dB${r.decay?` · rimbombo (EDT) ${Math.round(b.edt)} → ${Math.round(a.edt)} ms`:''}.</p>
-  <p class="note">${r.sup.map(x=>`${nm(x.ch)}: ${x.gainDb>0?'+':''}${x.gainDb} dB, ${x.delayMs} ms${x.inv?', polarità invertita':''}`).join(' · ')}${r.own?` · <span>Sub 1: +${r.own} ms</span>`:''}</p><canvas id="bassGraph" class="rtgraph" style="width:100%;height:240px" aria-label="Bassi su tutti i punti prima e dopo"></canvas>`}
+  <p class="note">${r.sup.map(x=>`${nm(x.ch)}: ${x.gainDb>0?'+':''}${x.gainDb} dB, ${x.delayMs} ms${x.inv?', polarità invertita':''}`).join(' · ')}${r.own?` · <span>Sub 1: +${r.own} ms</span>`:''}</p><canvas id="bassGraph" class="rtgraph" style="width:100%;height:240px" aria-label="Bassi su tutti i punti prima e dopo"></canvas>
+  <div class="row" style="align-items:center;margin:6px 0 0"><button data-c="vbass"${busy?' disabled':''}>Verifica i bassi</button><label class="chk" style="margin:0;white-space:nowrap">al punto <select data-v="vbpt">${(M?M.positions:[]).map((p,i)=>p?`<option value="${i}"${i===vbPt?' selected':''}>${i+1}${M.vbass&&M.vbass[i]?' ✓':''}</option>`:'').join('')}</select></label>${M&&M.vbass&&Object.keys(M.vbass).length?'<button class="sm" data-c="vbassx">Cancella le verifiche</button>':''}</div>
+  <p class="note">Dopo aver esportato in uno slot: metti il microfono su un punto e premi Verifica. Lo sweep passa dalla correzione e la linea blu mostra i bassi veri in quel punto, da confrontare con la previsione verde.</p>`}
 function subsPanel(mx){const c=C(),s=c.subs,nOut=Math.max(8,mx||8,16),ord=window.CinemaCamilla.orderOf('wav',Math.min(8,mx||8)),lay=A.chList();
  const used=j=>{const k=ord[j];return k!=null&&k>=0&&lay.includes(k)};
  const free=Array.from({length:nOut},(_,j)=>j).filter(j=>!used(j));
@@ -548,7 +576,9 @@ function drawBass(){const cv=$('#bassGraph');if(!cv||!R||!R.art||!R.art.comb||!M
  g.textAlign='center';for(const f of [20,30,40,50,60,80,100,150,200]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),h-Bm);g.stroke();g.fillText(String(f),x(f),h-8)}
  const line=(a,col,wd)=>{g.strokeStyle=col;g.lineWidth=wd;g.beginPath();idx.forEach((i,j)=>{const X=x(GRID[i]),Y=y(a[i]);j?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()};
  B.forEach(a=>line(a,'rgba(160,168,178,.55)',1.2));Af.forEach(a=>line(a,'#3fcf8e',1.8));
- g.textAlign='left';g.fillStyle='#a0a8b2';g.fillText('prima',L+8,T+12);g.fillStyle='#3fcf8e';g.fillText('dopo',L+8,T+26)}
+ // bassi misurati attraverso la correzione (verifica), allineati come la previsione
+ const V=M.vbass?Object.values(M.vbass).map(v=>CAL.smooth(v.mag,12)):[];if(V.length)norm(V).forEach(a=>line(a,'#4c9be8',2.4));
+ g.textAlign='left';g.fillStyle='#a0a8b2';g.fillText('prima',L+8,T+12);g.fillStyle='#3fcf8e';g.fillText('dopo',L+8,T+26);if(V.length){g.fillStyle='#4c9be8';g.fillText('misurato',L+8,T+40)}}
 function drawAll(){const cv=$('#cfAll');if(!cv||!R)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const ks=Object.keys(R.ch).map(Number).filter(k=>!av.hide.includes(k)),pt=av.pt==='avg'?null:M.positions[+av.pt];
@@ -644,6 +674,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'cauto':{snapT();const g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}A.save();R=null;break}
   case'snap':if(R){snap={g:selG,ch:{}};for(const k of cgFind(selG).ch)if(R.ch[k])snap.ch[k]=R.ch[k].pred.slice();view.snap=true;A.toast('Istantanea salvata: ora cambia la curva e confronta')}break;
   case'toslot':await exportSlot(+t.dataset.i);return;
+  case'vbass':await verifyBass();return;
+  case'vbassx':if(M){delete M.vbass;await saveM();render()}return;
   case'useslot':useSlot(+t.dataset.i);return;
   case'ab':A.D.dsp.on=!A.D.dsp.on;A.save();await A.applyDSP();A.toast(A.D.dsp.on?'Correzione accesa':'Correzione spenta: ascolti l\'impianto senza DSP');break;
   case'psave':{const r=await A.X.saveText('progetto-roomcurve.json',JSON.stringify({type:'roomcurve-project',v:2,calib:{...c,mics:c.mics.map(m=>({...m,deviceId:''}))},misure:M}));if(r)A.toast('Progetto salvato');return}
@@ -669,6 +701,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
   case'subo':c.subOffset=clamp(+t.value,-6,15);break;
   case'art':c.art.on=t.checked;break;
+  case'vbpt':vbPt=+t.value;return;
   case'subout':{const s=c.subs;s.out=s.out||[];s.out[+t.dataset.j]=t.value===''?null:+t.value;break}case'artset':c.art.set=t.value;break;case'arthp':c.art.hp=+t.value;break;
   case'mode':c.mode=t.value;break;case'mb':c.maxBoost=clamp(+t.value,0,9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
   case'fmix':c.fMix=clamp(+t.value,80,1000);break;case'pre':c.pre=+t.value;break;

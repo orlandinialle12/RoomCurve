@@ -94,6 +94,7 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
+  const up = pendingUpdate(); if (up && installUpdate(up.file).ok) return;
   LANG = readLang();
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'speaker-selection', 'audioCapture'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ['media', 'speaker-selection', 'audioCapture'].includes(perm));
@@ -176,7 +177,7 @@ ipcMain.handle('log', (e, line) => { log(line); return true; });
 ipcMain.handle('open-logs', () => shell.openPath(path.join(userDir(), 'registro')));
 ipcMain.handle('set-login', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--nascosto'] }); return true; });
 ipcMain.handle('get-login', () => app.getLoginItemSettings({ args: ['--nascosto'] }).openAtLogin);
-ipcMain.handle('app-info', () => ({ version: app.getVersion(), data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform }));
+ipcMain.handle('app-info', () => ({ version: app.getVersion(), data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE }));
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });
 ipcMain.handle('open-url', (e, u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
@@ -278,3 +279,60 @@ ipcMain.handle('pulse-virtual', async (e, makeDefault) => {
   if (makeDefault) await run('pactl', ['set-default-sink', 'roomcurve']);
   return { ok: true };
 });
+
+/* ---------- aggiornamenti: scarica la nuova versione da GitHub e la installa ----------
+   Windows: installazione silenziosa e riavvio del programma; Linux (AppImage): sostituisce il file e riparte;
+   Mac e .deb: apre il file scaricato (va trascinato/installato a mano). Con "da solo" si installa al prossimo avvio. */
+const updDir = () => path.join(userDir(), 'aggiornamenti');
+const vnum = v => String(v || '').replace(/^v/, '').split('.').map(x => parseInt(x) || 0);
+const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+function download(url, dest, onp) {
+  return new Promise((res, rej) => {
+    const get = (u, n) => require('https').get(u, { headers: { 'User-Agent': 'RoomCurve', Accept: 'application/octet-stream' } }, r => {
+      if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && n < 8) { r.resume(); return get(new URL(r.headers.location, u).toString(), n + 1); }
+      if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode)); }
+      const tot = +r.headers['content-length'] || 0; let got = 0, last = 0;
+      const f = fs.createWriteStream(dest + '.part');
+      r.on('data', c => { got += c.length; const p = tot ? got / tot : 0; if (p - last > 0.01) { last = p; onp && onp(p); } });
+      r.pipe(f); f.on('error', rej);
+      f.on('finish', () => f.close(() => { try { if (tot && fs.statSync(dest + '.part').size !== tot) throw new Error('download incompleto'); fs.renameSync(dest + '.part', dest); res(dest); } catch (e) { rej(e); } }));
+    }).on('error', rej);
+    get(url, 0);
+  });
+}
+function installUpdate(file) {
+  try {
+    if (!isFile(file)) return { ok: false, msg: 'file non trovato' };
+    if (IS_WIN) spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    else if (process.platform === 'linux' && process.env.APPIMAGE && /\.AppImage$/i.test(file)) {
+      const t = process.env.APPIMAGE; fs.copyFileSync(file, t + '.nuovo'); fs.chmodSync(t + '.nuovo', 0o755); fs.renameSync(t + '.nuovo', t);
+      spawn(t, [], { detached: true, stdio: 'ignore' }).unref();
+    } else { shell.openPath(file); return { ok: true, manual: true }; }
+    try { fs.unlinkSync(path.join(updDir(), 'pronto.json')); } catch (e) {}
+    log('[aggiornamento] installo ' + path.basename(file));
+    quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {}
+    setTimeout(() => app.quit(), 400);
+    return { ok: true };
+  } catch (err) { log('[aggiornamento] ' + err.message); return { ok: false, msg: err.message }; }
+}
+ipcMain.handle('update-download', async (e, o) => {
+  try {
+    fs.mkdirSync(updDir(), { recursive: true });
+    const dest = path.join(updDir(), path.basename(o.name));
+    if (!isFile(dest)) await download(o.url, dest, p => send('upd', { p }));
+    fs.writeFileSync(path.join(updDir(), 'pronto.json'), JSON.stringify({ file: dest, version: o.version, auto: !!o.auto }));
+    log('[aggiornamento] scaricata la versione ' + o.version);
+    return { ok: true, file: dest };
+  } catch (err) { log('[aggiornamento] ' + err.message); return { ok: false, msg: err.message }; }
+});
+ipcMain.handle('update-install', (e, file) => installUpdate(file));
+ipcMain.handle('update-ready', () => { try { const j = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8')); return newer(j.version, app.getVersion()) && isFile(j.file) ? j : null; } catch (e) { return null; } });
+// all'avvio: aggiornamento già scaricato e "da solo" attivo -> lo installa prima di aprire; vecchi file -> via
+function pendingUpdate() {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8'));
+    if (newer(j.version, app.getVersion()) && isFile(j.file)) return j.auto && (IS_WIN || process.env.APPIMAGE) ? j : null;
+  } catch (e) {}
+  try { for (const f of fs.readdirSync(updDir())) fs.unlinkSync(path.join(updDir(), f)); } catch (e) {}
+  return null;
+}

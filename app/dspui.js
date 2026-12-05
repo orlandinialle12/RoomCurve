@@ -31,6 +31,17 @@ function drawGraph(cv,series,o={}){
 window.__graph=drawGraph;
 
 /* ---------- vista ---------- */
+// sub in più e bassi attivi del preset: li calcola la calibrazione, qui si vedono e si possono ritoccare
+const SUBN=['Sub 2','Sub 3','Sub 4','Sub 5','Sub 6'];
+function subsPanel(p){const subs=(p.subs&&p.subs.n>1?p.subs.list||[]:[]),sup=p.bassSup||[];if(!subs.length&&!sup.length)return'';
+ const row=(lab,o,kind,i)=>`<tr><td><b>${lab}</b>${o.out!=null?` <small>uscita ${o.out+1}</small>`:''}${o.hp?` <small>passa-alto ${o.hp} Hz</small>`:''}</td>
+  <td><input type="number" step="0.5" min="-30" max="12" value="${o.gainDb}" data-sx="${kind}" data-i="${i}" data-f="gainDb" aria-label="Livello"></td>
+  <td><input type="number" step="0.1" min="0" max="100" value="${o.delayMs}" data-sx="${kind}" data-i="${i}" data-f="delayMs" aria-label="Ritardo"></td>
+  <td><input type="checkbox"${o.inv?' checked':''} data-sx="${kind}" data-i="${i}" data-f="inv" aria-label="Polarità invertita"></td></tr>`;
+ return`<div class="panel"><h3>Sub in più e bassi attivi</h3><table class="peqt"><thead><tr><th>Uscita</th><th>Livello dB</th><th>Ritardo ms</th><th>Invertita</th></tr></thead><tbody>
+  ${subs.map((o,i)=>row(SUBN[i],o,'sub',i)).join('')}${sup.map((o,i)=>row(A.LBL[o.ch]+' (supporto)',o,'sup',i)).join('')}</tbody></table>
+  <div class="f3"><div><label class="lbl" for="subOwn">Ritardo proprio del sub 1 (ms)</label><input id="subOwn" type="number" step="0.1" min="0" max="50" value="${+p.subOwn||0}"></div></div>
+  <p class="note">Valori calcolati dalla calibrazione (Calibra › Curve e filtri). Tutti partono dall'uscita del sub 1 già corretta. Puoi ritoccarli a mano; se rifai la calibrazione vengono ricalcolati.</p>${sup.length?'<div class="row"><button class="sm" data-d="sup-off">Spegni i bassi attivi</button></div>':''}</div>`}
 function render(){
  const D=A.D,p=P(),n=N();if(!D)return;
  const fir=p.useFir;
@@ -68,6 +79,7 @@ function render(){
  <div><label class="lbl" for="bmG">Livello bassi al sub (dB)</label><input id="bmG" type="number" min="-20" max="10" step="0.5" value="${p.bm.subGain}"></div>
  <div><label class="lbl" for="bmL">Filtro LFE (Hz)</label><input id="bmL" type="number" min="60" max="200" step="5" value="${p.bm.lfeLpf}"></div></div>
  <p class="note">Il processore cinema alza il canale LFE di 10 dB: per questo i bassi spostati sul sub partono da −10 dB. Filtri Linkwitz-Riley a 24 dB/ottava. Ogni cassa può avere il suo incrocio nella tabella Canali (colonna Incrocio): per esempio 60 Hz per i frontali grandi, 100 Hz per i surround piccoli, oppure "Grande" per non tagliare nulla.</p></div>
+${subsPanel(p)}
  <div class="panel"><h3>Ascolto in casa</h3>
  <label class="chk" for="hmN" style="margin-top:0"><input type="checkbox" id="hmN"${p.night?' checked':''}>Modalità notte (riduce i picchi, alza i dialoghi bassi)</label>
  <div class="f3"><div><label class="lbl" for="hmD">Dialoghi più chiari (dB sul centrale)</label><input id="hmD" type="number" min="0" max="9" step="0.5" value="${p.dialog||0}"></div>
@@ -110,6 +122,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
  else if(a==='f-del'){p.ch[sel].peq.splice(+t.dataset.i,1);commit()}
  else if(a==='f-clear'){p.ch[sel].peq=[];commit()}
  else if(a==='geq-del'){p.ch[sel].geq=null;commit()}
+ else if(a==='sup-off'){p.bassSup=[];commit()}
  else if(a==='f-copy'){const src=JSON.stringify(p.ch[sel].peq);p.ch.forEach((c,k)=>{if(k!==3&&k!==sel)c.peq=JSON.parse(src)});commit();A.toast('EQ copiata su tutti i canali principali')}
  else if(a==='f-rew'){const r=await A.X.openText(['txt']);if(!r)return;const L=DSP.parseREW(r.text);if(!L.length){A.toast('Nessun filtro trovato nel file');return}p.ch[sel].peq=L.slice(0,20);commit();A.toast(L.length+' filtri importati da REW su '+A.LBL[sel])}
  else return;
@@ -126,6 +139,8 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#dspView'
  else if(t.id==='bmOn'){p.bm.on=t.checked;commit()}else if(t.id==='bmX'){p.bm.xover=clamp(+v||80,40,200);commit()}else if(t.id==='bmG'){p.bm.subGain=clamp(+v,-20,10);commit()}else if(t.id==='bmL'){p.bm.lfeLpf=clamp(+v||120,60,200);commit()}
  else if(t.id==='hmN'){p.night=t.checked;commit()}else if(t.id==='hmD'){p.dialog=clamp(+v||0,0,9);commit()}else if(t.id==='hmU'){p.upmix=v;commit()}
  else if(t.id==='lmOn'){p.limiter.on=t.checked;commit()}else if(t.id==='lmC'){p.limiter.ceil=clamp(+v,-12,0);commit()}
+ else if(t.dataset.sx){const L=t.dataset.sx==='sub'?p.subs.list:p.bassSup,o=L[+t.dataset.i],f=t.dataset.f;if(!o)return;o[f]=f==='inv'?t.checked:f==='gainDb'?clamp(+v||0,-30,12):clamp(+v||0,0,100);commit()}
+ else if(t.id==='subOwn'){p.subOwn=clamp(+v||0,0,50);commit()}
  else return;
  render()});
 window.__renderDsp=()=>{if(location.hash==='#dsp')render()};

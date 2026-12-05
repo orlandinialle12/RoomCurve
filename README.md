@@ -31,6 +31,8 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 - Up to 6 subwoofers on separate outputs, measured one by one and optimised together (level, delay, polarity)
 - Active bass (similar to Dirac ART): the subwoofer signal also plays from other speakers with level, delay and polarity optimised over all measured seats, for even bass between seats and a shorter boom (decay time)
 - Graph of the bass at every measured point, before and after
+- Bass check through the correction at every point; extra subs and active bass editable on the DSP page
+- Automatic updates: notification, background download, install now or at the next start
 - Seating layouts: armchair, sofa, double bed, single bed, desk/studio (near field), multi-row room; 2.0 to 7.1
 - Pink noise calibration (like cinema calibration tools): 1/3-octave average over several mic positions, EQ towards the target curve on top of the sweep correction, check and refine
 - Rotatable 3D view of the measurement points
@@ -97,6 +99,8 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Fino a 6 subwoofer su uscite separate, misurati uno alla volta e ottimizzati insieme (livello, ritardo, polarità)
 - Bassi attivi (simili a Dirac ART): il segnale del sub esce anche da altre casse con livello, ritardo e polarità calcolati su tutti i punti, per bassi uguali tra i posti e un rimbombo più corto
 - Grafico dei bassi in tutti i punti misurati, prima e dopo
+- Verifica dei bassi attraverso la correzione in ogni punto; sub in più e bassi attivi modificabili nella pagina DSP
+- Aggiornamenti automatici: avviso, download in sottofondo, installazione subito o al prossimo avvio
 - Disposizioni: poltrona, divano, letto matrimoniale, letto singolo, scrivania/studio, sala a più file; da 2.0 a 7.1
 - Calibrazione con rumore rosa come nei cinema: media in terzi d'ottava in più posizioni, EQ verso la curva sopra la correzione dello sweep, controllo e ritocco
 - Curva per ogni cassa, grafico con tutte le casse, incroci consigliati, misura di verifica attraverso la correzione

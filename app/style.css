@@ -228,3 +228,6 @@ body.projmode{overflow:hidden}
 body.projmode #scr{position:fixed!important;inset:0!important;z-index:9000;aspect-ratio:auto!important;border:0!important;border-radius:0!important;cursor:none;background:#000}
 body.projmode #scr video::cue{font:500 clamp(22px,3vw,56px)/1.3 "IBM Plex Sans",system-ui,sans-serif}
 body.projmode .toast,body.projmode #modal{z-index:9500}
+
+.updtop{background:var(--p2,#1b2027);border:1px solid #d9a441;border-radius:10px;padding:10px 14px;margin:0 0 14px}
+.updtop button{margin-left:6px}
