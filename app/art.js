@@ -58,6 +58,7 @@
     const lg = (x, y0, y1) => `<line x1="${x * S}" y1="${y0 * S}" x2="${x * S * 1.02}" y2="${y1 * S}" class="leg"/>`;
     if (kind === 'chair') return r(-0.36, 0.36, 0.16, 0.74, 'fb', 0.08) + r(-0.4, 0.4, 0.66, 0.92, 'fs', 0.06) + r(-0.5, -0.36, 0.48, 0.98, 'fa', 0.06) + r(0.36, 0.5, 0.48, 0.98, 'fa', 0.06) + lg(-0.42, 0.98, 1.13) + lg(0.42, 0.98, 1.13);
     if (kind === 'sofa') return r(-1.3, 1.3, 0.18, 0.74, 'fb', 0.08) + r(-1.32, 1.32, 0.66, 0.94, 'fs', 0.06) + `<line x1="${-0.44 * S}" y1="${0.2 * S}" x2="${-0.44 * S}" y2="${0.66 * S}" class="seam"/><line x1="${0.44 * S}" y1="${0.2 * S}" x2="${0.44 * S}" y2="${0.66 * S}" class="seam"/>` + r(-1.5, -1.3, 0.46, 0.98, 'fa', 0.07) + r(1.3, 1.5, 0.46, 0.98, 'fa', 0.07) + lg(-1.36, 0.98, 1.13) + lg(1.36, 0.98, 1.13);
+    if (kind === 'bed1') return r(-0.5, 0.5, 0.05, 0.72, 'fb', 0.03) + r(-0.38, 0.38, 0.4, 0.62, 'fa', 0.08) + r(-0.55, 0.55, 0.66, 0.9, 'fs', 0.03) + r(-0.55, 0.55, 0.9, 1.08, 'fa', 0.02) + lg(-0.5, 1.08, 1.13) + lg(0.5, 1.08, 1.13);
     if (kind === 'bed') return r(-1.0, 1.0, 0.05, 0.72, 'fb', 0.03) + r(-0.85, -0.12, 0.4, 0.62, 'fa', 0.08) + r(0.12, 0.85, 0.4, 0.62, 'fa', 0.08) + r(-1.05, 1.05, 0.66, 0.9, 'fs', 0.03) + r(-1.05, 1.05, 0.9, 1.08, 'fa', 0.02) + lg(-1.0, 1.08, 1.13) + lg(1.0, 1.08, 1.13);
     return [0.9, 0, -0.9].map(y => { const k = 1 - y * 0.15, o = -y * 0.42, dx = y * 0.38, op = y < 0 ? ' style="opacity:.45"' : ''; return `<g${op}>` + r(-1.25 * k + dx, 1.25 * k + dx, 0.2 + o, 0.6 + o, 'fb', 0.06) + r(-1.25 * k + dx, 1.25 * k + dx, 0.6 + o, 0.78 + o, 'fs', 0.05) + '</g>' }).join('');
   }
@@ -72,8 +73,8 @@
   }
   // disegno completo della seduta con i punti di misura e la "gabbia" che li unisce
   function seat(kind, pts, o = {}) {
-    const W = { chair: 1.45, sofa: 3.4, bed: 2.6, rows: 3.0 }[kind] || 3;
-    const S = kind === 'chair' ? 300 : 190, sb = 0.68 * S, persons = kind === 'bed' ? frontPerson(-0.4 * S, S, sb) + frontPerson(0.4 * S, S, sb) : kind === 'sofa' ? frontPerson(-0.45 * S, S, sb) + frontPerson(0.45 * S, S, sb) : frontPerson(0, S, sb);
+    const W = { chair: 1.45, sofa: 3.4, bed: 2.6, bed1: 1.6, rows: 3.0 }[kind] || 3;
+    const S = kind === 'chair' ? 300 : 190, sb = 0.68 * S, persons = kind === 'bed1' ? frontPerson(0, S, sb) : kind === 'bed' ? frontPerson(-0.4 * S, S, sb) + frontPerson(0.4 * S, S, sb) : kind === 'sofa' ? frontPerson(-0.45 * S, S, sb) + frontPerson(0.45 * S, S, sb) : frontPerson(0, S, sb);
     const P2 = pts.map(([x, y, z]) => F(x, y, z, S));
     // linee della gabbia: punti vicini che differiscono in una sola coordinata
     let cage = '';
@@ -110,6 +111,7 @@
     };
     if (kind === 'chair') { b(-0.42, 0.42, -0.32, 0.42, -1.12, -0.7, 'f'); b(-0.42, 0.42, 0.28, 0.46, -0.7, -0.2, 'g'); b(-0.52, -0.38, -0.32, 0.46, -1.12, -0.5, 'h'); b(0.38, 0.52, -0.32, 0.46, -1.12, -0.5, 'h'); person(0); }
     else if (kind === 'sofa') { b(-1.32, 1.32, -0.34, 0.44, -1.12, -0.7, 'f'); b(-1.32, 1.32, 0.3, 0.5, -0.7, -0.18, 'g'); b(-1.52, -1.32, -0.34, 0.5, -1.12, -0.48, 'h'); b(1.32, 1.52, -0.34, 0.5, -1.12, -0.48, 'h'); person(-0.45); person(0.45); }
+    else if (kind === 'bed1') { b(-0.5, 0.5, -1.2, 0.62, -1.15, -0.66, 'f'); b(-0.5, 0.5, 0.62, 0.78, -1.15, 0.1, 'g'); b(-0.38, 0.38, 0.38, 0.6, -0.66, -0.45, 'h'); person(0, true); }
     else if (kind === 'bed') { b(-1.0, 1.0, -1.2, 0.62, -1.15, -0.66, 'f'); b(-1.0, 1.0, 0.62, 0.78, -1.15, 0.1, 'g'); b(-0.85, -0.12, 0.38, 0.6, -0.66, -0.45, 'h'); b(0.12, 0.85, 0.38, 0.6, -0.66, -0.45, 'h'); person(-0.4, true); person(0.4, true); }
     else { for (const y of [-0.9, 0, 0.9]) { b(-1.25, 1.25, y - 0.3, y + 0.25, -1.12, -0.7, 'f'); b(-1.25, 1.25, y + 0.22, y + 0.34, -0.7, -0.16, 'g'); } person(0); }
     return B;

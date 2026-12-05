@@ -6,6 +6,17 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: please open an
 > [issue](../../issues).
 
+## Download
+
+| | |
+|---|---|
+| **Windows 10/11** | [RoomCurve-Windows.exe](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe) |
+| **Linux** | [AppImage](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.AppImage) · [.deb](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.deb) |
+| **macOS** | [Apple Silicon (M1–M4)](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-AppleSilicon.dmg) · [Intel](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-Intel.dmg) |
+| **Manual / Manuale** | [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) |
+
+The links always download the latest version. / I link scaricano sempre l'ultima versione.
+
 *Italiano più sotto.*
 
 ## Features
@@ -17,6 +28,8 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 - Bass management with a crossover for each speaker, plus subwoofer delay and polarity
   optimised over all measured seats
 - 1/3-octave real-time analyzer (RTA) with pink noise per channel, like on cinema processors
+- Active bass (similar to Dirac ART): the subwoofer signal also plays from other speakers with level, delay and polarity optimised over all measured seats, to even out room modes
+- Seating layouts: armchair, sofa, double bed, single bed, desk/studio (near field), multi-row room; 2.0 to 7.1
 - Pink noise calibration (like cinema calibration tools): 1/3-octave average over several mic positions, EQ towards the target curve on top of the sweep correction, check and refine
 - Rotatable 3D view of the measurement points
 - 4 presets you can switch instantly, limiter, night mode, stereo to 5.1 upmix
@@ -79,6 +92,8 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti
 - Analizzatore RTA a 1/3 d'ottava come sui processori cinema, vista 3D dei punti, 4 preset
+- Bassi attivi (simili a Dirac ART): il segnale del sub esce anche da altre casse con livello, ritardo e polarità calcolati su tutti i punti, per compensare le onde stazionarie
+- Disposizioni: poltrona, divano, letto matrimoniale, letto singolo, scrivania/studio, sala a più file; da 2.0 a 7.1
 - Calibrazione con rumore rosa come nei cinema: media in terzi d'ottava in più posizioni, EQ verso la curva sopra la correzione dello sweep, controllo e ritocco
 - Curva per ogni cassa, grafico con tutte le casse, incroci consigliati, misura di verifica attraverso la correzione
 - Curva modificabile nell'RTA, controllo di VB-CABLE mancante o guasto (codice 10)

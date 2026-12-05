@@ -131,7 +131,8 @@
     x: { name: 'Curva X SMPTE ST 202 (riferimento delle sale cinema)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
     xs: { name: 'Curva X per sale piccole (ST 202, -1,5 dB/ott.)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -3.5], [20000, -5]] },
     xh: { name: 'Curva X con bassi da casa (+5 dB)', pts: [[20, 5], [60, 4], [150, 1], [300, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
-    home: { name: 'Home theater (bassi caldi, alti morbidi)', pts: [[20, 6], [60, 5.5], [150, 2], [300, 0], [1000, -0.5], [20000, -6]] },
+    // come la X per sale piccole sopra i 300 Hz, con un rialzo dei bassi raccolto sotto i 100 Hz (niente "rimbombo" tra 150 e 300 Hz)
+    home: { name: 'Home theater (bassi pieni, alti come la sala piccola)', pts: [[20, 4], [50, 4], [80, 3], [120, 1.5], [200, 0.3], [300, 0], [2000, 0], [10000, -3], [20000, -4.5]] },
     flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] }
   };
   const targetPts = id => (TARGETS[id] || TARGETS.x).pts.map(([f, db]) => ({ f, db }));
@@ -279,6 +280,69 @@
     return { delayMs: best.d, invert: best.inv, gainDb: best.mean - zero.mean, spreadDb: best.sd, spreadBefore: zero.sd };
   }
 
+  /* ---------- bassi attivi (idea simile a Dirac ART / multi-sub): il segnale del sub esce anche da altre casse,
+     con livello, ritardo e polarità scelti perché i bassi siano più uniformi tra i posti e senza buchi profondi.
+     pos: [{w, sub:{re,im}, sup:{k:{re,im}}}] (risposte misurate nello stesso punto, con lo stesso riferimento di tempo)
+     opts: {fs, xover (passa-basso del sub), hp (passa-alto delle casse di supporto), fmin, fmax, chans:[k]} */
+  function bassSupport(pos, opts) {
+    const fs = opts.fs || 48000, xo = opts.xover || 80, hp = opts.hp || 40;
+    const fmin = opts.fmin || 25, fmax = opts.fmax || Math.min(160, xo * 1.5);
+    const idx = GRID.map((f, i) => i).filter(i => GRID[i] >= fmin && GRID[i] <= fmax && i % 2 === 0);
+    const F = idx.map(i => GRID[i]);
+    const LP = F.map(f => lr4H('lowpass', xo, f, fs));
+    const HPc = DSP.biquadCoefs('highpass', hp, DSP.BW_DB, 0, fs), HP = F.map(f => DSP.biquadH(HPc, f, fs));
+    const chans = (opts.chans || []).filter(k => pos.every(p => p.sup[k]));
+    // per ogni posto: risposta del sub (già con il passa-basso) e delle casse di supporto (con il passa-alto)
+    const P = pos.map(p => ({ w: p.w || 1, s: idx.map((i, j) => { const [a, b] = LP[j], r = p.sub.re[i], m = p.sub.im[i]; return [r * a - m * b, r * b + m * a]; }),
+      k: Object.fromEntries(chans.map(k => [k, idx.map((i, j) => { const [a, b] = LP[j], [c, d] = HP[j], r0 = p.sup[k].re[i], m0 = p.sup[k].im[i];
+        const r1 = r0 * a - m0 * b, m1 = r0 * b + m0 * a; return [r1 * c - m1 * d, r1 * d + m1 * c]; })])) }));
+    const W = P.reduce((t, p) => t + p.w, 0);
+    function score(set) {
+      let tot = 0, sdSum = 0; const curve = [];
+      for (let j = 0; j < F.length; j++) {
+        let s1 = 0, s2 = 0;
+        for (const p of P) {
+          let [r, m] = p.s[j];
+          for (const k in set) { const o = set[k]; if (!o) continue; const ph = -2 * Math.PI * F[j] * o.d / 1000, c = Math.cos(ph) * o.g, d = Math.sin(ph) * o.g; const [a, b] = p.k[k][j]; r += a * c - b * d; m += a * d + b * c; }
+          const db = 10 * Math.log10(r * r + m * m + 1e-30); s1 += p.w * db; s2 += p.w * db * db;
+        }
+        const mean = s1 / W, sd = Math.sqrt(Math.max(0, s2 / W - mean * mean)); curve.push(mean); tot += mean; sdSum += sd;
+      }
+      const mc = tot / F.length, sdSeats = sdSum / F.length;
+      const sdFreq = Math.sqrt(curve.reduce((t, v) => t + (v - mc) ** 2, 0) / F.length);
+      // più forte va bene, ma soprattutto uguale tra i posti e senza buchi
+      // il livello lo sistema poi l'EQ: conta che i bassi siano uguali tra i posti e senza buchi (picchi e valli della stanza)
+      return { s: -(1.2 * sdSeats + 0.8 * sdFreq), level: mc, sdSeats, sdFreq };
+    }
+    const base = score({});
+    let best = { set: {}, ...base };
+    const gains = [-18, -15, -12, -10, -8, -6, -4, -2, 0].map(db => Math.pow(10, db / 20));
+    for (let round = 0; round < 2; round++) for (const k of chans) {
+      let bk = best;
+      for (const g0 of gains) for (const inv of [1, -1]) for (let d = 0; d <= 30.001; d += 0.5) {
+        const set = { ...best.set, [k]: { g: g0 * inv, d } }, r = score(set);
+        if (r.s > bk.s + 1e-9) bk = { set, ...r };
+      }
+      // ritocco fine del ritardo
+      if (bk.set[k]) { const o = bk.set[k]; for (let d = Math.max(0, o.d - 0.5); d <= o.d + 0.5; d += 0.1) { const set = { ...bk.set, [k]: { g: o.g, d } }, r = score(set); if (r.s > bk.s) bk = { set, ...r }; } }
+      best = bk;
+    }
+    // solo se migliora davvero (almeno mezzo dB di uniformità o un dB di punteggio)
+    const useful = best.s > base.s + 0.6 && (best.sdSeats < base.sdSeats - 0.4 || best.sdFreq < base.sdFreq - 0.8);
+    const sup = useful ? Object.entries(best.set).filter(([, o]) => o).map(([k, o]) => ({ ch: +k, gainDb: Math.round(20 * Math.log10(Math.abs(o.g)) * 10) / 10, inv: o.g < 0, delayMs: Math.round(o.d * 10) / 10, hp })) : [];
+    return { sup, before: base, after: useful ? best : base, F };
+  }
+  // risposta complessa del sub con il supporto, per un punto (per calcolare poi l'EQ del sub sull'insieme)
+  function withSupport(sub, sups, fs) {
+    const re = sub.re.slice(), im = sub.im.slice();
+    for (const s of sups) {
+      const h = s.h, hpC = DSP.biquadCoefs('highpass', s.hp || 40, DSP.BW_DB, 0, fs), g = Math.pow(10, s.gainDb / 20) * (s.inv ? -1 : 1);
+      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; const [c, d] = DSP.biquadH(hpC, f, fs), ph = -2 * Math.PI * f * s.delayMs / 1000, pc = Math.cos(ph) * g, ps = Math.sin(ph) * g;
+        let r = h.re[i] * c - h.im[i] * d, m = h.re[i] * d + h.im[i] * c; [r, m] = [r * pc - m * ps, r * ps + m * pc]; re[i] += r; im[i] += m; }
+    }
+    return { re, im, mag: re.map((r, i) => 10 * Math.log10(r * r + im[i] * im[i] + 1e-24)) };
+  }
+
   /* ---------- dispersione tra le posizioni (min/max) ---------- */
   function spread(list, frac = 6) {
     const sm = list.map(m => smooth(m, frac));
@@ -349,7 +413,7 @@
   // FIR a fase minima con un ritardo fisso (per allineare i canali senza correzione di fase al ritardo della fase mista)
   function delayFir(h, pre, taps) { const o = new Float32Array(taps); for (let i = 0; i < h.length && i + pre < taps; i++) o[i + pre] = h[i]; return o; }
 
-  const api = { fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

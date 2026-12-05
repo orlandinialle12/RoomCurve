@@ -112,7 +112,9 @@
     });
     return { Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpPost: [coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12,
       BmOn: !!p.bm.on && lay !== '2.0', BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
-      Ch: ch, Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
+      Ch: ch, Sup: (Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
+        .map(x => ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)] })),
+      Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 
   const api = { CH, LAYOUTS, matrices, engineConfig, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };

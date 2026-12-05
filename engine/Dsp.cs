@@ -182,6 +182,14 @@ public sealed class GraphConfig
     public double LimCeilDb { get; set; } = -1;
     public double MasterDb { get; set; }
     public bool Mute { get; set; }
+    public BassSupport[] Sup { get; set; }               // bassi attivi: l'uscita del sub esce anche da queste casse
+}
+public sealed class BassSupport
+{
+    public int Ch { get; set; }
+    public double Gain { get; set; }                     // lineare, negativo = polarità invertita
+    public double DelayMs { get; set; }
+    public double[][] Hp { get; set; }                   // passa-alto per proteggere la cassa
 }
 public sealed class ChannelConfig
 {
@@ -208,6 +216,8 @@ public sealed class Graph
     readonly PartConvolver[] fir = new PartConvolver[CH];
     readonly Dynamics[] night = new Dynamics[CH], lim = new Dynamics[CH];
     readonly double[] gain = new double[CH];
+    readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly double[] subOut; bool anySup;
+    static readonly int[] Order = { 3, 0, 1, 2, 4, 5, 6, 7 };   // prima il sub: le casse di supporto ne usano l'uscita
     public bool UpActive;
     public double Master = 1;
     double curMaster = -1, upMix;          // volume e upmix cambiano con una rampa, mai di colpo
@@ -243,7 +253,10 @@ public sealed class Graph
             if (c.Night) night[k] = new Dynamics(-32, 12, 4, 0.01, 0.35, fs);
             if (c.LimOn) lim[k] = new Dynamics(c.LimCeilDb, 0, 20, 0.001, 0.1, fs);
         }
-        bmLfe = Chain.From(c.BmLfe); bass = new double[B];
+        bmLfe = Chain.From(c.BmLfe); bass = new double[B]; subOut = new double[B];
+        if (c.Sup != null) foreach (var sp in c.Sup)
+            if (sp != null && sp.Ch >= 0 && sp.Ch < CH && sp.Ch != 3 && sp.Gain != 0)
+            { supG[sp.Ch] = sp.Gain; supD[sp.Ch] = new DelayLine(); supD[sp.Ch].SetDelay((int)Math.Round(sp.DelayMs * fs / 1000)); supHp[sp.Ch] = Chain.From(sp.Hp); anySup = true; }
         Master = (c.Mute ? 0 : Math.Pow(10, c.MasterDb / 20));
         UpActive = c.Upmix == "on"; upMix = UpActive ? 1 : 0;
     }
@@ -302,7 +315,7 @@ public sealed class Graph
         }
         // 3) catena di ogni canale
         double m0 = curMaster < 0 ? Master : curMaster, m1 = Master;
-        for (int k = 0; k < CH; k++)
+        foreach (int k in Order)
         {
             var w = work[k]; var o = output[k];
             if (k >= used) { Array.Clear(o, 0, n); continue; }
@@ -312,6 +325,11 @@ public sealed class Graph
             delay[k].Process(w, n);
             peq[k].Process(w, n);
             fir[k]?.Process(w, n);
+            if (anySup)
+            {
+                if (k == 3) Array.Copy(w, subOut, n);
+                else if (supG[k] != 0) { var t = tmp[k]; Array.Copy(subOut, t, n); supHp[k].Process(t, n); supD[k].Process(t, n); double g = supG[k]; for (int i = 0; i < n; i++) w[i] += g * t[i]; }
+            }
             night[k]?.Process(w, n);
             lim[k]?.Process(w, n);
             Array.Copy(w, o, n);

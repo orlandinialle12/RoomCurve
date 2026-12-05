@@ -86,6 +86,20 @@
         const fp = c.Fir && o.firPath ? o.firPath(k) : null;
         if (fp) addF(`rc_${RC[k]}_fir`, { type: 'Conv', parameters: { type: 'Wav', filename: fp } }, [k]);
       }
+      // 4b) bassi attivi: l'uscita del sub (già corretta) esce anche da altre casse, con livello, ritardo e polarità propri
+      const sup = (cfg.Sup || []).filter(x => x.Ch < used && x.Ch !== 3 && x.Gain);
+      if (sup.length) {
+        mixers.rc_supporto_copia = { description: 'Copia del sub per le casse di supporto / sub copies for bass support', channels: { in: 8, out: 8 + sup.length },
+          mapping: [...Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }] })), ...sup.map((x, j) => ({ dest: 8 + j, sources: [{ channel: 3, gain: 0, inverted: false }] }))] };
+        pipeline.push({ type: 'Mixer', name: 'rc_supporto_copia' });
+        sup.forEach((x, j) => { const n = RC[x.Ch];
+          (x.Hp || []).forEach((c, i) => addF(`rc_supporto_${n}_passa_alto${i + 1}`, free(c), [8 + j]));
+          if (x.DelayMs) addF(`rc_supporto_${n}_ritardo`, { type: 'Delay', parameters: { delay: r6(x.DelayMs), unit: 'ms', subsample: false } }, [8 + j]);
+          addF(`rc_supporto_${n}_livello`, { type: 'Gain', parameters: { gain: r6(db(x.Gain)), inverted: x.Gain < 0, scale: 'dB' } }, [8 + j]); });
+        mixers.rc_supporto_somma = { description: 'Bassi attivi sommati nelle casse / bass support summed into the speakers', channels: { in: 8 + sup.length, out: 8 },
+          mapping: Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }, ...sup.map((x, j) => x.Ch === k ? { channel: 8 + j, gain: 0, inverted: false } : null).filter(Boolean)] })) };
+        pipeline.push({ type: 'Mixer', name: 'rc_supporto_somma' });
+      }
       // 5) modalità notte (compressore) e limitatore
       const mains = Array.from({ length: used }, (_, k) => k);
       if (cfg.Night) {

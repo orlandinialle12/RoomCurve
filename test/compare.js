@@ -18,6 +18,8 @@ w[3] = chain(cfg.BmLfe, w[3]); for (let i = 0; i < N; i++) w[3][i] += bass[i] * 
 // 3) livello, ritardo, PEQ
 for (let k = 0; k < used; k++) { const c = cfg.Ch[k], d = Math.round(c.DelayMs * fsr / 1000), y = new Float64Array(N);
   for (let i = d; i < N; i++) y[i] = w[k][i - d] * c.Gain; w[k] = chain(c.Peq, y); }
+// bassi attivi: copia del sub (dopo la sua catena), passa-alto, ritardo, livello, sommata nella cassa
+for (const x of cfg.Sup || []) { const t = chain(x.Hp, w[3]), d = Math.round(x.DelayMs * fsr / 1000); for (let i = d; i < N; i++) w[x.Ch][i] += x.Gain * t[i - d]; }
 // uscita della scheda (ordine standard a 8 canali)
 const ord = CC.orderOf('wav', 8), got = new Float32Array(fs.readFileSync(path.join(out, 'uscita.raw')).buffer.slice(0));
 const frames = Math.floor(got.length / 8); let worst = 0, fail = 0;

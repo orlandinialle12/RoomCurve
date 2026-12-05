@@ -80,6 +80,9 @@ function check(name, conf) {
 }
 const linux = CC.PRESETS.linux;
 const base = { samplerate: fsr, chunksize: 1024, capture: { type: 'Pulse', device: 'roomcurve.monitor', channels: 8 }, playback: { type: 'Pulse', device: 'alsa_output.usb-XMOS-00.analog-surround-71', channels: 8 }, inOrder: linux.inOrder, outOrder: linux.outOrder };
+const cfgSup = DSP.engineConfig({ ...preset, bassSup: [{ ch: 0, gainDb: -6, inv: true, delayMs: 4.2, hp: 40 }, { ch: 4, gainDb: -3, inv: false, delayMs: 0, hp: 40 }] }, { layout: '5.1', fs: fsr });
+ok(cfgSup.Sup.length === 2 && cfgSup.Sup[0].Gain < 0, 'bassi attivi nella configurazione del motore');
+check('pulse-51-bassi-attivi', CC.build(cfgSup, { samplerate: fsr, chunksize: 1024, capture: { type: 'Pulse', device: 'roomcurve.monitor', channels: 8 }, playback: { type: 'Pulse', device: 'x', channels: 8 }, inOrder: 'wav', outOrder: 'wav' }));
 const conf51 = CC.build(cfg, base);
 check('pulse-51', conf51);
 // i coefficienti nel file sono quelli del motore di Windows
@@ -106,11 +109,11 @@ check('pulse-fir', CC.build(cfgF, { ...base, firPath: k => k === 0 ? path.join(o
 // controlla che esca uguale al calcolo fatto qui con le stesse formule (vedi .github/workflows/ci.yml)
 const N = 24000, imp = new Float32Array(N * 8); for (let c = 0; c < 8; c++) imp[c] = 0.25;
 fs.writeFileSync(path.join(out, 'impulso.raw'), Buffer.from(imp.buffer));
-const rend = JSON.parse(JSON.stringify(conf51));
+const rend = JSON.parse(JSON.stringify(CC.build(cfgSup, base)));
 rend.devices = { samplerate: fsr, chunksize: 1024, capture: { type: 'RawFile', filename: path.join(out, 'impulso.raw'), channels: 8, format: 'F32_LE' },
   playback: { type: 'File', filename: path.join(out, 'uscita.raw'), channels: 8, format: 'F32_LE' } };
 fs.writeFileSync(path.join(out, 'ascolto.yml'), CC.toYaml(rend, 'impulso attraverso camilladsp'));
-fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfg));
+fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
 
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);
