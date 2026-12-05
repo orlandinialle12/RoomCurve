@@ -328,7 +328,7 @@ public sealed class Graph
             if (anySup)
             {
                 if (k == 3) Array.Copy(w, subOut, n);
-                else if (supG[k] != 0) { var t = tmp[k]; Array.Copy(subOut, t, n); supHp[k].Process(t, n); supD[k].Process(t, n); double g = supG[k]; for (int i = 0; i < n; i++) w[i] += g * t[i]; }
+                else if (supG[k] != 0) { var t = tmp[k]; Array.Copy(subOut, t, n); supHp[k].Process(t, n); supD[k].Process(t, n); double sg = supG[k]; for (int i = 0; i < n; i++) w[i] += sg * t[i]; }
             }
             night[k]?.Process(w, n);
             lim[k]?.Process(w, n);
