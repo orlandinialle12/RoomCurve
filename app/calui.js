@@ -4,9 +4,9 @@
 {
 const A=window.__app,CAL=window.CinemaCal,DSP=window.CinemaDSP;
 const {$,esc,clamp}=A;
-const GRID=CAL.GRID,SWEEP_T=3,GAP=1.6,PRE=0.1,IR_MS=250;
-const NAMES=['Sinistro','Destro','Centrale','Subwoofer','Surround sinistro','Surround destro','Posteriore sinistro','Posteriore destro'];
-const COL=['#4c9be8','#e86a6a','#d9a441','#9b8fe0','#4fb3a9','#e08fc4','#8fd16a','#f09a4a'];
+const GRID=CAL.GRID,SWEEP_T=3,GAP=1.6,PRE=0.1,IR_MS=400;   // 400 ms di risposta all'impulso: servono a misurare quanto dura il rimbombo dei bassi
+const NAMES=['Sinistro','Destro','Centrale','Subwoofer','Surround sinistro','Surround destro','Posteriore sinistro','Posteriore destro','Sub 2','Sub 3','Sub 4','Sub 5','Sub 6'];
+const COL=['#4c9be8','#e86a6a','#d9a441','#9b8fe0','#4fb3a9','#e08fc4','#8fd16a','#f09a4a','#b9a4ff','#7f6fd0','#c3b6ff','#6a5cc0','#a99af0'];
 const STEPS=[['imp','Impianto'],['mic','Microfoni'],['vol','Volumi'],['dis','Disposizione'],['mis','Misura'],['fil','Curve e filtri'],['esp','Esporta']];
 const GROUPS=[{id:'fr',name:'Frontali L/R',ch:[0,1]},{id:'c',name:'Centrale',ch:[2]},{id:'sur',name:'Surround',ch:[4,5]},{id:'rear',name:'Posteriori',ch:[6,7]},{id:'sub',name:'Subwoofer',ch:[3]}];
 // disposizioni: [x a destra, y indietro, z in alto] in metri rispetto al punto principale
@@ -21,6 +21,8 @@ const MODES={peq:'EQ parametrica (fino a 12 filtri per canale)',fir:'FIR a fase 
 let M=null,R=null,busy=false,cancel=false,msg='',selG='fr',view={spread:true,meas:true,target:true,pred:true,curtain:true,snap:true,time:false},snap=null,progress=0;
 let selPt=null,undo={},redo={},mics=[],levelTest=null,meterT=null,autoVol=false,recalcT=null,drag=null,gbox=null;
 const C=()=>A.D.calib;
+// sub in più (S2..S6 = canali 8..12): ci sono solo se l'impianto ha il sub
+const extraSubs=()=>{const c=C(),s=c.subs||{n:1};return A.chList().includes(3)&&!(c.excl||[]).includes(3)?Array.from({length:Math.max(0,Math.min(6,s.n||1)-1)},(_,j)=>8+j).filter(k=>(s.out||[])[k-8]!=null):[]};
 const chans=()=>A.chList().filter(k=>!(C().excl||[]).includes(k));
 const r3=a=>a.map(v=>Math.round(v*1000)/1000);
 const groupOf=k=>GROUPS.find(g=>g.ch.includes(k)).id;
@@ -44,6 +46,7 @@ function ensure(){const c=C();
  c.fMix=c.fMix||350;c.pre=c.pre||1024;c.slots=c.slots||[null,null,null,null];c.cur=c.cur||0;
  if(!c.bm){const b=A.curPreset().bm;c.bm={on:b.on!==false,xover:b.xover||80}}
  if(!c.art)c.art={on:false,set:'front',hp:40};
+ if(!c.subs)c.subs={n:1,out:[]};
  c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};c.groups[g.id]={base:o.base||'x',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'x'),lo:o.lo??null,hi:o.hi??null}}
  // curve delle singole casse: se mancano partono da quella del loro gruppo
  for(const g of CGS){if(g.id==='sub'||c.groups[g.id])continue;const o=c.groups[groupOf(g.ch[0])];c.groups[g.id]={base:o.base,pts:o.pts.map(p=>({...p})),lo:o.lo,hi:o.hi}}
@@ -56,7 +59,7 @@ const measured=()=>(M&&M.positions||[]).map((p,i)=>p?i:-1).filter(i=>i>=0);
 
 /* ---------- uscita di misura: direttamente sulla scheda vera, il motore resta muto ---------- */
 let outM=null;
-function measOut(){const AC=A.AC;if(!outM||outM.context!==AC){outM=AC.createChannelMerger(8);try{AC.destination.channelInterpretation='discrete'}catch(e){}outM.connect(AC.destination)}return outM}
+function measOut(){const AC=A.AC;if(!outM||outM.context!==AC||outM.numberOfInputs<Math.min(32,Math.max(8,AC.destination.channelCount))){outM=AC.createChannelMerger(Math.min(32,Math.max(8,AC.destination.channelCount)));try{AC.destination.channelInterpretation='discrete'}catch(e){}outM.connect(AC.destination)}return outM}
 const chDb=k=>(+C().chGain[k]||0);
 // livello d'uscita del segnale di prova: mai sopra 0 dBFS (oltre si taglierebbe lo sweep)
 const outDb=k=>Math.min(0,C().level+chDb(k)),outGain=k=>Math.pow(10,outDb(k)/20);
@@ -140,6 +143,11 @@ async function verify(){
  }catch(e){msg='Errore nella verifica: '+e.message;A.ev('err',msg)}
  finally{if(TC)TC.close().catch(()=>{});busy=false;render()}}
 
+// dati di un canale in un punto: risposta (dal riferimento di tempo comune t0), arrivo e risposta all'impulso
+function chData({ir,o,snr,off},kGain,t0,cal,fs){const res=CAL.response(ir,fs,t0),gk=outDb(kGain);
+ const mag=res.mag.map((v,i)=>v-gk-(cal?CAL.interpLog(cal,GRID[i]):0)),sc=Math.pow(10,-gk/20)*1e3;
+ const a=Math.max(0,o.onset-Math.round(fs*0.02)),seg=ir.slice(a,a+Math.round(fs*IR_MS/1000)).map(v=>v*Math.pow(10,-gk/20));
+ return{mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:(o.onset+off)/fs,snr:Math.round(snr),ir:CAL.irEnc(Float32Array.from(seg))}}
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
 const camOff=()=>{if(A.viaVirt()&&!A.E.running){A.toast(A.camMode()?'Con CamillaDSP le misure passano dalla scheda virtuale: prima avvia la correzione':'Con l\'uscita esclusiva o ASIO le misure passano dalla scheda virtuale: prima avvia la correzione');return true}return false};
 async function measure(pi){
@@ -168,12 +176,22 @@ async function measure(pi){
     const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));irs[k]={ir,o,snr,off:a-sf};
     if(snr<25)warn.push(`${NAMES[k]} al punto ${p+1}: segnale debole (${Math.round(snr)} dB)`)});
    const start=Math.min(...chs.map(k=>irs[k].o.onset))-Math.round(fs*0.002);
-   const pos={ch:{},mic:mi,date:new Date().toISOString()};
-   for(const k of chs){const {ir,o,snr,off}=irs[k];const res=CAL.response(ir,fs,Math.max(0,start));const gk=outDb(k);
-    const mag=res.mag.map((v,i)=>v-gk-(cal?CAL.interpLog(cal,GRID[i]):0)),sc=Math.pow(10,-gk/20)*1e3;
-    const a=Math.max(0,o.onset-Math.round(fs*0.02)),seg=ir.slice(a,a+Math.round(fs*IR_MS/1000)).map(v=>v*Math.pow(10,-gk/20));
-    pos.ch[k]={mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:(o.onset+off)/fs,snr:Math.round(snr),ir:CAL.irEnc(Float32Array.from(seg))}}
+   const pos={ch:{},mic:mi,date:new Date().toISOString(),t0:Math.max(0,start)};
+   for(const k of chs)pos.ch[k]=chData(irs[k],k,pos.t0,cal,fs);
    M.positions[p]=pos});
+  // sub in più: uno alla volta, con il segnale del canale LFE mandato solo a lui (stessa scala dei tempi degli altri canali)
+  for(const k of extraSubs()){if(cancel)break;
+   A.E.measSub=k;await A.applyDSP();await sleep(600);
+   const recs2=recordAll();await sleep(400);const t1=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;g.gain.value=outGain(3);src.connect(g);
+   g.connect(measOut(),0,A.viaVirt()?A.wch(AC,3):+C().subs.out[k-8]);src.start(t1);
+   const end2=t1+SWEEP_T+GAP;while(AC.currentTime<end2){if(cancel)break;progress=(AC.currentTime-t1)/(end2-t1);msg=`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[k]}…`;paintMeas();await sleep(150)}
+   const outs2=recs2.map(r=>r.stop());if(cancel)break;
+   outs2.forEach(({data,first},mi)=>{const p=pi+mi,pos=M.positions[p];if(!pos||p>=pts.length)return;
+    const sf=Math.round(t1*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
+    const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
+    const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));if(snr<25)warn.push(`${NAMES[k]} al punto ${p+1}: segnale debole (${Math.round(snr)} dB)`);
+    pos.ch[k]=chData({ir,o,snr,off:a-sf},3,pos.t0??Math.max(0,o.onset-Math.round(fs*0.002)),c.mics[mi].pts,fs)})}
+  if(A.E.measSub){A.E.measSub=0;await A.applyDSP()}
   // controllo: un punto troppo lontano dal principale
   const p0=M.positions[0];
   if(p0)for(let mi=0;mi<outs.length;mi++){const p=M.positions[pi+mi];if(!p||pi+mi===0)continue;const d=Math.max(...chs.filter(k=>k!==3&&p.ch[k]&&p0.ch[k]).map(k=>Math.abs(p.ch[k].arr-p0.ch[k].arr)*343));if(d>1.3)warn.push(`punto ${pi+mi+1}: sembra a ${d.toFixed(1)} m dal punto 1, controlla la posizione`)}
@@ -204,19 +222,24 @@ function compute(only){
  const p0=M.positions.find(p=>p),arr={};for(const k of chs)arr[k]=p0.ch[k]?p0.ch[k].arr:null;
  const amax=Math.max(...chs.filter(k=>k!==3&&arr[k]!=null).map(k=>arr[k]));
  const delay={};for(const k of chs)delay[k]=arr[k]!=null?Math.max(0,(amax-arr[k])*1000):0;
+ // più subwoofer e bassi attivi (come Dirac ART): l'uscita del sub esce anche dai sub in più e, se scelto, da altre casse,
+ // con livello, ritardo e polarità calcolati su tutti i punti: bassi uguali tra i posti, senza buchi, rimbombo più corto
+ let art=null;const subPos=p=>p&&p.ch[3];
+ if(chs.includes(3)&&A.D.dsp.layout!=='2.0'){
+  const xs=extraSubs().filter(k=>M.positions.some(p=>p&&p.ch[k]));
+  const ms=c.art&&c.art.on?(c.art.set==='all'?chs.filter(k=>k!==3):[0,1].filter(k=>chs.includes(k))):[];
+  const items=[...xs.map(k=>({k,hp:0,gmax:6})),...ms.map(k=>({k,hp:+c.art.hp||40,gmax:0}))],ks=items.map(x=>x.k);
+  const P=M.positions.map((p,i)=>subPos(p)&&ks.every(k=>p.ch[k])?{w:i===0?c.firstWeight:1,sub:p.ch[3],it:Object.fromEntries(ks.map(k=>[k,p.ch[k]]))}:null).filter(Boolean);
+  if(P.length&&items.length){art=CAL.bassSupport(P,{fs,xover:c.bm.on?c.bm.xover:90,items});art.subs=xs;
+   if(art.sup.length){const L=[],W=[];art.comb={};
+    M.positions.forEach((p,i)=>{if(!subPos(p)||!ks.every(k=>p.ch[k]))return;const h=CAL.withSupport(p.ch[3],art.sup.map(s=>({...s,h:p.ch[s.ch]})),fs,art.own);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)});
+    avg[3]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[3]=CAL.smooth(avg[3],3)}}}
+ // allineamento del sub (o di tutti i sub insieme) con le casse frontali, su tutti i punti
  let sub=null;
  if(chs.includes(3)&&p0.ch[3]&&p0.ch[0]){const x0=xoFor(0),L=[];
-  // controllo dei bassi: tutti i punti misurati e i canali frontali, ognuno con il suo ritardo
-  M.positions.forEach((p,i)=>{if(!p||!p.ch[3])return;for(const k of [0,1,2])if(p.ch[k]&&chs.includes(k))L.push({main:{re:p.ch[k].re,im:p.ch[k].im},sub:{re:p.ch[3].re,im:p.ch[3].im},w:i===0?c.firstWeight:1,shiftMs:(delay[k]||0)-(delay[0]||0)})});
+  M.positions.forEach((p,i)=>{if(!p||!p.ch[3])return;const sr=art&&art.comb&&art.comb[i]||p.ch[3];for(const k of [0,1,2])if(p.ch[k]&&chs.includes(k))L.push({main:{re:p.ch[k].re,im:p.ch[k].im},sub:{re:sr.re,im:sr.im},w:i===0?c.firstWeight:1,shiftMs:(delay[k]||0)-(delay[0]||0)})});
   sub=CAL.alignSubMulti(L,{fs,xover:typeof x0==='number'?x0:90,bm:typeof x0==='number'});
   delay[3]=(delay[0]||0)+sub.delayMs;const mn=Math.min(...chs.map(k=>delay[k]));if(mn<0)for(const k of chs)delay[k]-=mn}
- // bassi attivi (come Dirac ART): il sub esce anche da altre casse per rendere i bassi uguali tra i posti
- let art=null;
- if(c.art&&c.art.on&&chs.includes(3)&&A.D.dsp.layout!=='2.0'){const set=(c.art.set==='all'?chs.filter(k=>k!==3):[0,1].filter(k=>chs.includes(k)));
-  const P=M.positions.map((p,i)=>p&&p.ch[3]&&set.every(k=>p.ch[k])?{w:i===0?c.firstWeight:1,sub:p.ch[3],sup:Object.fromEntries(set.map(k=>[k,p.ch[k]]))}:null).filter(Boolean);
-  if(P.length&&set.length){art=CAL.bassSupport(P,{fs,xover:c.bm.on?c.bm.xover:90,hp:+c.art.hp||40,chans:set});
-   if(art.sup.length){const L=[],W=[];M.positions.forEach((p,i)=>{if(!p||!p.ch[3]||!set.every(k=>p.ch[k]))return;const h=CAL.withSupport(p.ch[3],art.sup.map(s=>({...s,h:p.ch[s.ch]})),fs);L.push(h.mag);W.push(i===0?c.firstWeight:1)});
-    avg[3]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[3]=CAL.smooth(avg[3],3)}}}
  for(const k of chs){
   if(only&&!only.includes(k)&&out.ch[k])continue;
   const g=c.same&&k!==3?'fr':cgOf(k),isSub=k===3,rg=rangeFor(cgOf(k),k);
@@ -273,7 +296,9 @@ async function exportSlot(n){
  p.name=`Slot ${n+1} · ${tn}${c.mode==='mix'?' · fase mista':c.mode==='fir'?' · FIR':' · EQ'}`;
  const fir=[];for(let k=0;k<8;k++){const r=R.ch[k];const ch=p.ch[k];if(!r){fir.push(null);continue}
   ch.gain=r.trim;ch.delay=r.delay;ch.dist=null;ch.inv=!!r.inv;ch.peq=c.mode==='peq'?r.peq.map(f=>({...f})):[];ch.geq=null;fir.push(c.mode==='peq'?null:r.fir)}
- p.bassSup=R.art&&R.art.sup?R.art.sup.map(x=>({...x})):[];
+ p.bassSup=R.art&&R.art.sup?R.art.sup.filter(x=>x.ch<8).map(x=>({...x})):[];
+ const cs=C().subs||{n:1};p.subs=R.art&&R.art.subs&&R.art.subs.length?{n:R.art.subs.length+1,list:R.art.subs.map(k=>{const x=(R.art.sup||[]).find(s=>s.ch===k)||{gainDb:0,delayMs:R.art.own||0,inv:false};return{out:+cs.out[k-8],gainDb:x.gainDb,delayMs:x.delayMs,inv:x.inv}})}:{n:1,list:[]};
+ p.subOwn=R.art&&R.art.sup&&R.art.sup.length?R.art.own||0:0;
  p.useFir=c.mode!=='peq';p.bm={...p.bm,on:!!c.bm.on,xover:c.bm.xover};for(let k=0;k<8;k++)p.ch[k].xo=k===3?null:((c.bmx||{})[groupOf(k)]??null);
  p.calib={date:new Date().toISOString(),target:c.groups.fr.base,mode:c.mode,positions:measured().length,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):0};
  if(!old)D.dsp.presets.push(p);else Object.assign(old,p);
@@ -369,17 +394,31 @@ async function render(){
  if(c.step==="vol")openMics().catch(()=>{});
  if(c.step==="mis")requestAnimationFrame(drawMeas);
  if(c.step==="mis"||c.step==="dis")bindSeat();
- if(c.step==="fil"){requestAnimationFrame(()=>{drawFil();drawAll();bindGraph();if(view.time)drawTime()})}
+ if(c.step==="fil"){requestAnimationFrame(()=>{drawFil();drawAll();drawBass();bindGraph();if(view.time)drawTime()})}
  clearInterval(meterT);if(['mic','vol'].includes(c.step))meterT=setInterval(paintMeters,200)}
 function slotBar(){const c=C();return`<div class="slots">${c.slots.map((s,i)=>{const ok=s&&A.D.dsp.presets.some(p=>p.id===s.id),cur=ok&&A.D.dsp.cur===s.id;return`<button class="${cur?'act':''}" data-c="useslot" data-i="${i}"${ok?'':' disabled'} title="${ok?esc(s.name):'vuoto'}">Slot ${i+1}${ok?'':' · vuoto'}</button>`}).join('')}<button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Ascolta senza correzione':'Correzione spenta · riaccendi'}</button></div>`}
 
+// quanti subwoofer e su quali uscite della scheda (il sub 1 è il canale LFE)
+// risultato di più sub / bassi attivi: prima e dopo, e che cosa fa ogni sorgente
+function artBox(){if(!R||!R.art)return'';const r=R.art,b=r.before,a=r.after;const nm=k=>k>=8?NAMES[k]:A.LBL[k];
+ if(!r.sup.length)return`<p class="note">Con queste misure i bassi attivi non migliorano i bassi (differenza tra i posti ${b.sdSeats.toFixed(1)} dB${r.decay?', rimbombo '+Math.round(b.edt)+' ms':''}): restano spenti.</p>`;
+ return`<p class="note"><b>Bassi su tutti i punti, prima → dopo:</b> differenza tra i posti ${b.sdSeats.toFixed(1)} → ${a.sdSeats.toFixed(1)} dB · irregolarità ${b.sdFreq.toFixed(1)} → ${a.sdFreq.toFixed(1)} dB${r.decay?` · rimbombo (EDT) ${Math.round(b.edt)} → ${Math.round(a.edt)} ms`:''}.</p>
+  <p class="note">${r.sup.map(x=>`${nm(x.ch)}: ${x.gainDb>0?'+':''}${x.gainDb} dB, ${x.delayMs} ms${x.inv?', polarità invertita':''}`).join(' · ')}${r.own?` · <span>Sub 1: +${r.own} ms</span>`:''}</p><canvas id="bassGraph" class="rtgraph" style="width:100%;height:240px" aria-label="Bassi su tutti i punti prima e dopo"></canvas>`}
+function subsPanel(mx){const c=C(),s=c.subs,nOut=Math.max(8,mx||8,16),ord=window.CinemaCamilla.orderOf('wav',Math.min(8,mx||8)),lay=A.chList();
+ const used=j=>{const k=ord[j];return k!=null&&k>=0&&lay.includes(k)};
+ const free=Array.from({length:nOut},(_,j)=>j).filter(j=>!used(j));
+ const rows=Array.from({length:Math.max(0,(s.n||1)-1)},(_,j)=>{const v=(s.out||[])[j];return`<div class="row" style="margin:4px 0"><b style="min-width:60px">Sub ${j+2}</b><select data-v="subout" data-j="${j}"><option value="">— uscita —</option>${Array.from({length:nOut},(_,d)=>`<option value="${d}"${v===d?' selected':''}${used(d)?' disabled':''}>Uscita ${d+1}${used(d)?' (usata da '+A.LBL[ord[d]]+')':''}</option>`).join('')}</select></div>`}).join('');
+ return`<div class="panel"><h3>Subwoofer</h3><label class="lbl">Quanti subwoofer</label><div class="row" style="margin:0">${[1,2,3,4,5,6].map(n=>`<button data-c="subn" data-v="${n}" class="${(s.n||1)===n?'act':''}">${n}</button>`).join('')}</div>
+  ${rows}
+  <p class="note">Il sub 1 è quello collegato al canale LFE. Gli altri vanno collegati a uscite libere della scheda audio, ognuno alla sua: per esempio con un impianto 5.1 su una scheda a 8 canali sono libere le uscite 5 e 6; per 4 o 6 sub serve una scheda con più uscite (con ASIO si usano tutte, fino a 16). La misura li prova uno alla volta e la calibrazione calcola per ognuno livello, ritardo e polarità, perché insieme diano bassi uguali in tutti i posti.</p>
+  ${free.length<(s.n||1)-1?'<p class="note bad">Non ci sono abbastanza uscite libere per tutti i sub.</p>':''}</div>`}
 async function vImp(){const c=C(),D=A.D;A.audio();const AC=A.AC;const mx=AC?AC.destination.maxChannelCount:0,all=A.chList();
  return`<div class="ovg2"><div class="panel"><h3>Impianto</h3>
   <dl class="kv"><dt>Uscita delle misure</dt><dd>${esc(D.eng.outName||'— scegli l\'uscita in Correzione')}</dd><dt>Canali dell'uscita</dt><dd class="${mx&&mx<all.length?'bad':''}">${mx||'—'}</dd><dt>Frequenza</dt><dd>${AC?AC.sampleRate+' Hz':'—'}</dd></dl>
   <label class="lbl">Impianto</label><div class="row" style="margin:0">${['2.0','2.1','5.1','7.1'].map(l=>`<button data-c="lay" data-v="${l}" class="${D.dsp.layout===l?'act':''}">${l}</button>`).join('')}</div>
   <label class="lbl">Diffusori da misurare</label><div class="chks">${all.map(k=>`<label class="chk" style="margin:0"><input type="checkbox" data-ex="${k}"${c.excl.includes(k)?'':' checked'}> ${NAMES[k]}</label>`).join('')}</div>
   ${mx&&mx<all.length?`<p class="note bad">L'uscita ha solo ${mx} canali: imposta la scheda audio in ${D.dsp.layout} dalle impostazioni audio di Windows (Guida).</p>`:''}
-  <p class="note">Le misure escono direttamente sulla scheda vera (${esc(D.eng.outName||'scheda audio')}) senza correzione: durante le misure il DSP resta muto. L'amplificatore o il processore deve stare a un volume fisso, quello che poi userai sempre per guardare i film.</p></div>
+  <p class="note">Le misure escono direttamente sulla scheda vera (${esc(D.eng.outName||'scheda audio')}) senza correzione: durante le misure il DSP resta muto. L'amplificatore o il processore deve stare a un volume fisso, quello che poi userai sempre per guardare i film.</p></div>${all.includes(3)?subsPanel(mx):''}
  <div class="panel"><h3>Come funziona</h3><ol class="howto">
   <li><b>Microfoni</b>: scegli l'UMIK-1 e carica il suo file di calibrazione (puoi usarne anche più di uno insieme).</li>
   <li><b>Volumi</b>: ogni canale deve arrivare al microfono a un livello buono, né troppo basso né saturato.</li>
@@ -466,7 +505,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <p class="note">Con 10 dB il canale LFE dei film ha i +10 dB previsti dallo standard e i bassi dei diffusori mandati al sub restano al loro livello. Abbassalo se i bassi sono troppi.</p>
    <label class="chk"><input type="checkbox" data-v="art"${c.art.on?' checked':''}> Bassi attivi (come Dirac ART)</label>
    ${c.art.on?`<div class="f2c"><div><label class="lbl">Casse che aiutano il sub</label><select data-v="artset"><option value="front"${c.art.set==='front'?' selected':''}>Frontali L e R</option><option value="all"${c.art.set==='all'?' selected':''}>Tutte le casse</option></select></div><div><label class="lbl">Protezione (passa-alto)</label><select data-v="arthp">${[30,40,50,60].map(v=>`<option value="${v}"${(+c.art.hp||40)===v?' selected':''}>${v} Hz</option>`).join('')}</select></div></div>`:''}
-   <p class="note">Il segnale del sub esce anche da altre casse, con livello, ritardo e polarità calcolati sulle misure di tutti i punti: le onde stazionarie della stanza si compensano e i bassi diventano più uguali tra i posti. Serve misurare più punti, meglio se distanti (divano, letto, sala).${R.art?(R.art.sup.length?` Risultato: differenza tra i posti ${R.art.before.sdSeats.toFixed(1)} → ${R.art.after.sdSeats.toFixed(1)} dB, irregolarità dei bassi ${R.art.before.sdFreq.toFixed(1)} → ${R.art.after.sdFreq.toFixed(1)} dB. Usate: ${R.art.sup.map(x=>A.LBL[x.ch]+' '+x.gainDb+' dB, '+x.delayMs+' ms'+(x.inv?', invertita':'')).join(' · ')}.`:` Con queste misure non migliora i bassi (differenza tra i posti ${R.art.before.sdSeats.toFixed(1)} dB): resta spento.`):''}</p>${R.sub?`<p class="note">Controllo dei bassi su ${measured().length} punti: sub ${R.sub.delayMs>=0?'ritardato':'anticipato'} di ${Math.abs(R.sub.delayMs).toFixed(1)} ms${R.sub.invert?', fase invertita':''}. All'incrocio la somma guadagna ${Math.max(0,R.sub.gainDb).toFixed(1)} dB e la differenza tra i posti passa da ${R.sub.spreadBefore.toFixed(1)} a ${R.sub.spreadDb.toFixed(1)} dB.</p>`:''}</div>
+   <p class="note">Il segnale del sub esce anche da altre casse, con livello, ritardo e polarità calcolati sulle misure di tutti i punti: le onde stazionarie della stanza si compensano, i bassi diventano più uguali tra i posti e il rimbombo dura meno. Serve misurare più punti, meglio se distanti (divano, letto, sala).</p>${artBox()}${R.sub?`<p class="note">Controllo dei bassi su ${measured().length} punti: sub ${R.sub.delayMs>=0?'ritardato':'anticipato'} di ${Math.abs(R.sub.delayMs).toFixed(1)} ms${R.sub.invert?', fase invertita':''}. All'incrocio la somma guadagna ${Math.max(0,R.sub.gainDb).toFixed(1)} dB e la differenza tra i posti passa da ${R.sub.spreadBefore.toFixed(1)} a ${R.sub.spreadDb.toFixed(1)} dB.</p>`:''}</div>
   <div class="panel"><h3>Correzione</h3><select data-v="mode">${Object.entries(MODES).map(([k,n])=>`<option value="${k}"${c.mode===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
    <div class="f2c"><div><label class="lbl">Aumento max (dB)</label><input type="number" min="0" max="9" step="0.5" value="${c.maxBoost}" data-v="mb"></div><div><label class="lbl">Taglio max (dB)</label><input type="number" min="3" max="20" step="1" value="${c.maxCut}" data-v="mc"></div></div>
    ${c.mode==='mix'?`<div class="f2c"><div><label class="lbl">Fase corretta fino a (Hz)</label><input type="number" min="80" max="1000" step="10" value="${c.fMix}" data-v="fmix"></div><div><label class="lbl">Ritardo aggiunto</label><select data-v="pre">${[512,1024,2048].map(n=>`<option value="${n}"${c.pre===n?' selected':''}>${Math.round(n/R.fs*1000)} ms</option>`).join('')}</select></div></div>
@@ -497,6 +536,19 @@ function verDev(){if(!R||!M||!M.verify)return'';const p0=M.positions[0];const ou
  const lv=k===3?CAL.bandMean(me,40,80)-CAL.bandMean(pr,40,80):CAL.bandMean(me,500,2000)-CAL.bandMean(pr,500,2000);
  out.push(`<span>${A.LBL[k]}: scarto medio ${(s/Math.max(1,n)).toFixed(1)} dB, livello ${lv>=0?'+':''}${lv.toFixed(1)} dB</span>`)}
  return out.length?'<span>Misurata rispetto a calcolata (punto 1):</span> '+out.join(' · ')+' <span>Sotto i 2 dB di scarto la correzione lavora come previsto.</span>':''}
+// bassi su tutti i punti: prima (solo il sub 1, grigio) e dopo (tutti i sub / casse di supporto e la correzione, colorati)
+function drawBass(){const cv=$('#bassGraph');if(!cv||!R||!R.art||!R.art.comb||!M)return;const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
+ const fs=R.fs,xo=C().bm.on?C().bm.xover:90,lpc=DSP.biquadCoefs('lowpass',xo,DSP.BW_DB,0,fs),LP=GRID.map(f=>{const[a,b]=DSP.biquadH(lpc,f,fs);return 20*Math.log10(Math.hypot(a,b)*Math.hypot(a,b)+1e-12)});
+ const corr=R.ch[3]&&R.ch[3].corr?R.ch[3].corr:GRID.map(()=>0),idx=GRID.map((f,i)=>i).filter(i=>GRID[i]>=20&&GRID[i]<=200);
+ const bef=[],aft=[];M.positions.forEach((p,i)=>{if(!p||!p.ch[3]||!R.art.comb[i])return;bef.push(CAL.smooth(p.ch[3].mag,12).map((v,j)=>v+LP[j]));aft.push(CAL.smooth(R.art.comb[i].mag,12).map((v,j)=>v+LP[j]+corr[j]))});
+ const norm=L=>{const m=L.flatMap(a=>idx.filter(i=>GRID[i]>=30&&GRID[i]<=80).map(i=>a[i]));const mu=m.reduce((x,y)=>x+y,0)/Math.max(1,m.length);return L.map(a=>a.map(v=>v-mu))};
+ const B=norm(bef),Af=norm(aft),L=46,Rr=12,T=12,Bm=26,ymin=-24,ymax=12,x=f=>L+(Math.log10(f/20)/1)*(w-L-Rr),y=d=>T+(ymax-Math.max(ymin,Math.min(ymax,d)))/(ymax-ymin)*(h-T-Bm);
+ g.fillStyle='#0b0d10';g.fillRect(0,0,w,h);g.font='11px IBM Plex Mono, monospace';g.fillStyle='#8e98a5';g.strokeStyle='#20262d';
+ for(let d=ymin;d<=ymax;d+=6){g.beginPath();g.moveTo(L,y(d));g.lineTo(w-Rr,y(d));g.stroke();g.textAlign='right';g.fillText((d>0?'+':'')+d,L-6,y(d)+4)}
+ g.textAlign='center';for(const f of [20,30,40,50,60,80,100,150,200]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),h-Bm);g.stroke();g.fillText(String(f),x(f),h-8)}
+ const line=(a,col,wd)=>{g.strokeStyle=col;g.lineWidth=wd;g.beginPath();idx.forEach((i,j)=>{const X=x(GRID[i]),Y=y(a[i]);j?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()};
+ B.forEach(a=>line(a,'rgba(160,168,178,.55)',1.2));Af.forEach(a=>line(a,'#3fcf8e',1.8));
+ g.textAlign='left';g.fillStyle='#a0a8b2';g.fillText('prima: solo il sub 1, senza correzione',L+8,T+12);g.fillStyle='#3fcf8e';g.fillText('dopo: tutte le sorgenti e la correzione',L+8,T+26)}
 function drawAll(){const cv=$('#cfAll');if(!cv||!R)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const ks=Object.keys(R.ch).map(Number).filter(k=>!av.hide.includes(k)),pt=av.pt==='avg'?null:M.positions[+av.pt];
@@ -544,6 +596,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
  switch(a){
   case'step':if(busy){A.toast('Aspetta la fine della misura');return}stopLevel();msg='';selPt=null;c.step=t.dataset.s;A.save();if(!['mic','vol','mis'].includes(c.step))closeMics();break;
   case'lay':A.D.dsp.layout=t.dataset.v;A.save();A.applyDSP();R=null;break;
+  case'subn':{const s=C().subs;s.n=+t.dataset.v;s.out=(s.out||[]).slice(0,s.n-1);A.save();R=null;break}
   case'calfile':{const i=+t.dataset.i,r=await A.X.openText(['txt','cal','frd']);if(!r)return;const p=CAL.parseCal(r.text);if(p.pts.length<10){A.toast('File di calibrazione non riconosciuto');return}
    const m=c.mics[i];Object.assign(m,{pts:p.pts,sens:p.sens,serial:p.serial,file:r.name});if(/90/.test(r.name))m.orient='90';A.save();R=null;A.toast('File caricato'+(p.serial?' (n. '+p.serial+')':''));break}
   case'micadd':c.mics.push({deviceId:'',label:'',orient:'90'});closeMics();A.save();break;
@@ -615,13 +668,14 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'base':snapT();grp.base=t.value;grp.pts=CAL.targetPts(t.value);if(c.same&&selG!=='sub'&&c.groups.sub){c.groups.sub.base=t.value;c.groups.sub.pts=CAL.targetPts(t.value)}break;
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
   case'subo':c.subOffset=clamp(+t.value,-6,15);break;
-  case'art':c.art.on=t.checked;break;case'artset':c.art.set=t.value;break;case'arthp':c.art.hp=+t.value;break;
+  case'art':c.art.on=t.checked;break;
+  case'subout':{const s=c.subs;s.out=s.out||[];s.out[+t.dataset.j]=t.value===''?null:+t.value;break}case'artset':c.art.set=t.value;break;case'arthp':c.art.hp=+t.value;break;
   case'mode':c.mode=t.value;break;case'mb':c.maxBoost=clamp(+t.value,0,9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
   case'fmix':c.fMix=clamp(+t.value,80,1000);break;case'pre':c.pre=+t.value;break;
   default:return}
  A.save();R=null;msg='Ricalcolo…';render()});
 window.__calData=k=>{if(!M||!measured().length||!A.D)return null;ensure();if(!R)R=compute();return R&&R.ch[k]?{meas:R.ch[k].meas,target:R.ch[k].target}:null};
 const prevRouted=window.__routed;window.__routed=v=>{if(v==='calibrazione')render();else{stopLevel();if(!busy)closeMics();clearInterval(meterT)}prevRouted&&prevRouted(v)};
-window.addEventListener('resize',()=>{if(location.hash==='#calibrazione'&&C().step==='mis')drawMeas();if(location.hash==='#calibrazione'&&C().step==='fil'){drawFil();drawAll();if(view.time)drawTime()}});
+window.addEventListener('resize',()=>{if(location.hash==='#calibrazione'&&C().step==='mis')drawMeas();if(location.hash==='#calibrazione'&&C().step==='fil'){drawFil();drawAll();drawBass();if(view.time)drawTime()}});
 loadM().then(()=>{if(location.hash==='#calibrazione')render()});
 }

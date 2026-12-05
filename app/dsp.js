@@ -119,7 +119,7 @@
         .map(x => ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)] })),
         // sub in più: ricevono l'uscita del sub principale (già corretta) con livello, ritardo e polarità propri
         ...subsOf(p).filter(x => ch[3].Gain !== 0).map(x => ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [] }))],
-      SubOut: subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0,
+      SubOut: o.subOut || subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0, SubOwnDelayMs: +p.subOwn || 0,
       Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 

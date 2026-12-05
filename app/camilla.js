@@ -95,6 +95,7 @@
         mixers.rc_supporto_copia = { description: 'Copia del sub per le casse di supporto e i sub in più / sub copies', channels: { in: 8, out: NI + sup.length },
           mapping: [...Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }] })), ...sup.map((x, j) => ({ dest: NI + j, sources: [{ channel: 3, gain: 0, inverted: false }] }))] };
         pipeline.push({ type: 'Mixer', name: 'rc_supporto_copia' });
+        if (cfg.SubOwnDelayMs) addF('rc_LFE_ritardo_proprio', { type: 'Delay', parameters: { delay: r6(cfg.SubOwnDelayMs), unit: 'ms', subsample: false } }, [3]);
         sup.forEach((x, j) => { const n = RC[x.Ch];
           (x.Hp || []).forEach((c, i) => addF(`rc_supporto_${n}_passa_alto${i + 1}`, free(c), [NI + j]));
           if (x.DelayMs) addF(`rc_supporto_${n}_ritardo`, { type: 'Delay', parameters: { delay: r6(x.DelayMs), unit: 'ms', subsample: false } }, [NI + j]);

@@ -20,7 +20,9 @@ for (let k = 0; k < used; k++) { const c = cfg.Ch[k], d = Math.round(c.DelayMs *
   for (let i = d; i < N; i++) y[i] = w[k][i - d] * c.Gain; w[k] = chain(c.Peq, y); }
 // bassi attivi: copia del sub (dopo la sua catena), passa-alto, ritardo, livello, sommata nella cassa
 for (let k = 8; k < 13; k++) w[k] = new Float64Array(N);
-for (const x of cfg.Sup || []) { const t = chain(x.Hp, w[3]), d = Math.round(x.DelayMs * fsr / 1000); for (let i = d; i < N; i++) w[x.Ch][i] += x.Gain * t[i - d]; }
+const tap = w[3].slice();
+if (cfg.SubOwnDelayMs && (cfg.Sup || []).length) { const d = Math.round(cfg.SubOwnDelayMs * fsr / 1000), y = new Float64Array(N); for (let i = d; i < N; i++) y[i] = tap[i - d]; w[3] = y; }
+for (const x of cfg.Sup || []) { const t = chain(x.Hp, tap), d = Math.round(x.DelayMs * fsr / 1000); for (let i = d; i < N; i++) w[x.Ch][i] += x.Gain * t[i - d]; }
 // uscita della scheda (ordine standard a 8 canali)
 const ord = CC.orderOf('wav', 8).slice(); for (const [d, k] of cfg.SubOut || []) ord[d] = k;
 const got = new Float32Array(fs.readFileSync(path.join(out, 'uscita.raw')).buffer.slice(0));

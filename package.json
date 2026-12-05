@@ -1,7 +1,7 @@
 {
   "name": "roomcurve",
   "productName": "RoomCurve",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "description": "Correzione acustica dell'audio del PC (livelli, ritardi, EQ, calibrazione automatica) con misure in più punti e curva X - Windows, Linux e macOS",
   "main": "main.js",
   "author": {

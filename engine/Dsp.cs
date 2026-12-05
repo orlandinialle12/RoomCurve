@@ -183,7 +183,8 @@ public sealed class GraphConfig
     public double MasterDb { get; set; }
     public bool Mute { get; set; }
     public BassSupport[] Sup { get; set; }               // bassi attivi e sub in più: l'uscita del sub esce anche da queste casse
-    public int BypassSub { get; set; }                   // durante la misura di un sub in più (8..12): LFE solo su quel sub
+    public int BypassSub { get; set; }
+    public double SubOwnDelayMs { get; set; }            // ritardo del sub principale dopo la presa per i sub in più / casse di supporto                   // durante la misura di un sub in più (8..12): LFE solo su quel sub
     public int[][] SubOut { get; set; }                  // [canale della scheda, canale interno 8..12]: dove escono i sub in più
 }
 public sealed class BassSupport
@@ -218,7 +219,7 @@ public sealed class Graph
     readonly PartConvolver[] fir = new PartConvolver[CH];
     readonly Dynamics[] night = new Dynamics[CH], lim = new Dynamics[CH];
     readonly double[] gain = new double[CH];
-    readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly double[] subOut; bool anySup;
+    readonly double[] supG = new double[CH]; readonly DelayLine[] supD = new DelayLine[CH]; readonly Chain[] supHp = new Chain[CH]; readonly double[] subOut; bool anySup; DelayLine subOwn;
     static readonly int[] Order = { 3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 };   // prima il sub: le casse di supporto ne usano l'uscita
     public bool UpActive;
     public double Master = 1;
@@ -259,6 +260,7 @@ public sealed class Graph
         if (c.Sup != null) foreach (var sp in c.Sup)
             if (sp != null && sp.Ch >= 0 && sp.Ch < CH && sp.Ch != 3 && sp.Gain != 0)
             { supG[sp.Ch] = sp.Gain; supD[sp.Ch] = new DelayLine(); supD[sp.Ch].SetDelay((int)Math.Round(sp.DelayMs * fs / 1000)); supHp[sp.Ch] = Chain.From(sp.Hp); anySup = true; }
+        if (anySup && c.SubOwnDelayMs > 0) { subOwn = new DelayLine(); subOwn.SetDelay((int)Math.Round(c.SubOwnDelayMs * fs / 1000)); }
         Master = (c.Mute ? 0 : Math.Pow(10, c.MasterDb / 20));
         UpActive = c.Upmix == "on"; upMix = UpActive ? 1 : 0;
     }
@@ -332,7 +334,7 @@ public sealed class Graph
             fir[k]?.Process(w, n);
             if (anySup)
             {
-                if (k == 3) Array.Copy(w, subOut, n);
+                if (k == 3) { Array.Copy(w, subOut, n); subOwn?.Process(w, n); }
                 else if (supG[k] != 0) { var t = tmp[k]; Array.Copy(subOut, t, n); supHp[k].Process(t, n); supD[k].Process(t, n); double sg = supG[k]; for (int i = 0; i < n; i++) w[i] += sg * t[i]; }
             }
             night[k]?.Process(w, n);

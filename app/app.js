@@ -47,7 +47,9 @@ const coef=(t,f,q,g,fs)=>DSP.biquadCoefs(t,f,q,g||0,fs);
 async function compile(){
  const p=curPreset(),fs=(E.st&&E.st.output&&E.st.output.rate)||48000;
  const fir=p.useFir?await loadFir(p.id):null;
- return DSP.engineConfig(p,{layout:D.dsp.layout,fs,dspOn:D.dsp.on,vol:D.vol,mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt()})}
+ return DSP.engineConfig(p,{layout:D.dsp.layout,fs,dspOn:D.dsp.on,vol:D.vol,mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
+  // misura di un sub in più: il segnale LFE va solo a lui, sull'uscita scelta in Calibra
+  bypassSub:E.measSub||0,subOut:E.measSub&&D.calib.subs&&D.calib.subs.out?[[D.calib.subs.out[E.measSub-8],E.measSub]]:undefined})}
 // motore: quello di Windows (engine/*.cs) oppure CamillaDSP (camengine.js), stessi comandi ed eventi
 let PLAT='win32';
 const camMode=()=>!!D&&D.eng.kind==='camilla';

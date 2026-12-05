@@ -280,64 +280,95 @@
     return { delayMs: best.d, invert: best.inv, gainDb: best.mean - zero.mean, spreadDb: best.sd, spreadBefore: zero.sd };
   }
 
-  /* ---------- bassi attivi (idea simile a Dirac ART / multi-sub): il segnale del sub esce anche da altre casse,
-     con livello, ritardo e polarità scelti perché i bassi siano più uniformi tra i posti e senza buchi profondi.
-     pos: [{w, sub:{re,im}, sup:{k:{re,im}}}] (risposte misurate nello stesso punto, con lo stesso riferimento di tempo)
-     opts: {fs, xover (passa-basso del sub), hp (passa-alto delle casse di supporto), fmin, fmax, chans:[k]} */
+  /* ---------- bassi attivi e più subwoofer (idea simile a Dirac ART e ai programmi multi-sub) ----------
+     L'uscita del sub principale (già corretta) esce anche da altre sorgenti: sub in più e, se scelto, altre casse
+     (con un passa-alto di protezione). Per ognuna si cercano livello, ritardo e polarità che rendono i bassi
+     uguali tra i posti, senza buchi, e con un rimbombo più corto (decadimento misurato sulle risposte all'impulso).
+     pos:   [{w, sub:{re,im,ir,arr}, it:{k:{re,im,ir,arr}}}]  (stesso punto, stesso riferimento di tempo)
+     opts:  {fs, xover, items:[{k, hp (0 = nessun passa-alto), gmax}], decay: true} */
   function bassSupport(pos, opts) {
-    const fs = opts.fs || 48000, xo = opts.xover || 80, hp = opts.hp || 40;
+    const fs = opts.fs || 48000, xo = opts.xover || 80;
+    const items = (opts.items || (opts.chans || []).map(k => ({ k, hp: opts.hp || 40, gmax: 0 }))).filter(x => pos.every(p => (p.it || p.sup)[x.k]));
     const fmin = opts.fmin || 25, fmax = opts.fmax || Math.min(160, xo * 1.5);
     const idx = GRID.map((f, i) => i).filter(i => GRID[i] >= fmin && GRID[i] <= fmax && i % 2 === 0);
     const F = idx.map(i => GRID[i]);
     const LP = F.map(f => lr4H('lowpass', xo, f, fs));
-    const HPc = DSP.biquadCoefs('highpass', hp, DSP.BW_DB, 0, fs), HP = F.map(f => DSP.biquadH(HPc, f, fs));
-    const chans = (opts.chans || []).filter(k => pos.every(p => p.sup[k]));
-    // per ogni posto: risposta del sub (già con il passa-basso) e delle casse di supporto (con il passa-alto)
-    const P = pos.map(p => ({ w: p.w || 1, s: idx.map((i, j) => { const [a, b] = LP[j], r = p.sub.re[i], m = p.sub.im[i]; return [r * a - m * b, r * b + m * a]; }),
-      k: Object.fromEntries(chans.map(k => [k, idx.map((i, j) => { const [a, b] = LP[j], [c, d] = HP[j], r0 = p.sup[k].re[i], m0 = p.sup[k].im[i];
-        const r1 = r0 * a - m0 * b, m1 = r0 * b + m0 * a; return [r1 * c - m1 * d, r1 * d + m1 * c]; })])) }));
+    const HPof = hp => { const c = DSP.biquadCoefs('highpass', hp, DSP.BW_DB, 0, fs); return F.map(f => DSP.biquadH(c, f, fs)); };
+    const mul = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
+    const P = pos.map(p => { const it = p.it || p.sup; return { w: p.w || 1, s: idx.map((i, j) => mul([p.sub.re[i], p.sub.im[i]], LP[j])),
+      k: Object.fromEntries(items.map(x => { const H = x.hp ? HPof(x.hp) : null; return [x.k, idx.map((i, j) => { let v = mul([it[x.k].re[i], it[x.k].im[i]], LP[j]); return H ? mul(v, H[j]) : v; })]; })) }; });
     const W = P.reduce((t, p) => t + p.w, 0);
+    // parte nel tempo: risposte all'impulso dei bassi (filtrate e sottocampionate), messe sulla stessa scala dei tempi
+    const DEC = 32, fsd = fs / DEC, Ld = Math.round(0.5 * fsd);
+    const run = (c, x) => { let z1 = 0, z2 = 0; const y = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const v = x[i], o = c[0] * v + z1; z1 = c[1] * v - c[4] * o + z2; z2 = c[2] * v - c[5] * o; y[i] = o; } return y; };
+    const lpC = DSP.biquadCoefs('lowpass', Math.min(xo, 120), DSP.BW_DB, 0, fs);
+    const prep = (m, hp) => { if (!m || !m.ir) return null; let h = irDec(m.ir); h = run(lpC, run(lpC, Float64Array.from(h))); if (hp) h = run(DSP.biquadCoefs('highpass', hp, DSP.BW_DB, 0, fs), h);   // come nel motore: un passa-alto del 2° ordine
+      const d = new Float64Array(Math.ceil(h.length / DEC)); for (let i = 0; i < d.length; i++) d[i] = h[i * DEC] || 0; return { d, t0: (m.arr || 0) - 0.02 }; };
+    const T = opts.decay === false ? null : pos.map(p => { const it = p.it || p.sup, s = prep(p.sub, 0); if (!s) return null; const ks = {}; for (const x of items) { const v = prep(it[x.k], x.hp); if (!v) return null; ks[x.k] = v; } return { s, ks }; });
+    const useT = T && T.every(Boolean);
+    const place = (y, v, base, dMs, g) => { const off = (v.t0 - base + dMs / 1000) * fsd; for (let i = 0; i < v.d.length; i++) { const x = i + off, i0 = Math.floor(x); if (i0 < 0 || i0 + 1 >= y.length) continue; const t = x - i0; y[i0] += g * v.d[i] * (1 - t); y[i0 + 1] += g * v.d[i] * t; } };
+    // EDT (tempo di decadimento iniziale) dei bassi: dalla curva di Schroeder, da 0 a -10 dB, per 6
+    function edt(y) { const e = y.map(v => v * v); let pk = 0; for (let i = 1; i < e.length; i++) if (e[i] > e[pk]) pk = i; let tot = 0; for (let i = pk; i < e.length; i++) tot += e[i];
+      let acc = tot; for (let i = pk; i < e.length; i++) { acc -= e[i]; if (acc < tot * 0.1) return (i - pk) / fsd * 6000; } return (e.length - pk) / fsd * 6000; }
+    function decay(set) { if (!useT) return 0; let s = 0, w = 0; T.forEach((t, j) => { const base = Math.min(t.s.t0, ...Object.values(t.ks).map(v => v.t0)) - 0.03, y = new Float64Array(Ld);
+      place(y, t.s, base, set.own || 0, 1); for (const k in set) { if (k === 'own') continue; const o = set[k]; if (o) place(y, t.ks[k], base, o.d, o.g); } s += P[j].w * edt(y); w += P[j].w; }); return s / w; }
     function score(set) {
       let tot = 0, sdSum = 0; const curve = [];
       for (let j = 0; j < F.length; j++) {
         let s1 = 0, s2 = 0;
         for (const p of P) {
           let [r, m] = p.s[j];
-          for (const k in set) { const o = set[k]; if (!o) continue; const ph = -2 * Math.PI * F[j] * o.d / 1000, c = Math.cos(ph) * o.g, d = Math.sin(ph) * o.g; const [a, b] = p.k[k][j]; r += a * c - b * d; m += a * d + b * c; }
+          if (set.own) { const ph = -2 * Math.PI * F[j] * set.own / 1000, c = Math.cos(ph), d = Math.sin(ph); [r, m] = [r * c - m * d, r * d + m * c]; }
+          for (const k in set) { const o = set[k]; if (!o || k === 'own') continue; const ph = -2 * Math.PI * F[j] * o.d / 1000, c = Math.cos(ph) * o.g, d = Math.sin(ph) * o.g; const [a, b] = p.k[k][j]; r += a * c - b * d; m += a * d + b * c; }
           const db = 10 * Math.log10(r * r + m * m + 1e-30); s1 += p.w * db; s2 += p.w * db * db;
         }
         const mean = s1 / W, sd = Math.sqrt(Math.max(0, s2 / W - mean * mean)); curve.push(mean); tot += mean; sdSum += sd;
       }
-      const mc = tot / F.length, sdSeats = sdSum / F.length;
-      const sdFreq = Math.sqrt(curve.reduce((t, v) => t + (v - mc) ** 2, 0) / F.length);
-      // più forte va bene, ma soprattutto uguale tra i posti e senza buchi
-      // il livello lo sistema poi l'EQ: conta che i bassi siano uguali tra i posti e senza buchi (picchi e valli della stanza)
-      return { s: -(1.2 * sdSeats + 0.8 * sdFreq), level: mc, sdSeats, sdFreq };
+      const mc = tot / F.length, sdSeats = sdSum / F.length, sdFreq = Math.sqrt(curve.reduce((t, v) => t + (v - mc) ** 2, 0) / F.length);
+      const ed = decay(set);
+      // il livello lo sistema poi l'EQ: contano bassi uguali tra i posti, senza buchi, e un rimbombo corto
+      return { s: -(1.2 * sdSeats + 0.8 * sdFreq + (useT ? 0.015 * ed : 0)), level: mc, sdSeats, sdFreq, edt: ed };
     }
     const base = score({});
-    let best = { set: {}, ...base };
-    const gains = [-18, -15, -12, -10, -8, -6, -4, -2, 0].map(db => Math.pow(10, db / 20));
-    for (let round = 0; round < 2; round++) for (const k of chans) {
+    // i sub in più partono accesi (stesso livello, nessun ritardo): poi si cercano i valori migliori
+    let start = Object.fromEntries(items.filter(x => x.k >= 8).map(x => [x.k, { g: 1, d: 0 }]));
+    // con sub in più e casse di supporto insieme: prima si sistemano solo i sub, poi si aggiungono le casse partendo da lì
+    if (!opts._inner && items.some(x => x.k >= 8) && items.some(x => x.k < 8)) {
+      const r = bassSupport(pos, { ...opts, items: items.filter(x => x.k >= 8), _inner: true });
+      start = Object.fromEntries(r.raw.map(([k, o]) => [k, o]));
+    }
+    const ref = { set: start, ...score(start) };   // solo i sub (o solo il sub 1): il confronto per le casse di supporto
+    let best = ref;
+    for (let round = 0; round < 2; round++) for (const x of items) {
+      const k = x.k, gmax = x.gmax ?? 0, gains = [-18, -15, -12, -10, -8, -6, -4, -2, 0, 2, 4, 6].filter(g => g <= gmax).map(db => Math.pow(10, db / 20));
       let bk = best;
-      for (const g0 of gains) for (const inv of [1, -1]) for (let d = 0; d <= 30.001; d += 0.5) {
+      for (const g0 of gains) for (const inv of [1, -1]) for (let d = -20; d <= 30.001; d += 1) {
         const set = { ...best.set, [k]: { g: g0 * inv, d } }, r = score(set);
         if (r.s > bk.s + 1e-9) bk = { set, ...r };
       }
-      // ritocco fine del ritardo
-      if (bk.set[k]) { const o = bk.set[k]; for (let d = Math.max(0, o.d - 0.5); d <= o.d + 0.5; d += 0.1) { const set = { ...bk.set, [k]: { g: o.g, d } }, r = score(set); if (r.s > bk.s) bk = { set, ...r }; } }
+      if (bk.set[k]) { const o = bk.set[k]; for (let d = o.d - 1; d <= o.d + 1.001; d += 0.2) { const set = { ...bk.set, [k]: { g: o.g, d } }, r = score(set); if (r.s > bk.s) bk = { set, ...r }; } }
       best = bk;
     }
-    // solo se migliora davvero (almeno mezzo dB di uniformità o un dB di punteggio)
-    const useful = best.s > base.s + 0.6 && (best.sdSeats < base.sdSeats - 0.4 || best.sdFreq < base.sdFreq - 0.8);
-    const sup = useful ? Object.entries(best.set).filter(([, o]) => o).map(([k, o]) => ({ ch: +k, gainDb: Math.round(20 * Math.log10(Math.abs(o.g)) * 10) / 10, inv: o.g < 0, delayMs: Math.round(o.d * 10) / 10, hp })) : [];
-    return { sup, before: base, after: useful ? best : base, F };
+    const isSub = k => k >= 8;
+    // i sub in più si tengono sempre (ci sono e vanno usati); le casse di supporto solo se migliorano davvero
+    const r0 = items.some(x => x.k < 8) ? ref : null;
+    const useful = !r0 || (best.s - r0.s > 0.6 && (best.sdSeats < r0.sdSeats - 0.4 || best.sdFreq < r0.sdFreq - 0.8 || (useT && best.edt < r0.edt - 40)));
+    // le casse di supporto si tengono solo se migliorano davvero; altrimenti resta il risultato dei soli sub
+    const chosen = useful ? best.set : ref.set;
+    const keep = Object.entries(chosen).filter(([k, o]) => o);
+    // ritardi negativi: si ritarda il sub principale (dopo la presa del segnale), così tutti partono da >= 0
+    const own = Math.max(0, -Math.min(0, ...keep.map(([, o]) => o.d)));
+    const sup = keep.map(([k, o]) => ({ ch: +k, gainDb: Math.round(20 * Math.log10(Math.abs(o.g)) * 10) / 10, inv: o.g < 0, delayMs: Math.round((o.d + own) * 10) / 10, hp: (items.find(x => x.k === +k) || {}).hp || 0 }));
+    const fin = score({ own, ...Object.fromEntries(keep.map(([k, o]) => [k, { g: o.g, d: o.d + own }])) });
+    return { sup, own: Math.round(own * 10) / 10, before: base, after: keep.length ? fin : base, F, decay: useT, raw: Object.entries(chosen).filter(([, o]) => o) };
   }
   // risposta complessa del sub con il supporto, per un punto (per calcolare poi l'EQ del sub sull'insieme)
-  function withSupport(sub, sups, fs) {
-    const re = sub.re.slice(), im = sub.im.slice();
+  function withSupport(sub, sups, fs, own) {
+    let re = sub.re.slice(), im = sub.im.slice();
+    if (own) { re = re.map((r, i) => { const ph = -2 * Math.PI * GRID[i] * own / 1000; return r * Math.cos(ph) - im[i] * Math.sin(ph); }); im = sub.im.map((m, i) => { const ph = -2 * Math.PI * GRID[i] * own / 1000; return sub.re[i] * Math.sin(ph) + m * Math.cos(ph); }); }
     for (const s of sups) {
-      const h = s.h, hpC = DSP.biquadCoefs('highpass', s.hp || 40, DSP.BW_DB, 0, fs), g = Math.pow(10, s.gainDb / 20) * (s.inv ? -1 : 1);
-      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; const [c, d] = DSP.biquadH(hpC, f, fs), ph = -2 * Math.PI * f * s.delayMs / 1000, pc = Math.cos(ph) * g, ps = Math.sin(ph) * g;
+      const h = s.h, hpC = s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null, g = Math.pow(10, s.gainDb / 20) * (s.inv ? -1 : 1);
+      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; const [c, d] = hpC ? DSP.biquadH(hpC, f, fs) : [1, 0]; ph = -2 * Math.PI * f * s.delayMs / 1000, pc = Math.cos(ph) * g, ps = Math.sin(ph) * g;
         let r = h.re[i] * c - h.im[i] * d, m = h.re[i] * d + h.im[i] * c; [r, m] = [r * pc - m * ps, r * ps + m * pc]; re[i] += r; im[i] += m; }
     }
     return { re, im, mag: re.map((r, i) => 10 * Math.log10(r * r + im[i] * im[i] + 1e-24)) };
