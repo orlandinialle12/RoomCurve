@@ -548,7 +548,7 @@ function drawBass(){const cv=$('#bassGraph');if(!cv||!R||!R.art||!R.art.comb||!M
  g.textAlign='center';for(const f of [20,30,40,50,60,80,100,150,200]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),h-Bm);g.stroke();g.fillText(String(f),x(f),h-8)}
  const line=(a,col,wd)=>{g.strokeStyle=col;g.lineWidth=wd;g.beginPath();idx.forEach((i,j)=>{const X=x(GRID[i]),Y=y(a[i]);j?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()};
  B.forEach(a=>line(a,'rgba(160,168,178,.55)',1.2));Af.forEach(a=>line(a,'#3fcf8e',1.8));
- g.textAlign='left';g.fillStyle='#a0a8b2';g.fillText('prima: solo il sub 1, senza correzione',L+8,T+12);g.fillStyle='#3fcf8e';g.fillText('dopo: tutte le sorgenti e la correzione',L+8,T+26)}
+ g.textAlign='left';g.fillStyle='#a0a8b2';g.fillText('prima',L+8,T+12);g.fillStyle='#3fcf8e';g.fillText('dopo',L+8,T+26)}
 function drawAll(){const cv=$('#cfAll');if(!cv||!R)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const ks=Object.keys(R.ch).map(Number).filter(k=>!av.hide.includes(k)),pt=av.pt==='avg'?null:M.positions[+av.pt];
