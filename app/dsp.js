@@ -1,7 +1,8 @@
-/* RoomCurve - motore DSP multicanale (5.1 / 7.1)
-   Catena: ingresso -> matrice (passante / upmix / riduzione 7.1->5.1) -> gestione bassi
-           -> per canale: livello, fase, ritardo, EQ parametrica, FIR, modalità notte, limitatore -> uscita
-   Usato sia dalla finestra principale sia dalla finestra Web (YouTube). */
+/* RoomCurve - formule dei filtri e formato dei preset (nessun audio passa da qui).
+   Il suono in tempo reale lo elabora il motore nativo (engine/*.cs su Windows) oppure CamillaDSP (app/camilla.js):
+   questo file calcola i coefficienti dei biquad (una sola volta, qui) e il motore li usa così come arrivano.
+   Le stesse formule servono ai grafici e alla calibrazione, così quello che vedi è quello che senti.
+   Filter formulas and preset format only (no audio runs here): the real-time engines receive these coefficients as-is. */
 (function (root) {
   const CH = 8;
   const db2 = d => Math.pow(10, (d || 0) / 20);
@@ -26,123 +27,6 @@
     o.ch = Array.from({ length: CH }, (_, k) => ({ ...defChannel(), ...(((p && p.ch) || [])[k] || {}) }));
     o.ch.forEach(c => { c.peq = Array.isArray(c.peq) ? c.peq.map(f => ({ on: f.on !== false, type: f.type || 'peaking', f: +f.f || 1000, g: +f.g || 0, q: +f.q || 1 })) : []; });
     return o;
-  }
-
-  function create(ctx, opts) {
-    opts = opts || {};
-    const input = ctx.createGain();
-    const output = ctx.createChannelMerger(CH);
-    const inSplit = ctx.createChannelSplitter(CH);
-    input.connect(inSplit);
-    const inAn = [];
-    for (let i = 0; i < CH; i++) { const a = ctx.createAnalyser(); a.fftSize = 512; inSplit.connect(a, i); inAn.push(a); }
-    let nodes = [], live = null, structKey = '', cfg = null, firBuf = [], upActive = false, bypass = false, layout = '5.1';
-
-    const mk = (type, set) => { const n = ctx['create' + type](); if (set) set(n); nodes.push(n); return n; };
-    const biq = (type, f, q, g) => mk('BiquadFilter', n => { n.type = type; n.frequency.value = f; if (q != null) n.Q.value = q; if (g != null) n.gain.value = g; });
-    const lr4 = (type, f, src) => { const a = biq(type, f, BW_DB), b = biq(type, f, BW_DB); src.connect(a); a.connect(b); return b; };
-
-    function teardown() { try { inSplit.disconnect(); } catch (e) {} inAn.forEach((a, i) => inSplit.connect(a, i)); nodes.forEach(n => { try { n.disconnect(); } catch (e) {} }); nodes = []; live = null; }
-
-    function key(p) {
-      return JSON.stringify([bypass, layout, upActive, p.upmix, p.bm.on, p.limiter.on, p.night,
-        p.ch.map((c, k) => [c.peq.length, c.peq.map(f => f.type), !!firBuf[k]])]);
-    }
-
-    function build() {
-      teardown();
-      const p = cfg; const n7 = layout === '7.1';
-      const outs = n7 ? [0, 1, 2, 3, 4, 5, 6, 7] : [0, 1, 2, 3, 4, 5];
-      // 1) matrice
-      const mat = [];
-      for (let k = 0; k < CH; k++) mat.push(mk('Gain', g => { g.gain.value = 1; }));
-      const link = (i, k, v) => { const g = mk('Gain', n => { n.gain.value = v; }); inSplit.connect(g, i); g.connect(mat[k]); };
-      if (upActive && !bypass) {
-        link(0, 0, 1); link(1, 1, 1); link(0, 2, 0.35); link(1, 2, 0.35);
-        link(0, 4, 0.5); link(1, 4, -0.5); link(1, 5, 0.5); link(0, 5, -0.5);
-        if (n7) { link(0, 6, 0.35); link(1, 6, -0.35); link(1, 7, 0.35); link(0, 7, -0.35); }
-      } else {
-        for (let k = 0; k < CH; k++) if (outs.includes(k)) link(k, k, 1);
-        if (!n7) { link(6, 4, Math.SQRT1_2); link(7, 5, Math.SQRT1_2); }
-      }
-      // ritardo e filtro dei surround creati dall'upmix (effetto ambiente)
-      const post = mat.map((m, k) => {
-        if (upActive && !bypass && k >= 4) {
-          const d = mk('Delay', n => { n.delayTime.value = 0.012; });
-          const lp = biq('lowpass', 7000, BW_DB);
-          m.connect(d); d.connect(lp); return lp;
-        }
-        return m;
-      });
-      // 2) gestione bassi
-      const pre = [];
-      if (p.bm.on && !bypass) {
-        const sub = mk('Gain', g => { g.gain.value = db2(p.bm.subGain); });
-        for (const k of outs) {
-          if (k === 3) continue;
-          pre[k] = lr4('highpass', p.bm.xover, post[k]);
-          lr4('lowpass', p.bm.xover, post[k]).connect(sub);
-        }
-        const lfe = lr4('lowpass', p.bm.lfeLpf, post[3]);
-        const sum = mk('Gain'); lfe.connect(sum); sub.connect(sum); pre[3] = sum;
-      } else outs.forEach(k => { pre[k] = post[k]; });
-      // 3) catena per canale
-      const anySolo = p.ch.some((c, k) => outs.includes(k) && c.solo);
-      live = { trim: [], delay: [], peq: [], comp: [], lim: [], sub: null };
-      for (const k of outs) {
-        const c = p.ch[k];
-        let n = pre[k];
-        const t = mk('Gain'); n.connect(t); n = t; live.trim[k] = t;
-        const d = mk('Delay', x => { x.delayTime.value = 0; }); n.connect(d); n = d; live.delay[k] = d;
-        live.peq[k] = [];
-        if (!bypass) {
-          for (const f of c.peq) { const b = biq(f.type, f.f, f.q, f.g); n.connect(b); n = b; live.peq[k].push(b); }
-          if (firBuf[k]) { const cv = mk('Convolver', x => { x.normalize = false; x.buffer = firBuf[k]; }); n.connect(cv); n = cv; }
-          if (p.night) { const cp = mk('DynamicsCompressor', x => { x.threshold.value = -32; x.knee.value = 12; x.ratio.value = 4; x.attack.value = 0.01; x.release.value = 0.35; }); n.connect(cp); n = cp; live.comp[k] = cp; }
-        }
-        if (p.limiter.on) { const l = mk('DynamicsCompressor', x => { x.threshold.value = p.limiter.ceil; x.knee.value = 0; x.ratio.value = 20; x.attack.value = 0.001; x.release.value = 0.1; }); n.connect(l); n = l; live.lim[k] = l; }
-        n.connect(output, 0, k);
-      }
-      live.anySolo = anySolo;
-      structKey = key(p);
-      params();
-    }
-
-    function params() {
-      if (!live) return;
-      const p = cfg, t = ctx.currentTime;
-      const anySolo = p.ch.some(c => c.solo);
-      for (let k = 0; k < CH; k++) {
-        const c = p.ch[k];
-        if (live.trim[k]) {
-          let g = bypass ? 1 : db2(c.gain + (k === 2 ? (p.dialog || 0) : 0)) * (c.inv ? -1 : 1);
-          if (c.mute || (anySolo && !c.solo)) g = 0;
-          live.trim[k].gain.setTargetAtTime(g, t, 0.01);
-        }
-        if (live.delay[k]) live.delay[k].delayTime.setTargetAtTime(bypass ? 0 : Math.min(0.19, Math.max(0, (c.delay || 0) / 1000)), t, 0.01);
-        (live.peq[k] || []).forEach((b, i) => { const f = c.peq[i]; if (!f) return; b.frequency.value = f.f; b.Q.value = f.q; b.gain.value = f.on ? f.g : 0; if (!f.on && (f.type === 'highpass' || f.type === 'lowpass')) { b.frequency.value = f.type === 'highpass' ? 5 : 22000; } });
-      }
-    }
-
-    function set(p, o) {
-      cfg = normPreset(p);
-      if (o && o.layout) layout = o.layout;
-      if (o && 'bypass' in o) bypass = !!o.bypass;
-      if (o && o.fir) firBuf = o.fir.map(a => {
-        if (!a || !a.length) return null;
-        const b = ctx.createBuffer(1, a.length, ctx.sampleRate); b.getChannelData(0).set(a); return b;
-      });
-      if (o && o.fir) structKey = '';
-      if (cfg.upmix === 'on') upActive = true; else if (cfg.upmix === 'off') upActive = false;
-      if (key(cfg) !== structKey || !live) build(); else params();
-    }
-    function setUpmixActive(v) { if (!cfg || cfg.upmix !== 'auto' || v === upActive) return; upActive = v; build(); }
-    function setBypass(v) { bypass = !!v; if (cfg) build(); }
-    // rileva se il contenuto è solo stereo guardando l'ingresso
-    const buf = new Float32Array(512);
-    function inputLevels() { return inAn.map(a => { a.getFloatTimeDomainData(buf); let m = 0; for (let i = 0; i < buf.length; i += 2) { const v = Math.abs(buf[i]); if (v > m) m = v; } return m; }); }
-    set(opts.preset || defPreset(), { layout: opts.layout || '5.1' });
-    return { input, output, set, setUpmixActive, setBypass, inputLevels, get upmixActive() { return upActive; }, get bypass() { return bypass; } };
   }
 
   /* --- risposta in frequenza dei filtri, identica a Web Audio (per grafici e calcoli) --- */
@@ -190,7 +74,43 @@
     return out;
   }
 
-  const api = { CH, create, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };
+
+  /* --- configurazione per il motore audio (Windows: engine/*.cs, oppure CamillaDSP: camilla.js) ---
+     p: preset; o: {layout:'2.0'|'2.1'|'5.1'|'7.1', fs, dspOn, vol, mute, bypass, firB64:[8] (Float32 in base64 o null)} */
+  const LAYOUTS = { '2.0': [0, 1], '2.1': [0, 1, 3], '5.1': [0, 1, 2, 3, 4, 5], '7.1': [0, 1, 2, 3, 4, 5, 6, 7] };
+  const lr4 = (t, f, fs) => { const c = biquadCoefs(t, f, BW_DB, 0, fs); return [c, c.slice()]; };
+  function matrices(n7, lay) {
+    const I = () => Array.from({ length: 8 }, () => new Array(8).fill(0));
+    if (lay === '2.0' || lay === '2.1') {
+      // riduzione a stereo (come i lettori: centrale e surround a -3 dB sui due lati), poi tutto a -3 dB per non saturare
+      const pass = I(), g = Math.SQRT1_2; pass[0][0] = g; pass[1][1] = g; pass[0][2] = pass[1][2] = g * g; pass[0][4] = pass[1][5] = g * g; pass[0][6] = pass[1][7] = g * 0.5;
+      if (lay === '2.1') pass[3][3] = 1; else { pass[0][3] = pass[1][3] = g * 0.5; }
+      const up = I(); up[0][0] = 1; up[1][1] = 1; if (lay === '2.1') up[3][3] = 1; return { pass, up };
+    }
+    const pass = I(); for (let k = 0; k < (n7 ? 8 : 6); k++) pass[k][k] = 1;
+    if (!n7) { pass[4][6] = Math.SQRT1_2; pass[5][7] = Math.SQRT1_2; }
+    const up = I(); up[0][0] = 1; up[1][1] = 1; up[2][0] = .35; up[2][1] = .35; up[4][0] = .5; up[4][1] = -.5; up[5][1] = .5; up[5][0] = -.5;
+    if (n7) { up[6][0] = .35; up[6][1] = -.35; up[7][1] = .35; up[7][0] = -.35; }
+    return { pass, up };
+  }
+  function engineConfig(p, o) {
+    p = normPreset(p); o = o || {};
+    const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
+    const { pass, up } = matrices(n7, lay);
+    const anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo), coef = (t, f, q, g) => biquadCoefs(t, f, q, g || 0, fs);
+    const ch = p.ch.map((c, k) => {
+      let g = Math.pow(10, (c.gain + (k === 2 ? (p.dialog || 0) : 0)) / 20) * (c.inv ? -1 : 1);
+      if (c.mute || (anySolo && !c.solo) || !CL.includes(k)) g = 0;
+      const xo = k === 3 ? null : c.xo, hasX = typeof xo === 'number' && xo >= 20;
+      return { Gain: g, DelayMs: +c.delay || 0, Peq: c.peq.filter(f => f.on !== false).map(f => coef(f.type, f.f, f.q, f.g)), Fir: o.firB64 && o.firB64[k] ? o.firB64[k] : null,
+        BmHp: hasX ? lr4('highpass', xo, fs) : null, BmLp: hasX ? lr4('lowpass', xo, fs) : null, Large: xo === 'large' };
+    });
+    return { Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpPost: [coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12,
+      BmOn: !!p.bm.on && lay !== '2.0', BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
+      Ch: ch, Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
+  }
+
+  const api = { CH, LAYOUTS, matrices, engineConfig, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,4 +1,4 @@
-// RoomCurve - processo principale: finestra, icona nella barra, avvio con Windows, motore audio nativo
+// RoomCurve - processo principale: finestra, icona nella barra, avvio automatico, motore audio (nativo su Windows, CamillaDSP su Linux e macOS)
 const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -7,6 +7,7 @@ const { spawn } = require('child_process');
 app.setName('RoomCurve');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
+const IS_WIN = process.platform === 'win32';
 let win = null, tray = null, eng = null, engBuf = '', quitting = false, engWanted = true, engRestarts = 0;
 const userDir = () => app.getPath('userData');
 const cfgFile = () => path.join(userDir(), 'config.json');
@@ -21,7 +22,7 @@ function log(line) {
 const langFile = () => path.join(userDir(), 'lingua.txt');
 function readLang() {
   try { const l = fs.readFileSync(langFile(), 'utf8').trim(); if (l === 'it' || l === 'en') return l; } catch (e) {}
-  try { const out = require('child_process').execSync('reg query "HKCU\\Software\\RoomCurve" /v Language', { windowsHide: true }).toString();
+  if (IS_WIN) try { const out = require('child_process').execSync('reg query "HKCU\\Software\\RoomCurve" /v Language', { windowsHide: true }).toString();
     const m = out.match(/Language\s+REG_\w+\s+(\S+)/); if (m) return m[1].trim() === '1040' ? 'it' : 'en'; } catch (e) {}
   return /^it/i.test(app.getLocale() || '') ? 'it' : 'en';
 }
@@ -35,6 +36,7 @@ function enginePath() {
   return c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } });
 }
 function startEngine() {
+  if (!IS_WIN) return;   // su Linux e macOS il suono lo elabora CamillaDSP
   const exe = enginePath();
   if (!exe) { send('engine', { ev: 'error', msg: T('Motore audio non trovato (RoomCurveEngine.exe)', 'Audio engine not found (RoomCurveEngine.exe)') }); return; }
   eng = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -98,7 +100,7 @@ app.whenReady().then(() => {
   createWindow(); createTray(); startEngine();
 });
 app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
-app.on('before-quit', () => { quitting = true; engWanted = false; try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
+app.on('before-quit', () => { quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
 app.on('window-all-closed', () => {});
 
 /* ---------- IPC ---------- */
@@ -174,9 +176,9 @@ ipcMain.handle('log', (e, line) => { log(line); return true; });
 ipcMain.handle('open-logs', () => shell.openPath(path.join(userDir(), 'registro')));
 ipcMain.handle('set-login', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--nascosto'] }); return true; });
 ipcMain.handle('get-login', () => app.getLoginItemSettings({ args: ['--nascosto'] }).openAtLogin);
-ipcMain.handle('app-info', () => ({ version: app.getVersion(), data: userDir(), engine: !!enginePath() }));
-ipcMain.handle('open-sound', () => shell.openExternal('ms-settings:sound'));
-ipcMain.handle('open-sound-cpl', () => { spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });
+ipcMain.handle('app-info', () => ({ version: app.getVersion(), data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform }));
+ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
+ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });
 ipcMain.handle('open-url', (e, u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
 // prende preset, calibrazione e misure dal programma Cinema installato su questo PC
 ipcMain.handle('import-cinema', () => {
@@ -193,6 +195,7 @@ ipcMain.handle('import-cinema', () => {
 });
 ipcMain.handle('has-cinema', () => { try { return fs.statSync(path.join(app.getPath('appData'), 'Cinema', 'cabina-config.json')).isFile(); } catch (e) { return false; } });
 ipcMain.handle('vbcable-status', () => new Promise(res => {
+  if (!IS_WIN) return res('na');
   const c = [path.join(process.resourcesPath || '', 'vbcable.ps1'), path.join(__dirname, 'build', 'vbcable.ps1')];
   const ps = c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } });
   if (!ps) return res('unknown');
@@ -202,6 +205,7 @@ ipcMain.handle('vbcable-status', () => new Promise(res => {
   p.on('exit', () => { const v = (out.trim().split(/\s+/).pop() || 'unknown'); log('[vbcable] stato ' + v); res(v); }); p.on('error', () => res('unknown'));
 }));
 ipcMain.handle('install-vbcable', () => new Promise(res => {
+  if (!IS_WIN) return res(9);
   const c = [path.join(process.resourcesPath || '', 'vbcable.ps1'), path.join(__dirname, 'build', 'vbcable.ps1')];
   const ps = c.find(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } });
   if (!ps) return res(9);
@@ -209,3 +213,68 @@ ipcMain.handle('install-vbcable', () => new Promise(res => {
   p.on('exit', code => { log('[vbcable] uscita ' + code); res(code); }); p.on('error', () => res(8));
 }));
 ipcMain.handle('quit',() => { quitting = true; app.quit(); });
+
+/* ---------- CamillaDSP (Linux, macOS, e Windows se scelto): il programma esterno che elabora il suono ---------- */
+let cam = null, camWanted = false, camArgs = null, camRestarts = 0;
+const camDir = () => path.join(userDir(), 'camilladsp');
+const exeName = IS_WIN ? 'camilladsp.exe' : 'camilladsp';
+const isFile = p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } };
+function camFind(pref) {
+  const home = require('os').homedir();
+  const c = [pref, path.join(camDir(), exeName), path.join(home, exeName), path.join(home, 'camilladsp', exeName), path.join(home, 'bin', exeName), path.join(home, '.local', 'bin', exeName),
+    '/usr/local/bin/camilladsp', '/usr/bin/camilladsp', '/opt/homebrew/bin/camilladsp', '/opt/camilladsp/camilladsp']
+    .concat(String(process.env.PATH || '').split(path.delimiter).filter(Boolean).map(d => path.join(d, exeName)));
+  return c.find(p => p && isFile(p)) || null;
+}
+function camStart(exe, port) {
+  camStop(); camWanted = true; camArgs = [exe, port];
+  // -w: aspetta la configurazione dal websocket (la manda l'interfaccia); solo su questo PC (127.0.0.1)
+  try { cam = spawn(exe, ['-w', '-p', String(port), '-a', '127.0.0.1'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+  catch (e) { send('cam', { ev: 'error', msg: e.message }); return false; }
+  const lg = d => String(d).split(/\r?\n/).filter(Boolean).forEach(l => { log('[camilladsp] ' + l.slice(0, 400)); if (/ERROR|panicked/i.test(l)) send('cam', { ev: 'log', msg: l.slice(0, 300) }); });
+  cam.stdout.on('data', lg); cam.stderr.on('data', lg);
+  cam.on('error', e => { log('[camilladsp] ' + e.message); send('cam', { ev: 'error', msg: e.message }); });
+  cam.on('exit', code => {
+    log('[camilladsp] uscito con codice ' + code); cam = null; send('cam', { ev: 'exit', code });
+    if (camWanted && !quitting && camRestarts++ < 20) setTimeout(() => { if (camWanted && !cam) { camStart(...camArgs); send('cam', { ev: 'restarted' }); } }, 1500);
+  });
+  log('[camilladsp] avviato ' + exe + ' porta ' + port);
+  return true;
+}
+function camStop() { camWanted = false; if (cam) { try { cam.kill(); } catch (e) {} cam = null; } }
+function run(cmd, args) {
+  return new Promise(res => { let out = '', err = ''; let p; try { p = spawn(cmd, args, { windowsHide: true }); } catch (e) { return res({ code: -1, out: '', err: e.message }); }
+    p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; }); p.on('error', e => res({ code: -1, out, err: e.message })); p.on('exit', code => res({ code, out, err })); });
+}
+ipcMain.handle('cam-find', (e, pref) => camFind(pref));
+ipcMain.handle('cam-start', (e, exe, port) => camStart(exe, port || 1234));
+ipcMain.handle('cam-stop', () => { camStop(); return true; });
+ipcMain.handle('cam-running', () => !!cam);
+ipcMain.handle('cam-pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: T('Dov\'è il programma camilladsp?', 'Where is the camilladsp program?'), properties: ['openFile'] });
+  return r.canceled ? null : r.filePaths[0];
+});
+// scrive i FIR in file WAV che CamillaDSP legge; restituisce i percorsi completi
+ipcMain.handle('cam-files', (e, files) => {
+  const d = camDir(); fs.mkdirSync(d, { recursive: true });
+  return (files || []).map(f => { const p = path.join(d, path.basename(f.name)); fs.writeFileSync(p, Buffer.from(f.b64, 'base64')); return p; });
+});
+// PulseAudio / PipeWire: elenco delle uscite e scheda virtuale "RoomCurve" a 8 canali
+ipcMain.handle('pulse-sinks', async () => {
+  const r = await run('pactl', ['list', 'short', 'sinks']);
+  if (r.code !== 0) return { ok: false, msg: r.err || 'pactl non trovato' };
+  const def = (await run('pactl', ['get-default-sink'])).out.trim();
+  return { ok: true, def, sinks: r.out.split('\n').filter(Boolean).map(l => { const c = l.split('\t'); const m = /(\d+)ch\s+(\d+)Hz/.exec(c[3] || ''); return { name: c[1], ch: m ? +m[1] : 2, rate: m ? +m[2] : 48000 }; }) };
+});
+ipcMain.handle('pulse-virtual', async (e, makeDefault) => {
+  const l = await run('pactl', ['list', 'short', 'sinks']);
+  if (l.code !== 0) return { ok: false, msg: l.err || 'pactl non trovato' };
+  if (!l.out.split('\n').some(x => x.split('\t')[1] === 'roomcurve')) {
+    const r = await run('pactl', ['load-module', 'module-null-sink', 'sink_name=roomcurve', 'sink_properties=device.description=RoomCurve', 'channels=8',
+      'channel_map=front-left,front-right,front-center,lfe,rear-left,rear-right,side-left,side-right']);
+    if (r.code !== 0) return { ok: false, msg: r.err };
+    log('[pulse] creata la scheda virtuale roomcurve');
+  }
+  if (makeDefault) await run('pactl', ['set-default-sink', 'roomcurve']);
+  return { ok: true };
+});

@@ -1,7 +1,7 @@
 // RoomCurve - ponte sicuro tra interfaccia e sistema
 const { contextBridge, ipcRenderer } = require('electron');
 const inv = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
-const CH = ['engine', 'tray'];
+const CH = ['engine', 'tray', 'cam'];
 contextBridge.exposeInMainWorld('cabina', {
   engine: o => inv('engine-cmd', o),
   loadCfg: () => inv('cfg-load'),
@@ -28,6 +28,14 @@ contextBridge.exposeInMainWorld('cabina', {
   lang: (() => { try { return ipcRenderer.sendSync('get-lang'); } catch (e) { return ''; } })(),
   setLang: l => ipcRenderer.send('set-lang', l),
   importCinema: () => inv('import-cinema'),
+  camFind: p => inv('cam-find', p),
+  camStart: (exe, port) => inv('cam-start', exe, port),
+  camStop: () => inv('cam-stop'),
+  camRunning: () => inv('cam-running'),
+  camPick: () => inv('cam-pick'),
+  camFiles: f => inv('cam-files', f),
+  pulseSinks: () => inv('pulse-sinks'),
+  pulseVirtual: d => inv('pulse-virtual', d),
   hasCinema: () => inv('has-cinema'),
   on: (ch, cb) => { if (CH.includes(ch)) ipcRenderer.on(ch, (e, v) => cb(v)); }
 });

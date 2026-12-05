@@ -17,10 +17,15 @@
 <section class="view" id="v-motore"><div class="ovg2">
   <div class="panel"><h3>Correzione dell'audio del PC</h3>
     <p class="note" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
+    <div id="engKindRow"><label class="lbl" for="eKind">Motore audio</label>
+    <select id="eKind"><option value="native">RoomCurve (solo Windows)</option><option value="camilla">CamillaDSP (Linux, macOS, Windows)</option></select></div>
+    <div id="natBox">
     <label class="lbl" for="eIn">Sorgente: scheda virtuale (es. CABLE Input)</label>
     <select id="eIn"></select>
     <label class="lbl" for="eOut">Uscita: scheda audio vera (multicanale, collegata all'impianto)</label>
     <select id="eOut"></select>
+    </div>
+    <div id="camBox" hidden></div>
     <div class="row"><button class="big" data-a="eng-start" id="bEng">Avvia la correzione</button><button data-a="dev-ref">Aggiorna schede</button></div>
     <label class="chk"><input type="checkbox" id="eAuto"> Avvia la correzione da sola all'apertura</label>
     <p class="note" id="eMsg"></p>
@@ -59,6 +64,8 @@
     <li>Qui in <b>Correzione</b> scegli: Sorgente = <b>CABLE Input</b>, Uscita = <b>la tua scheda audio multicanale</b>, poi <b>Avvia la correzione</b>.</li>
     <li>Fai la <b>Calibrazione</b> con un microfono di misura (es. UMIK-1) e salva i filtri in uno slot.</li>
   </ol>
+  <h3 class="sp">Linux e macOS</h3>
+  <p class="note">Il suono passa da CamillaDSP (gratuito, versione 4): scaricalo da github.com/HEnquist/camilladsp e mettilo nella cartella home. In Correzione scegli il motore CamillaDSP e la scheda audio vera, poi Avvia la correzione. Su Linux RoomCurve crea da solo la scheda virtuale RoomCurve; sul Mac installa BlackHole 16ch e sceglilo come uscita del Mac.</p>
   <h3 class="sp">Sincronia labiale</h3>
   <p class="note">Il passaggio nella correzione aggiunge un piccolo ritardo (lo vedi in Stato). In VLC compensalo una volta sola: <b>Strumenti &gt; Sincronizzazione traccia</b> &gt; "Sincronizzazione traccia audio" con lo stesso valore in secondi, in negativo (es. −0,080 s).</p>
   <h3 class="sp">Perché la scheda virtuale</h3>
@@ -92,6 +99,8 @@
 <div class="toast" id="toast"></div>
 <script src="i18n.js"></script>
 <script src="dsp.js"></script>
+<script src="camilla.js"></script>
+<script src="camengine.js"></script>
 <script src="calmath.js"></script>
 <script src="app.js"></script>
 <script src="dspui.js"></script>

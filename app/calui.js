@@ -59,7 +59,7 @@ const outGain=k=>Math.pow(10,(C().level+chDb(k))/20);
 function pinkBuf(AC){const n=AC.sampleRate*3,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,s=0;
  for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;const p=b0+b1+b2+b3+b4+b5+b6+w*.5362;b6=w*.115926;d[i]=p;s+=p*p}
  const k=1/Math.sqrt(s/n)*0.5;for(let i=0;i<n;i++)d[i]*=k;return b}
-function startLevel(ch){stopLevel();A.audio();const AC=A.AC;if(!AC)return;A.stopAll();
+function startLevel(ch){if(camOff())return;stopLevel();A.audio();const AC=A.AC;if(!AC)return;A.stopAll();
  const src=AC.createBufferSource();src.buffer=pinkBuf(AC);src.loop=true;const g=AC.createGain();g.gain.value=outGain(ch);
  let n=src;if(ch===3){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=100;src.connect(f);n=f}else{const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1000;f.Q.value=0.25;src.connect(f);n=f}
  n.connect(g);g.connect(measOut(),0,A.wch(A.AC,ch));src.start();levelTest={src,g,ch};paintVol()}
@@ -129,8 +129,9 @@ async function verify(){
  finally{if(TC)TC.close().catch(()=>{});busy=false;render()}}
 
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
+const camOff=()=>{if(A.camMode()&&!A.E.running){A.toast('Con CamillaDSP le misure passano dalla scheda virtuale: prima avvia la correzione');return true}return false};
 async function measure(pi){
- if(busy)return;busy=true;cancel=false;stopLevel();A.stopAll();
+ if(busy||camOff())return;busy=true;cancel=false;stopLevel();A.stopAll();
  const c=C(),nm=c.mics.length,pts=ARR[c.arr].pts;
  try{
   await openMics();const AC=A.AC,fs=AC.sampleRate,chs=chans();

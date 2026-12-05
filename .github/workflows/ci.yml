@@ -1,0 +1,29 @@
+# Controlli automatici a ogni modifica: formule dei filtri e configurazioni CamillaDSP verificate con il vero camilladsp
+name: Controlli
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Formule e traduzione per CamillaDSP
+        run: node test/run.js
+      - name: Scarica CamillaDSP
+        run: |
+          curl -sSL -o cdsp.tgz https://github.com/HEnquist/camilladsp/releases/download/v4.1.3/camilladsp-linux-pulseaudio-amd64.tar.gz
+          tar xzf cdsp.tgz
+          ./camilladsp --version
+      - name: CamillaDSP accetta le configurazioni di RoomCurve
+        run: |
+          for f in test/out/check/*.yml; do echo "== $f"; ./camilladsp --check "$f"; done
+          # anche la versione con PulseAudio, come la usa il programma su Linux
+          ./camilladsp --check test/out/pulse-51.yml

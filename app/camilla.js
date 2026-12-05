@@ -1,0 +1,155 @@
+/* RoomCurve - traduzione della configurazione del motore in una configurazione CamillaDSP (v4)
+   Translates the engine configuration (the same object the Windows engine receives) into a CamillaDSP config.
+   Stessi coefficienti dei biquad del motore di Windows (tipo Free), quindi lo stesso suono.
+   Pipeline: ingresso -> matrice -> (upmix) -> gestione bassi (copie dei canali verso il sub) -> livello, ritardo,
+             PEQ, FIR, limitatore per canale -> ordine dei canali della scheda d'uscita. */
+(function (root) {
+  const RC = ['L', 'R', 'C', 'LFE', 'Ls', 'Rs', 'Lr', 'Rr'];
+  // ordine dei canali delle schede: per ogni posizione del dispositivo, quale canale RoomCurve (0 L,1 R,2 C,3 LFE,4 Ls,5 Rs,6 Lr,7 Rr)
+  // wav = Windows, macOS, PulseAudio/PipeWire (FL FR FC LFE BL BR SL SR); alsa = ALSA "hw" (FL FR RL RR FC LFE SL SR)
+  const ORDERS = {
+    wav: { 2: [0, 1], 3: [0, 1, 3], 4: [0, 1, 4, 5], 6: [0, 1, 2, 3, 4, 5], 8: [0, 1, 2, 3, 6, 7, 4, 5] },
+    alsa: { 2: [0, 1], 3: [0, 1, 3], 4: [0, 1, 4, 5], 6: [0, 1, 4, 5, 2, 3], 8: [0, 1, 6, 7, 2, 3, 4, 5] }
+  };
+  const PULSE_MAP = 'front-left,front-right,front-center,lfe,rear-left,rear-right,side-left,side-right';
+  function orderOf(kind, n) {
+    const o = (ORDERS[kind] || ORDERS.wav)[n];
+    if (o) return o;
+    return Array.from({ length: n }, (_, i) => i < 8 ? i : -1);
+  }
+  const r6 = v => Math.round(v * 1e6) / 1e6;
+  const db = g => 20 * Math.log10(Math.max(1e-9, Math.abs(g)));
+  const free = c => ({ type: 'Biquad', parameters: { type: 'Free', a1: c[4], a2: c[5], b0: c[0], b1: c[1], b2: c[2] } });
+
+  /* cfg: la configurazione del motore (app.js compile()); o: {
+       samplerate, chunksize, capture:{type,device,channels}, playback:{type,device,channels},
+       inOrder:'wav'|'alsa', outOrder:'wav'|'alsa', firPath:(k)=>percorso del FIR del canale k (null = nessun FIR), title } */
+  function build(cfg, o) {
+    const used = cfg.Layout >= 8 ? 8 : 6, nIn = o.capture.channels, nOut = o.playback.channels;
+    const inOrd = orderOf(o.inOrder, nIn), outOrd = orderOf(o.outOrder, nOut);
+    const devPos = k => inOrd.indexOf(k);           // posizione sul dispositivo d'ingresso del canale RoomCurve k (-1 se non c'è)
+    const filters = {}, mixers = {}, processors = {}, pipeline = [];
+    const addF = (name, f, chs) => { filters[name] = f; pipeline.push({ type: 'Filter', channels: chs, names: [name] }); };
+    const upOn = !cfg.Bypass && cfg.Upmix === 'on';
+    // 1) ingresso -> 8 canali RoomCurve, con la matrice (passante, riduzione 7.1->5.1, oppure upmix)
+    const M = cfg.Bypass ? null : (upOn ? cfg.MatUp : cfg.MatPass);
+    const map = [];
+    for (let k = 0; k < 8; k++) {
+      const src = [];
+      if (k < used) {
+        if (M) { for (let j = 0; j < 8; j++) { const g = (M[k] || [])[j] || 0, p = devPos(j); if (g !== 0 && p >= 0) src.push({ channel: p, gain: r6(Math.abs(g)), inverted: g < 0, scale: 'linear' }); } }
+        else { // DSP spento: passante, con i posteriori dentro i surround se l'impianto è 5.1 (come il motore)
+          const p = devPos(k); if (p >= 0) src.push({ channel: p, gain: 1, inverted: false, scale: 'linear' });
+          if (used === 6 && (k === 4 || k === 5)) { const q = devPos(k + 2); if (q >= 0) src.push({ channel: q, gain: 0.7071, inverted: false, scale: 'linear' }); }
+        }
+      }
+      if (src.length) map.push({ dest: k, sources: src });
+    }
+    mixers.rc_ingresso = { description: 'Ingresso -> canali RoomCurve / input -> RoomCurve channels (' + RC.join(' ') + ')', channels: { in: nIn, out: 8 }, mapping: map };
+    pipeline.push({ type: 'Mixer', name: 'rc_ingresso' });
+    if (!cfg.Bypass) {
+      // 2) surround creati dall'upmix: ritardo e passa-basso, come nel motore
+      if (upOn) {
+        const sur = [4, 5, 6, 7].filter(k => k < used);
+        if (cfg.UpPostDelayMs) addF('rc_upmix_ritardo', { type: 'Delay', parameters: { delay: cfg.UpPostDelayMs, unit: 'ms', subsample: false } }, sur);
+        (cfg.UpPost || []).forEach((c, i) => addF('rc_upmix_lp' + (i + 1), free(c), sur));
+      }
+      // 3) gestione dei bassi: ogni canale manda una copia filtrata al sub
+      const ch = k => (cfg.Ch || [])[k] || {};
+      if (cfg.BmOn) {
+        const bass = [];
+        for (let k = 0; k < used; k++) if (k !== 3 && !ch(k).Large) bass.push(k);
+        if (bass.length) {
+          mixers.rc_copie_bassi = { description: 'Copia dei canali per il sub / copies for the subwoofer', channels: { in: 8, out: 16 },
+            mapping: [...Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }] })),
+              ...bass.map(k => ({ dest: 8 + k, sources: [{ channel: k, gain: 0, inverted: false }] }))] };
+          pipeline.push({ type: 'Mixer', name: 'rc_copie_bassi' });
+          for (const k of bass) {
+            (ch(k).BmHp || cfg.BmHp || []).forEach((c, i) => addF(`rc_${RC[k]}_passa_alto${i + 1}`, free(c), [k]));
+            (ch(k).BmLp || cfg.BmLp || []).forEach((c, i) => addF(`rc_${RC[k]}_al_sub${i + 1}`, free(c), [8 + k]));
+          }
+          mixers.rc_somma_sub = { description: 'Somma dei bassi nel sub / bass summed into the sub', channels: { in: 16, out: 8 },
+            mapping: Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: k === 3
+              ? [{ channel: 3, gain: 1, inverted: false, scale: 'linear' }, ...bass.map(b => ({ channel: 8 + b, gain: r6(cfg.BmSubGain ?? 1), inverted: false, scale: 'linear' }))]
+              : [{ channel: k, gain: 0, inverted: false }] })) };
+        }
+        (cfg.BmLfe || []).forEach((c, i) => addF('rc_LFE_passa_basso' + (i + 1), free(c), [3]));
+        if (bass.length) pipeline.push({ type: 'Mixer', name: 'rc_somma_sub' });
+      }
+      // 4) catena di ogni canale: livello e polarità, ritardo, PEQ, FIR
+      for (let k = 0; k < used; k++) {
+        const c = ch(k), g = c.Gain ?? 1;
+        if (g === 0) addF(`rc_${RC[k]}_livello`, { type: 'Gain', parameters: { gain: 0, inverted: false, mute: true, scale: 'dB' } }, [k]);
+        else if (g !== 1) addF(`rc_${RC[k]}_livello`, { type: 'Gain', parameters: { gain: r6(db(g)), inverted: g < 0, scale: 'dB' } }, [k]);
+        if (c.DelayMs) addF(`rc_${RC[k]}_ritardo`, { type: 'Delay', parameters: { delay: r6(c.DelayMs), unit: 'ms', subsample: false } }, [k]);
+        (c.Peq || []).forEach((q, i) => addF(`rc_${RC[k]}_peq${i + 1}`, free(q), [k]));
+        const fp = c.Fir && o.firPath ? o.firPath(k) : null;
+        if (fp) addF(`rc_${RC[k]}_fir`, { type: 'Conv', parameters: { type: 'Wav', filename: fp } }, [k]);
+      }
+      // 5) modalità notte (compressore) e limitatore
+      const mains = Array.from({ length: used }, (_, k) => k);
+      if (cfg.Night) {
+        processors.rc_notte = { type: 'Compressor', parameters: { channels: 8, attack: 0.01, release: 0.35, threshold: -32, factor: 4, makeup_gain: 0, monitor_channels: mains, process_channels: mains } };
+        pipeline.push({ type: 'Processor', name: 'rc_notte' });
+      }
+      if (cfg.LimOn) addF('rc_limitatore', { type: 'Limiter', parameters: { soft_clip: false, clip_limit: cfg.LimCeilDb ?? -1 } }, mains);
+    }
+    // 6) canali RoomCurve -> ordine della scheda d'uscita
+    const omap = [];
+    for (let j = 0; j < nOut; j++) { const k = outOrd[j]; if (k >= 0 && k < used) omap.push({ dest: j, sources: [{ channel: k, gain: 0, inverted: false }] }); }
+    mixers.rc_uscita = { description: 'Canali RoomCurve -> uscita / RoomCurve channels -> output', channels: { in: 8, out: nOut }, mapping: omap };
+    pipeline.push({ type: 'Mixer', name: 'rc_uscita' });
+
+    const dev = d => { const x = { type: d.type, channels: d.channels }; if (d.device != null && d.device !== '') x.device = d.device; return x; };
+    // PulseAudio/PipeWire: la scheda virtuale va con lo stesso orologio della scheda vera; ALSA Loopback si regola da solo;
+    // CoreAudio (BlackHole) e Wasapi (VB-CABLE) hanno un orologio diverso: serve il ricampionatore
+    const ownClock = o.capture.type !== 'Pulse' && o.capture.type !== 'Alsa';
+    const devices = { samplerate: o.samplerate || 48000, chunksize: o.chunksize || 1024, enable_rate_adjust: o.capture.type !== 'Pulse', capture: dev(o.capture), playback: dev(o.playback) };
+    if (ownClock) devices.resampler = { type: 'AsyncSinc', profile: 'Balanced' };
+    const out = { title: o.title || 'RoomCurve', description: 'RoomCurve ' + (o.version || '') + ' - ' + new Date().toISOString().slice(0, 10), devices, filters, mixers };
+    if (Object.keys(processors).length) out.processors = processors;
+    out.pipeline = pipeline;
+    return out;
+  }
+
+  /* ---------- YAML leggibile (solo quello che serve qui) ---------- */
+  function yStr(s) { return /^[A-Za-z0-9_.\/:,+()-][A-Za-z0-9_ .\/:,+()-]*$/.test(s) && !/^(true|false|null|yes|no|on|off|~)$/i.test(s) && isNaN(Number(s)) && !/[:]\s|\s$/.test(s) ? s : JSON.stringify(s); }
+  function yScalar(v) { if (v === null || v === undefined) return 'null'; if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '0'; if (typeof v === 'boolean') return String(v); return yStr(String(v)); }
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  function yaml(v, ind) {
+    ind = ind || '';
+    if (Array.isArray(v)) {
+      if (!v.length) return ' []';
+      if (v.every(x => !isObj(x) && !Array.isArray(x))) return ' [' + v.map(yScalar).join(', ') + ']';
+      return '\n' + v.map(x => { const s = yaml(x, ind + '  '); return ind + '- ' + s.replace(/^\n\s*/, ''); }).join('\n');
+    }
+    if (isObj(v)) {
+      const ks = Object.keys(v).filter(k => v[k] !== undefined);
+      if (!ks.length) return ' {}';
+      return '\n' + ks.map(k => ind + yStr(k) + ':' + (isObj(v[k]) || Array.isArray(v[k]) ? yaml(v[k], ind + '  ') : ' ' + yScalar(v[k]))).join('\n');
+    }
+    return ' ' + yScalar(v);
+  }
+  function toYaml(obj, header) { return (header ? header.replace(/^/gm, '# ') + '\n' : '') + '---' + yaml(obj, '') + '\n'; }
+
+  // WAV float 32 bit mono, per i FIR
+  function wavF32(a, fs) {
+    const n = a.length, b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 3, true); v.setUint16(22, 1, true);
+    v.setUint32(24, fs, true); v.setUint32(28, fs * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 32, true); w(36, 'data'); v.setUint32(40, n * 4, true);
+    for (let i = 0; i < n; i++) v.setFloat32(44 + i * 4, a[i], true);
+    return b;
+  }
+
+  // valori consigliati per ogni sistema
+  const PRESETS = {
+    linux: { capture: { type: 'Pulse', device: 'roomcurve.monitor' }, playback: { type: 'Pulse', device: '' }, inOrder: 'wav', outOrder: 'wav' },
+    'linux-alsa': { capture: { type: 'Alsa', device: 'hw:Loopback,1,0' }, playback: { type: 'Alsa', device: 'hw:0,0' }, inOrder: 'alsa', outOrder: 'alsa' },
+    mac: { capture: { type: 'CoreAudio', device: 'BlackHole 16ch' }, playback: { type: 'CoreAudio', device: '' }, inOrder: 'wav', outOrder: 'wav' },
+    win: { capture: { type: 'Wasapi', device: 'CABLE Output (VB-Audio Virtual Cable)' }, playback: { type: 'Wasapi', device: '' }, inOrder: 'wav', outOrder: 'wav' }
+  };
+
+  const api = { build, toYaml, wavF32, orderOf, PRESETS, PULSE_MAP, RC };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.CinemaCamilla = api;
+})(typeof window !== 'undefined' ? window : globalThis);

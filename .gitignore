@@ -4,3 +4,4 @@ engine/bin/
 engine/obj/
 build-log.txt
 build-ok.txt
+test/out/

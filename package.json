@@ -1,15 +1,21 @@
 {
   "name": "roomcurve",
   "productName": "RoomCurve",
-  "version": "2.0.1",
-  "description": "Correzione acustica dell'audio del PC (livelli, ritardi, EQ, calibrazione automatica) con misure in più punti e curva X",
+  "version": "2.1.0",
+  "description": "Correzione acustica dell'audio del PC (livelli, ritardi, EQ, calibrazione automatica) con misure in più punti e curva X - Windows, Linux e macOS",
   "main": "main.js",
-  "author": "RoomCurve contributors",
+  "author": {
+    "name": "RoomCurve contributors",
+    "email": "363930293+orlandinialle12@users.noreply.github.com"
+  },
   "license": "MIT",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win nsis"
+    "test": "node test/run.js",
+    "build": "electron-builder --win nsis",
+    "build:linux": "electron-builder --linux AppImage deb",
+    "build:mac": "electron-builder --mac dmg"
   },
   "devDependencies": {
     "electron": "33.4.11",
@@ -32,27 +38,23 @@
       "LICENSE.txt",
       "THIRD-PARTY.txt"
     ],
-    "extraResources": [
-      {
-        "from": "engine/bin/publish",
-        "to": "engine",
-        "filter": [
-          "RoomCurveEngine.exe"
-        ]
-      },
-      {
-        "from": "LEGGIMI.txt",
-        "to": "LEGGIMI.txt"
-      },
-      {
-        "from": "build/vbcable.ps1",
-        "to": "vbcable.ps1"
-      }
-    ],
     "win": {
       "target": "nsis",
       "icon": "build/icon.ico",
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "extraResources": [
+        {
+          "from": "engine/bin/publish",
+          "to": "engine",
+          "filter": [
+            "RoomCurveEngine.exe"
+          ]
+        },
+        {
+          "from": "build/vbcable.ps1",
+          "to": "vbcable.ps1"
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -69,6 +71,37 @@
         "en_US"
       ],
       "language": "1040"
+    },
+    "extraResources": [
+      {
+        "from": "LEGGIMI.txt",
+        "to": "LEGGIMI.txt"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Audio",
+      "synopsis": "Room correction for the PC audio",
+      "artifactName": "RoomCurve-${version}-${arch}.${ext}",
+      "maintainer": "RoomCurve contributors"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.music",
+      "identity": null,
+      "hardenedRuntime": false,
+      "artifactName": "RoomCurve-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "RoomCurve uses the measurement microphone to calibrate your speakers."
+      }
     }
-  }
+  },
+  "homepage": "https://github.com/orlandinialle12/RoomCurve"
 }

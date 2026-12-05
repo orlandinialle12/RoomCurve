@@ -1,6 +1,6 @@
 # RoomCurve
 
-**Free room correction for Windows home cinemas (2.0 / 2.1 / 5.1 / 7.1).**
+**Free room correction for home cinemas (2.0 / 2.1 / 5.1 / 7.1): Windows, Linux and macOS.**
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: please open an
@@ -19,7 +19,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 - 1/3-octave real-time analyzer (RTA) with pink noise per channel, like on cinema processors
 - Rotatable 3D view of the measurement points
 - 4 presets you can switch instantly, limiter, night mode, stereo to 5.1 upmix
-- Native low-latency audio engine (C#, WASAPI)
+- Native low-latency audio engine on Windows (C#, WASAPI); on Linux and macOS the sound runs through [CamillaDSP](https://github.com/HEnquist/camilladsp), driven by RoomCurve
 - English and Italian interface; checks GitHub for new versions at startup
 - REW link: send measurements to REW, import measurements from REW (open REW or WAV files)
 - Export filters for other programs: FIR WAV (JRiver, Roon, HQPlayer), Equalizer APO, CamillaDSP, REW PEQ, miniDSP biquads
@@ -33,23 +33,44 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 and Windows virtual cables carry at most 8 channels.
 
 ## Requirements
-Windows 10/11 64-bit, a multichannel sound card connected to your amp or processor,
-[VB-CABLE](https://vb-audio.com/Cable/) (free) and a USB measurement microphone (e.g. UMIK-1).
+A multichannel sound card connected to your amp or processor and a USB measurement microphone (e.g. UMIK-1), plus:
+- **Windows 10/11 64-bit:** [VB-CABLE](https://vb-audio.com/Cable/) (free). Optional: CamillaDSP instead of the built-in engine.
+- **Linux:** PulseAudio or PipeWire (`pactl`) and [CamillaDSP 4](https://github.com/HEnquist/camilladsp/releases)
+  (`camilladsp-linux-pulseaudio-amd64`). RoomCurve creates the 8-channel virtual device "RoomCurve" by itself.
+- **macOS:** [BlackHole 16ch](https://existential.audio/blackhole/) (free) and CamillaDSP 4 (`camilladsp-macos-…`).
 
 ## Install
-Download `RoomCurve Setup x.y.z.exe` from [Releases](../../releases) and follow `LEGGIMI.txt`.
+From [Releases](../../releases): `RoomCurve Setup x.y.z.exe` (Windows, then follow `LEGGIMI.txt`),
+`RoomCurve-x.y.z-x86_64.AppImage` or `.deb` (Linux), `RoomCurve-x.y.z-mac-arm64.dmg` / `-x64.dmg` (macOS).
+On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Correction),
+pick the real sound card as output and press *Start the correction*.
+The Mac build is not signed: the first time, right-click the app > Open.
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program and the installer are in English and Italian.
+
+## How it is built
+| Part | What it does | Runs on the audio in real time? |
+|---|---|---|
+| `main.js`, `preload.js` | Electron window, tray, files, starts the audio engine | no |
+| `app/dsp.js` | **the only place** where filter coefficients, crossovers and mix matrices are calculated | no |
+| `app/calmath.js`, `app/calui.js`, `app/rta.js` | sweeps, impulse responses, FFT, filter design, graphs (calibration maths) | no |
+| `engine/*.cs` | Windows audio engine (NAudio WASAPI): runs the biquads/FIR it receives from `dsp.js` | **yes** |
+| `app/camilla.js`, `app/camengine.js` | translate the same configuration for CamillaDSP and drive it over its websocket | no (CamillaDSP does) |
+
+The JavaScript only does maths for calibration and graphs: the audio itself never runs through JS.
+Both engines receive the same coefficients, so the graphs show exactly what you hear.
+`npm test` checks the filter formulas and the CamillaDSP translation; on GitHub the CamillaDSP
+configurations are also validated with the real `camilladsp --check` at every change.
 
 ## Build
 Windows: double-click `CREA-INSTALLER.bat` (installs Node.js LTS and the .NET 8 SDK if missing).
-Layout: `main.js` / `preload.js` (Electron), `app/` (interface and calibration maths),
-`engine/` (C# audio engine, NAudio WASAPI).
+Linux: `npm install && npm run build:linux` · macOS: `npm install && npm run build:mac`.
+The Linux and macOS packages are also built automatically by GitHub Actions for every release.
 
 ---
 
 ## Italiano
 
-Correzione acustica gratuita per tutto l'audio del PC Windows (2.0 / 2.1 / 5.1 / 7.1), con misure
+Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
 guidate in più punti e la curva X SMPTE ST 202 come riferimento. **In fase di sviluppo:** pareri,
 misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issues).
 
@@ -59,9 +80,13 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Analizzatore RTA a 1/3 d'ottava come sui processori cinema, vista 3D dei punti, 4 preset
 - Curva per ogni cassa, grafico con tutte le casse, incroci consigliati, misura di verifica attraverso la correzione
 - Curva modificabile nell'RTA, controllo di VB-CABLE mancante o guasto (codice 10)
+- Su Windows usa il suo motore audio (C#); su Linux e macOS il suono passa da [CamillaDSP](https://github.com/HEnquist/camilladsp), comandato da RoomCurve con gli stessi filtri
+- Il JavaScript fa solo i calcoli della calibrazione e i grafici: l'audio non passa mai dal JS
 - Il Dolby Atmos non è supportato (viene decodificato dall'amplificatore, non dal PC)
 
-Installazione: scarica il setup da [Releases](../../releases) e leggi `LEGGIMI.txt`.
+Installazione: scarica da [Releases](../../releases) il setup per Windows (poi leggi `LEGGIMI.txt`),
+l'AppImage o il .deb per Linux, il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` (versione 4)
+nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
 Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma e installazione in italiano e inglese.
 
 ## License / Licenza

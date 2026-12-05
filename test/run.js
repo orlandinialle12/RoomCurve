@@ -1,0 +1,102 @@
+// RoomCurve - controlli automatici: formule dei filtri, configurazione del motore e traduzione per CamillaDSP.
+// Uso: node test/run.js   (scrive anche test/out/*.yml, che la verifica su GitHub controlla con il vero camilladsp)
+const fs = require('fs'), path = require('path');
+const DSP = require('../app/dsp.js'), CC = require('../app/camilla.js');
+let fail = 0, n = 0;
+const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
+const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a.toFixed(4)} invece di ${b} (±${tol})`);
+const fsr = 48000, BW = DSP.BW_DB;
+const dbAt = (peq, f) => DSP.peqResponse(peq, [f], fsr)[0];
+
+console.log('1) Formule dei biquad');
+near(dbAt([{ type: 'peaking', f: 1000, g: -6, q: 2 }], 1000), -6, 0.01, 'peaking -6 dB al centro');
+near(dbAt([{ type: 'peaking', f: 63, g: 4.5, q: 5 }], 63), 4.5, 0.01, 'peaking +4.5 dB a 63 Hz');
+near(dbAt([{ type: 'peaking', f: 1000, g: -6, q: 2 }], 100), 0, 0.05, 'peaking lontano dal centro');
+near(dbAt([{ type: 'lowshelf', f: 100, g: 6 }], 10), 6, 0.05, 'lowshelf in basso');
+near(dbAt([{ type: 'lowshelf', f: 100, g: 6 }], 100), 3, 0.05, 'lowshelf a metà guadagno sulla frequenza');
+near(dbAt([{ type: 'highshelf', f: 5000, g: -4 }], 20000), -4, 0.2, 'highshelf in alto');
+near(dbAt([{ type: 'lowpass', f: 1000, q: BW }], 1000), -3.01, 0.02, 'passa-basso Butterworth -3 dB');
+near(dbAt([{ type: 'highpass', f: 80, q: BW }], 80), -3.01, 0.02, 'passa-alto Butterworth -3 dB');
+const lr = t => [{ type: t, f: 80, q: BW }, { type: t, f: 80, q: BW }];
+near(dbAt(lr('lowpass'), 80), -6.02, 0.02, 'Linkwitz-Riley 4 a -6 dB sull\'incrocio');
+// LR4: passa-alto + passa-basso sommati = risposta piatta (stessa fase)
+for (const f of [20, 50, 80, 120, 300]) {
+  const h = t => { let re = 1, im = 0; for (const q of lr(t)) { const [a, b] = DSP.biquadH(DSP.biquadCoefs(q.type, q.f, q.q, 0, fsr), f, fsr); const r = re * a - im * b; im = re * b + im * a; re = r; } return [re, im]; };
+  const [a, b] = h('lowpass'), [c, d] = h('highpass');
+  near(10 * Math.log10((a + c) ** 2 + (b + d) ** 2), 0, 0.01, `LR4 somma piatta a ${f} Hz`);
+}
+
+console.log('2) Configurazione del motore');
+const preset = {
+  name: 'Prova', upmix: 'off', night: false, bm: { on: true, xover: 80, subGain: -3, lfeLpf: 120 }, limiter: { on: true, ceil: -1 },
+  ch: [
+    { gain: -1.5, delay: 2.4, peq: [{ type: 'peaking', f: 63, g: -5, q: 4 }, { type: 'highshelf', f: 8000, g: -1 }] },
+    { gain: -2, delay: 1.1, inv: true, peq: [{ type: 'peaking', f: 120, g: -3, q: 3 }] },
+    { gain: 0, delay: 3.0, xo: 'large', peq: [] },
+    { gain: 4, delay: 0, peq: [{ type: 'peaking', f: 40, g: -6, q: 6 }] },
+    { gain: -4, delay: 0, xo: 90 }, { gain: -4, delay: 0, xo: 90 }, {}, {}
+  ]
+};
+const cfg = DSP.engineConfig(preset, { layout: '5.1', fs: fsr });
+ok(cfg.Layout === 6 && cfg.BmOn, 'layout 5.1 con gestione bassi');
+ok(cfg.Ch[1].Gain < 0, 'polarità invertita = guadagno negativo');
+ok(cfg.Ch[6].Gain === 0 && cfg.Ch[7].Gain === 0, 'canali non usati spenti');
+ok(cfg.Ch[4].BmHp && cfg.Ch[4].BmHp.length === 2, 'incrocio personale del surround (LR4)');
+ok(cfg.Ch[2].Large === true, 'centrale "grande"');
+ok(JSON.stringify(cfg.Ch[0].Peq[0]) === JSON.stringify(DSP.biquadCoefs('peaking', 63, 4, -5, fsr)), 'PEQ del motore = formula di dsp.js');
+
+console.log('3) Traduzione per CamillaDSP');
+const out = path.join(__dirname, 'out'); fs.mkdirSync(out, { recursive: true });
+function check(name, conf) {
+  const mx = conf.mixers, fl = conf.filters;
+  let chans = conf.devices.capture.channels;
+  for (const st of conf.pipeline) {
+    if (st.type === 'Mixer') {
+      const m = mx[st.name]; ok(!!m, `${name}: mixer ${st.name} esiste`); if (!m) continue;
+      ok(m.channels.in === chans, `${name}: ${st.name} riceve ${chans} canali (dice ${m.channels.in})`);
+      const dests = m.mapping.map(x => x.dest); ok(new Set(dests).size === dests.length, `${name}: ${st.name} uscite non ripetute`);
+      for (const mp of m.mapping) { ok(mp.dest < m.channels.out, `${name}: ${st.name} uscita ${mp.dest} valida`);
+        const srcs = mp.sources.map(x => x.channel); ok(new Set(srcs).size === srcs.length, `${name}: ${st.name} sorgenti non ripetute`);
+        ok(srcs.every(c => c >= 0 && c < m.channels.in), `${name}: ${st.name} sorgenti valide`); }
+      chans = m.channels.out;
+    } else if (st.type === 'Filter') {
+      for (const f of st.names) ok(!!fl[f], `${name}: filtro ${f} esiste`);
+      ok(st.channels.every(c => c >= 0 && c < chans), `${name}: canali del filtro validi`);
+    } else if (st.type === 'Processor') ok(!!conf.processors[st.name], `${name}: processore ${st.name}`);
+  }
+  ok(chans === conf.devices.playback.channels, `${name}: l'uscita ha ${conf.devices.playback.channels} canali`);
+  for (const [k, f] of Object.entries(fl)) if (f.type === 'Biquad') { const p = f.parameters; ok(Math.abs(p.a2) < 1 && Math.abs(p.a1) < 1 + p.a2, `${name}: ${k} stabile`); }
+  fs.writeFileSync(path.join(out, name + '.yml'), CC.toYaml(conf, 'test ' + name));
+  // copia per "camilladsp --check" su qualsiasi sistema: stessi filtri, ingresso e uscita da file
+  const chk = JSON.parse(JSON.stringify(conf));
+  chk.devices = { samplerate: conf.devices.samplerate, chunksize: conf.devices.chunksize,
+    capture: { type: 'Stdin', channels: conf.devices.capture.channels, format: 'F32_LE' }, playback: { type: 'Stdout', channels: conf.devices.playback.channels, format: 'F32_LE' } };
+  fs.mkdirSync(path.join(out, 'check'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'check', name + '.yml'), CC.toYaml(chk, 'check ' + name));
+}
+const linux = CC.PRESETS.linux;
+const base = { samplerate: fsr, chunksize: 1024, capture: { type: 'Pulse', device: 'roomcurve.monitor', channels: 8 }, playback: { type: 'Pulse', device: 'alsa_output.usb-XMOS-00.analog-surround-71', channels: 8 }, inOrder: linux.inOrder, outOrder: linux.outOrder };
+const conf51 = CC.build(cfg, base);
+check('pulse-51', conf51);
+// i coefficienti nel file sono quelli del motore di Windows
+const pk = conf51.filters.rc_L_peq1.parameters, c0 = cfg.Ch[0].Peq[0];
+ok(pk.b0 === c0[0] && pk.b1 === c0[1] && pk.b2 === c0[2] && pk.a1 === c0[4] && pk.a2 === c0[5], 'CamillaDSP usa gli stessi coefficienti del motore');
+ok(conf51.mixers.rc_somma_sub.mapping[3].sources.length === 1 + 4, 'sub = LFE + L, R, Ls, Rs (centrale grande escluso)');
+ok(conf51.filters.rc_R_livello.parameters.inverted === true, 'polarità invertita sul destro');
+// uscita 8 canali standard: Ls (4) va in posizione 6 (SL)
+ok(conf51.mixers.rc_uscita.mapping.find(m => m.dest === 6).sources[0].channel === 4, 'Ls sulla posizione SL della scheda 7.1');
+
+const cfg71 = DSP.engineConfig({ ...preset, upmix: 'on', night: true }, { layout: '7.1', fs: fsr });
+check('alsa-71-upmix-notte', CC.build(cfg71, { ...base, capture: { type: 'Alsa', device: 'hw:Loopback,1,0', channels: 8 }, playback: { type: 'Alsa', device: 'hw:0,0', channels: 8 }, inOrder: 'alsa', outOrder: 'alsa' }));
+const cfgOff = DSP.engineConfig(preset, { layout: '5.1', fs: fsr, dspOn: false });
+check('coreaudio-passante', CC.build(cfgOff, { ...base, capture: { type: 'CoreAudio', device: 'BlackHole 16ch', channels: 8 }, playback: { type: 'CoreAudio', device: 'USB Audio', channels: 6 } }));
+const cfg20 = DSP.engineConfig({ ...preset, bm: { on: false } }, { layout: '2.0', fs: fsr });
+check('wasapi-stereo', CC.build(cfg20, { ...base, capture: { type: 'Wasapi', device: 'CABLE Output (VB-Audio Virtual Cable)', channels: 8 }, playback: { type: 'Wasapi', device: 'Speakers', channels: 2 } }));
+// con FIR
+const fir = new Float32Array(4096); fir[0] = 1;
+fs.writeFileSync(path.join(out, 'fir-L.wav'), Buffer.from(CC.wavF32(fir, fsr)));
+const cfgF = DSP.engineConfig({ ...preset }, { layout: '5.1', fs: fsr, firB64: [Buffer.from(fir.buffer).toString('base64')] });
+check('pulse-fir', CC.build(cfgF, { ...base, firPath: k => k === 0 ? path.join(out, 'fir-L.wav') : null }));
+
+console.log(`\n${n - fail}/${n} controlli superati`);
+process.exit(fail ? 1 : 0);

@@ -98,7 +98,7 @@
       files.push({ name: `miniDSP/96kHz/${LBL[k]}.txt`, text: miniDsp(p, 96000) });
     }
     // CamillaDSP
-    let cdsp = `# RoomCurve - CamillaDSP (v2), ${date}\n# Completa la sezione devices con le tue schede / fill in devices for your sound cards.\n# I numeri dei canali seguono l'ordine dell'uscita / channel numbers follow the output order: ${order.map((k, i) => i + '=' + LBL[k]).join(', ')}\ndevices:\n  samplerate: ${fs}\n  chunksize: 4096\n  capture: {type: Stdin, channels: ${order.length}, format: FLOAT32LE}\n  playback: {type: Stdout, channels: ${order.length}, format: FLOAT32LE}\nfilters:\n`;
+    let cdsp = `# RoomCurve - CamillaDSP (v4), ${date}\n# Completa la sezione devices con le tue schede / fill in devices for your sound cards.\n# I numeri dei canali seguono l'ordine dell'uscita / channel numbers follow the output order: ${order.map((k, i) => i + '=' + LBL[k]).join(', ')}\ndevices:\n  samplerate: ${fs}\n  chunksize: 4096\n  capture: {type: Stdin, channels: ${order.length}, format: F32_LE}\n  playback: {type: Stdout, channels: ${order.length}, format: F32_LE}\nfilters:\n`;
     for (const k of order) cdsp += `  rc_${LBL[k]}:\n    type: Conv\n    parameters:\n      type: Wav\n      filename: FIR/${LBL[k]}.wav\n`;
     cdsp += 'pipeline:\n' + order.map((k, i) => `  - type: Filter\n    channels: [${i}]\n    names: [rc_${LBL[k]}]\n`).join('');
     files.push({ name: 'CamillaDSP.yml', text: cdsp });
