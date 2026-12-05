@@ -520,7 +520,83 @@
     };
   }
 
-  const api = { checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  /* ---------- posizione delle casse dal controllo dei collegamenti ----------
+     microfono al posto (p0) e spostato di "shift" metri verso sinistra (p1): per ogni cassa
+     la differenza dei tempi d'arrivo, presa rispetto al centrale (o alla media di L e R), dà il seno dell'angolo.
+     Risultato: angolo (gradi, 0 = davanti, positivo a destra; ambiguo davanti/dietro) e distanza relativa (m) */
+  function speakerAngles(p0, p1, chs, shift = 0.4) {
+    if (!p0 || !p1) return null;
+    const ok = k => p0[k] && p1[k] && p0[k].snr >= 20 && p1[k].snr >= 20;
+    const d = k => (p1[k].arr - p0[k].arr) * 343;        // metri in più verso la cassa (più l'offset di misura, uguale per tutte)
+    let ref = null, refSin = 0;
+    if (chs.includes(2) && ok(2)) ref = d(2);
+    else if (ok(0) && ok(1)) ref = (d(0) + d(1)) / 2;   // L e R simmetriche: la media sta davanti
+    if (ref == null) return null;
+    const main = chs.filter(k => k !== 3 && ok(k)), far = Math.max(...main.map(k => p0[k].arr));
+    const out = {};
+    for (const k of main) {
+      const sn = Math.max(-1, Math.min(1, (d(k) - ref) / shift + refSin));   // spostarsi a sinistra allontana le casse di destra
+      out[k] = { sin: Math.round(sn * 100) / 100, deg: Math.round(Math.asin(sn) * 180 / Math.PI), closer: Math.round((far - p0[k].arr) * 343 * 100) / 100 };
+    }
+    return out;
+  }
+  // controlla gli angoli con quelli consigliati (ITU-R BS.775 e Dolby): frontali 22–30°, surround 90–110°, posteriori 135–150°
+  function placementAdvice(ang, lay) {
+    if (!ang) return [];
+    const out = [], A = k => ang[k] && Math.abs(ang[k].deg), side = k => ang[k] && ang[k].sin;
+    // la misura è approssimata (spostamento a mano, casse vicine): si avvisa solo quando si è chiaramente fuori
+    for (const k of [0, 1]) if (ang[k]) { const a = A(k); out.push({ k, sev: a < 15 || a > 38 ? 'warn' : 'ok', code: 'front', v: a }); }
+    if (ang[0] && ang[1]) { const dd = Math.abs(A(0) - A(1)); if (dd > 8) out.push({ k: 0, k2: 1, sev: 'warn', code: 'asym', v: dd }); }
+    if ((ang[0] && ang[0].sin > 0.05) || (ang[1] && ang[1].sin < -0.05)) out.push({ k: 0, sev: 'warn', code: 'lr-side' });
+    // surround: il seno vicino a 1 vuol dire di lato (tra circa 65° e 115°); più piccolo = troppo avanti o troppo dietro
+    for (const k of [4, 5]) if (ang[k]) { const s = Math.abs(side(k)); out.push({ k, sev: s < 0.7 ? 'warn' : 'ok', code: lay === '7.1' ? 'side71' : 'side', v: Math.round(Math.asin(Math.min(1, s)) * 180 / Math.PI) }); }
+    for (const k of [6, 7]) if (ang[k]) { const s = Math.abs(side(k)); out.push({ k, sev: s > 0.85 ? 'warn' : 'ok', code: 'rear', v: Math.round(Math.asin(Math.min(1, s)) * 180 / Math.PI) }); }
+    // distanze: una cassa molto più vicina delle altre (i ritardi la compensano, ma il suono resta sbilanciato)
+    const ks = Object.keys(ang).map(Number).filter(k => k !== 3);
+    for (const k of ks) if (ang[k].closer > 1.5) out.push({ k, sev: 'warn', code: 'near', v: ang[k].closer });
+    return out;
+  }
+
+  /* ---------- consigli per la stanza: onde stazionarie, buchi che la correzione non riempie, rimbombo, simmetria ----------
+     R: risultato della calibrazione (ch: meas, target, pred), dims: { l, w, h } in metri (facoltative) */
+  function roomAdvice(R, dims) {
+    if (!R || !R.ch) return [];
+    const out = [], ks = Object.keys(R.ch).map(Number);
+    const bk = ks.includes(3) ? 3 : ks.includes(0) ? 0 : ks[0], r = R.ch[bk];
+    if (!r || !r.target) return out;
+    const idx = GRID.map((f, i) => f >= 20 && f <= 200 ? i : -1).filter(i => i >= 0);
+    const ref = idx.map(i => r.meas[i] - r.target[i]).sort((a, b) => a - b)[Math.floor(idx.length / 2)];
+    const dv = idx.map(i => r.meas[i] - r.target[i] - ref);
+    const peaks = [], dips = [];
+    for (let j = 3; j < idx.length - 3; j++) {
+      const v = dv[j], win = dv.slice(j - 3, j + 4);
+      if (v > 5 && v === Math.max(...win)) peaks.push({ f: GRID[idx[j]], db: v });
+      if (v < -6 && v === Math.min(...win)) { const after = r.pred ? r.pred[idx[j]] - r.target[idx[j]] - ref : v; dips.push({ f: GRID[idx[j]], db: v, after }); }
+    }
+    const modes = [];
+    if (dims) for (const [key, L] of [['l', dims.l], ['w', dims.w], ['h', dims.h]]) if (L > 1) for (let n = 1; n <= 4; n++) modes.push({ key, n, f: n * 343 / (2 * L), L });
+    const name = f => { const m = modes.filter(x => Math.abs(x.f - f) / f < 0.06).sort((a, b) => Math.abs(a.f - f) - Math.abs(b.f - f))[0]; return m ? { key: m.key, n: m.n, L: m.L } : null; };
+    peaks.sort((a, b) => b.db - a.db).slice(0, 3).forEach(p => out.push({ sev: p.db > 9 ? 'warn' : 'info', code: 'peak', f: Math.round(p.f), db: Math.round(p.db), dist: Math.round(343 / (2 * p.f) * 10) / 10, mode: name(p.f) }));
+    dips.filter(d => d.after < -4).sort((a, b) => a.after - b.after).slice(0, 2).forEach(d => out.push({ sev: 'warn', code: 'dip', f: Math.round(d.f), db: Math.round(-d.db), mode: name(d.f) }));
+    const art = R.art;
+    if (art && art.before) {
+      if (art.before.sdSeats > 3.5) out.push({ sev: art.sup && art.sup.length ? 'info' : 'warn', code: 'seats', v: Math.round(art.before.sdSeats * 10) / 10, fixed: !!(art.sup && art.sup.length) });
+      if (R.art.decay && art.before.edt > 300) out.push({ sev: 'warn', code: 'boom', v: Math.round(art.before.edt), after: art.sup && art.sup.length ? Math.round(art.after.edt) : null });
+    }
+    // simmetria: L e R molto diverse sopra i 2 kHz (riflessioni diverse, casse girate diversamente)
+    if (R.ch[0] && R.ch[1]) { const hi = k => bandMean(R.ch[k].meas, 2000, 10000) - bandMean(R.ch[k].meas, 300, 1000); const d = hi(0) - hi(1); if (Math.abs(d) > 3) out.push({ sev: 'info', code: 'lr-treble', v: Math.round(Math.abs(d)), louder: d > 0 ? 0 : 1 }); }
+    if (!out.length) out.push({ sev: 'ok', code: 'fine' });
+    return out;
+  }
+
+  /* ---------- manopola del volume come sui processori cinema (Dolby CP650/CP750) ----------
+     7.0 = livello di riferimento; da 4 a 10 ogni 0.1 vale 1/3 di dB, sotto il 4 ogni 0.1 vale 2 dB */
+  function faderOf(dbRel) { const f = dbRel >= -10 ? 7 + dbRel / (10 / 3) : 4 + (dbRel + 10) / 20; return Math.max(0, Math.min(10, Math.round(f * 10) / 10)); }
+  function dbOfFader(f) { return f >= 4 ? (f - 7) * (10 / 3) : -10 + (f - 4) * 20; }
+  // livello in dB SPL dal livello del microfono (dBFS RMS, seno a fondo scala = −3 dB) e dal "Sens Factor" del file di calibrazione
+  function splOf(rmsDbfs, sens) { return rmsDbfs - sens + 94; }
+
+  const api = { speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -36,6 +36,7 @@
     <div id="camBox" hidden></div>
     <div class="row"><button class="big" data-a="eng-start" id="bEng">Avvia la correzione</button><button data-a="dev-ref">Aggiorna schede</button></div>
     <label class="chk"><input type="checkbox" id="eAuto"> Avvia la correzione da sola all'apertura</label>
+    <div class="vlc" id="vlcRow" hidden></div>
     <div class="note" id="eMsg"></div>
     <div class="row" id="vbcRow" hidden><button data-a="vbcable">Scarica e installa VB-CABLE</button></div>
   </div>
@@ -47,7 +48,9 @@
     <p class="note">"Converti in 5.1" si attiva solo quando arriva un audio stereo: i film già in 5.1/7.1 restano come sono.</p>
     <label class="lbl">Profilo d'ascolto</label>
     <div class="row" style="margin:0" id="profRow"></div>
-    <p class="note">Film: il suono della calibrazione. Musica: lo stereo resta stereo. Notte: esplosioni più basse e dialoghi più alti, per ascoltare piano. Si cambia anche dall'icona vicino all'orologio.</p>
+    <label class="chk"><input type="checkbox" id="eAutoProf"> Automatico: Film con l'audio multicanale, Musica con quello stereo</label>
+    <div class="tones" id="tones"></div>
+    <p class="note">Film: il suono della calibrazione. Musica: lo stereo resta stereo. Notte: esplosioni più basse e dialoghi più alti, per ascoltare piano. Bassi, alti e dialoghi si regolano per ogni profilo, sopra la calibrazione. Si cambia anche dall'icona vicino all'orologio.</p>
     <div class="row adv" style="margin:0"><button data-a="dsp-on" id="bDsp">DSP attivo</button></div>
     <div id="sumMain"></div>
     <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl></div>
@@ -58,6 +61,11 @@
     <div class="row" id="tBtns" style="margin:0"></div>
     <div class="row"><button data-a="tcyc" id="bCyc">Ciclo automatico</button><button data-a="tstop">Ferma</button></div>
     <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP.</p>
+    <h3 class="sp">Test delle vibrazioni</h3>
+    <div class="row" style="margin:0;align-items:center"><button data-a="vib" id="bVib">Avvia (bassi da 20 a 120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
+    <p class="note">Un suono lento sale dai bassi più profondi: ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p>
+  </div>
+  <div class="panel" id="refPanel"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
   </div>
 </div></section>
 
@@ -98,9 +106,9 @@
     <p class="note">Chiudendo la finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio. Per fermare tutto: clic destro sull'icona &gt; Esci.</p>
     <div class="row"><button data-a="quit">Esci da RoomCurve</button></div>
   </div>
-  <div class="panel" id="pCinema" hidden><h3>Prendi da Cinema</h3>
-    <p class="note" style="margin-top:0">Copia preset DSP, calibrazione e misure già fatti nel programma Cinema su questo PC.</p>
-    <div class="row"><button data-a="imp-cinema">Importa da Cinema</button></div>
+  <div class="panel"><h3>Chiedere aiuto</h3>
+    <p class="note" style="margin-top:0">Se qualcosa non va, prepara un unico file con impostazioni, misure e registro e allegalo alla segnalazione su GitHub. Non contiene dati personali: solo i nomi delle schede audio e del microfono.</p>
+    <div class="row"><button data-a="help-pack">Prepara il pacchetto per l'aiuto</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/issues/new">Apri la pagina delle segnalazioni</button></div>
   </div>
   <div class="panel"><h3>Configurazione</h3>
     <div class="row"><button data-a="cfg-exp">Esporta configurazione</button><button data-a="cfg-imp">Importa configurazione</button><button data-a="logs">Apri registro</button></div>

@@ -28,7 +28,7 @@ contextBridge.exposeInMainWorld('cabina', {
   lang: (() => { try { return ipcRenderer.sendSync('get-lang'); } catch (e) { return ''; } })(),
   setLang: l => ipcRenderer.send('set-lang', l),
   setTray: st => ipcRenderer.send('set-tray', st),
-  importCinema: () => inv('import-cinema'),
+  readLogs: n => inv('logs-read', n),
   updateDownload: o => inv('update-download', o),
   updateInstall: f => inv('update-install', f),
   updateReady: () => inv('update-ready'),
@@ -40,6 +40,5 @@ contextBridge.exposeInMainWorld('cabina', {
   camFiles: f => inv('cam-files', f),
   pulseSinks: () => inv('pulse-sinks'),
   pulseVirtual: d => inv('pulse-virtual', d),
-  hasCinema: () => inv('has-cinema'),
   on: (ch, cb) => { if (CH.includes(ch)) ipcRenderer.on(ch, (e, v) => cb(v)); }
 });

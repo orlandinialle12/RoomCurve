@@ -163,9 +163,12 @@ async function verify(){
    const snr=20*Math.log10(o.amp/Math.sqrt(nn/Math.max(1,cnt)+1e-30));
    const res=CAL.response(ir,fs,Math.max(0,o.onset-Math.round(fs*0.002)));
    v.ch[k]={mag:r3(res.mag.map((x,j)=>x-c.level-(A.D.vol||0)-(cal?CAL.interpLog(cal,GRID[j]):0))),snr:Math.round(snr)}}
+  // voto misurato: la risposta vera al punto 1, con la correzione attiva, confrontata con la curva obiettivo
+  R=R||compute();if(R){const Rm={ch:{}};for(const k of Object.keys(v.ch)){const r=R.ch[k];if(r&&r.target)Rm.ch[k]={meas:r.meas,target:r.target,pred:CAL.smooth(v.ch[k].mag,12),range:r.range,trim:r.trim,delay:r.delay}}
+   const sm=CAL.summary(Rm);if(sm){v.score=sm.scoreAfter;const D=A.D,p=A.curPreset();if(p.calib)p.calib.measured={score:v.score,date:v.date};D.history.push({date:v.date,kind:'ver',score:v.score,name:p.name});if(D.history.length>60)D.history.splice(0,D.history.length-60);A.save()}}
   M.verify=v;await saveM();av.what='ver';av.pt='0';
   const weak=chs.filter(k=>v.ch[k].snr<25).map(k=>A.LBL[k]);
-  msg=weak.length?'Verifica fatta, ma segnale debole su '+weak.join(', ')+': controlla volume e microfono.':'Verifica fatta: nel grafico "Tutte le casse" la linea spessa è la risposta misurata con la correzione.';
+  msg=(v.score!=null?'Voto misurato: '+v.score+' su 100. ':'')+(weak.length?'Verifica fatta, ma segnale debole su '+weak.join(', ')+': controlla volume e microfono.':'Verifica fatta: nel grafico "Tutte le casse" la linea spessa è la risposta misurata con la correzione.');
   A.ev('info','Calibrazione: '+msg);A.toast('Verifica completata');
  }catch(e){msg='Errore nella verifica: '+e.message;A.ev('err',msg)}
  finally{if(TC)TC.close().catch(()=>{});busy=false;render()}}
@@ -249,10 +252,11 @@ async function runCheck(ph){
    const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
    const res=CAL.response(ir,fs,Math.max(0,o.onset-Math.round(fs*0.002))),gk=outDb(k);
    P[k]={arr:(o.onset+a-sf)/fs,mag:res.mag.map((v,j)=>v-gk-(cal?CAL.interpLog(cal,GRID[j]):0)),snr:Math.round(20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30)))}});
-  if(ph===0){chk0={P,chs:chs.join()};const r=CAL.checkConn(P,null,chs);c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:1,ok:false,items:r.items,pairs:[]};
+  const AR=Q=>Object.fromEntries(Object.entries(Q).map(([k,v])=>[k,[v.arr,v.snr]]));
+  if(ph===0){chk0={P,chs:chs.join()};const r=CAL.checkConn(P,null,chs);c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:1,ok:false,items:r.items,pairs:[],a0:AR(P)};
    msg='Prima misura fatta. Ora sposta il microfono di 40 cm verso sinistra (verso la cassa sinistra, guardando lo schermo) e premi il pulsante 2.'}
   else{if(!chk0||chk0.chs!==chs.join()){msg='Rifai prima la misura 1 al tuo posto.';return}
-   const r=CAL.checkConn(chk0.P,P,chs);c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:2,ok:r.ok,items:r.items,pairs:r.pairs};
+   const r=CAL.checkConn(chk0.P,P,chs);c.check={date:new Date().toISOString(),lay:A.D.dsp.layout,phase:2,ok:r.ok,items:r.items,pairs:r.pairs,a0:AR(chk0.P),a1:AR(P)};
    msg=r.ok?(r.items.length?'Controllo finito: niente di grave, guarda gli avvisi qui sotto.':'Controllo finito: tutto collegato bene.'):'Controllo finito: c\'è qualcosa da sistemare, guarda qui sotto.';
    A.ev('info','Controllo collegamenti: '+JSON.stringify({items:r.items,pairs:r.pairs}))}
  }catch(e){msg=errMsg(e);A.ev('err','Controllo collegamenti: '+e.message)}
@@ -280,6 +284,37 @@ function chkArt(ph){const L=A.chList(),pos={0:[-100,40],1:[100,40],2:[0,32],3:[5
   ${ph===1?`<circle cx="0" cy="138" r="9" class="ghost"/><path d="M-12 138H${mx+14}" class="arr"/><path d="M${mx+21} 131l-8 7 8 7" class="arr"/><text x="${mx/2-4}" y="122" class="lab b">40 cm</text>`:''}
   <circle cx="${mx}" cy="138" r="10" class="mic"/></svg>`}
 window.__chkArt=chkArt;
+/* ---------- posizione delle casse e consigli per la stanza ---------- */
+function angles(){const ck=C().check;if(!ck||!ck.a0||!ck.a1||ck.lay!==A.D.dsp.layout)return null;const U=a=>Object.fromEntries(Object.entries(a).map(([k,v])=>[k,{arr:v[0],snr:v[1]}]));return CAL.speakerAngles(U(ck.a0),U(ck.a1),chans(),0.4)}
+function placeText(x){const n=nmK(x.k),v=x.v;switch(x.code){
+ case'front':return x.sev==='ok'?`${n}: circa ${v}° dal centro (consigliato 22–30°): bene.`:v<15?`${n}: circa ${v}° dal centro, troppo stretta: allargala verso 22–30°.`:`${n}: circa ${v}° dal centro, troppo larga: avvicinala verso 22–30°.`;
+ case'asym':return`Sinistro e destro non sono simmetrici (${v}° di differenza): mettili alla stessa distanza dal centro dello schermo.`;
+ case'lr-side':return'Il sinistro sembra a destra o il destro a sinistra: controlla i cavi o rifai il controllo spostando il microfono verso sinistra.';
+ case'side':case'side71':return x.sev==='ok'?`${n}: di lato (circa ${v}° oppure ${180-v}°): bene.`:`${n}: troppo avanti o troppo dietro (circa ${v}° oppure ${180-v}° dal centro). Per il ${x.code==='side71'?'7.1':'5.1'} il consigliato è 90–110°.`;
+ case'rear':return x.sev==='ok'?`${n}: dietro (circa ${180-v}°): bene.`:`${n}: troppo di lato. Nel 7.1 le posteriori vanno dietro, a 135–150°.`;
+ case'near':return`${n}: circa ${v} m più vicina della cassa più lontana. I ritardi lo compensano, ma se puoi allontanala un po'.`;
+ default:return x.code}}
+function placeHtml(){const a=angles();if(!a)return`<p class="note">Fai il controllo dei collegamenti (passo 2 compreso): dalle due misure RoomCurve calcola dove sono le casse.</p>`;
+ const L=CAL.placementAdvice(a,A.D.dsp.layout);return`<ul class="chkl">${L.map(x=>`<li class="${x.sev}"><i>${x.sev==='ok'?'✓':'!'}</i>${esc(placeText(x))}</li>`).join('')}</ul><p class="note">Angoli calcolati da quanto si è spostato il microfono (40 cm): sono indicativi, ±5°. Davanti e dietro non si distinguono: un surround a 70° o a 110° dà lo stesso valore.</p>`}
+const DIMN={l:'lunghezza',w:'larghezza',h:'altezza'};
+function advText(x){const md=x.mode;switch(x.code){
+ case'peak':return`Rimbombo a ${x.f} Hz (+${x.db} dB): ${md?`è l'onda stazionaria della ${DIMN[md.key]} della stanza (${md.L} m)${md.n>1?', armonica '+md.n:''}`:`probabile onda stazionaria tra due superfici distanti circa ${x.dist} m (o un multiplo)`}. La correzione lo abbassa; per accorciarlo nel tempo aiutano trappole per i bassi negli angoli e più subwoofer.`;
+ case'dip':return`Buco a ${x.f} Hz (−${x.db} dB) che la correzione non può riempire: lì le onde si annullano e alzare il volume non serve${md?` (è legato alla ${DIMN[md.key]} della stanza)`:''}. Prova a spostare il subwoofer di 30–50 cm, verso un angolo o a un quarto della parete, oppure il posto d'ascolto di 20–40 cm, poi rimisura.`;
+ case'seats':return`I bassi cambiano molto da un posto all'altro (${x.v} dB)${x.fixed?': i bassi attivi lo stanno già riducendo.':': attiva i bassi attivi o aggiungi un subwoofer, e misura più punti.'}`;
+ case'boom':return`Il rimbombo dei bassi dura ${x.v} ms${x.after!=null?` (${x.after} ms con i bassi attivi)`:''}: sopra i 300 ms la stanza trattiene molto i bassi. Aiutano trappole per i bassi negli angoli, tende pesanti, tappeti e mobili imbottiti.`;
+ case'lr-treble':return`Sinistro e destro hanno alti diversi (${x.v} dB, più alti sul ${x.louder===0?'sinistro':'destro'}): di solito una parete o un vetro vicino a una sola cassa, casse girate in modo diverso, oppure un tweeter che non funziona bene. Orientale tutte e due verso il posto principale e controlla il tweeter della più debole.`;
+ case'seat':return`Con la stanza lunga ${x.L} m evita di sederti esattamente a metà: intorno al 38% della lunghezza dalla parete dello schermo (circa ${x.v} m) i bassi di solito sono più regolari.`;
+ case'fine':return'Nelle misure non ci sono problemi importanti della stanza.';
+ default:return x.code}}
+function roomPanel(){if(!R)return'';const c=C(),d=c.room||{},adv=CAL.roomAdvice(R,d.l||d.w||d.h?d:null);
+ if(d.l>2)adv.push({sev:'info',code:'seat',L:d.l,v:Math.round(d.l*0.38*10)/10});
+ const inp=(k,l)=>`<label class="dim">${l} <input type="number" min="1" max="30" step="0.1" value="${d[k]||''}" data-v="room${k}" placeholder="m"></label>`;
+ return`<div class="panel roomp"><h3>Consigli per la stanza</h3><div class="ovg2"><div>
+  <ul class="chkl">${adv.map(x=>`<li class="${x.sev==='info'?'warn':x.sev}"><i>${x.sev==='ok'?'✓':x.sev==='warn'?'!':'i'}</i>${esc(advText(x))}</li>`).join('')}</ul>
+  <div class="row" style="align-items:center;margin:4px 0 0">${inp('l','Lunghezza')}${inp('w','Larghezza')}${inp('h','Altezza')}</div>
+  <p class="note">Facoltativo: con le misure della stanza in metri RoomCurve riconosce quale parete crea ogni rimbombo.</p></div>
+  <div><h4 class="sub">Posizione delle casse</h4>${placeHtml()}</div></div></div>`}
+
 function vChk(){const c=C(),ck=c.check&&c.check.lay===A.D.dsp.layout?c.check:null,ph=ck&&ck.phase===1&&chk0?1:0;
  const items=ck?ck.items:[],pairs=ck?ck.pairs||[]:[];
  const play=chans().filter(k=>!items.some(x=>x.k===k&&x.code==='silent'));
@@ -294,6 +329,7 @@ function vChk(){const c=C(),ck=c.check&&c.check.lay===A.D.dsp.layout?c.check:nul
  <div class="panel"><h3>Risultato del controllo</h3>${ck?`<ul class="chkl">${items.map(x=>`<li class="${x.sev}"><i>${x.sev==='bad'?'✕':'!'}</i>${esc(chkText(x))}</li>`).join('')}${okL.join('')}</ul>
   ${ck.phase===1?'<p class="note">Manca la misura 2: sinistra e destra non sono ancora controllate.</p>':ck.skipped?'<p class="note">Sinistra e destra non sono state controllate (passo 2 saltato).</p>':''}
   ${ck.phase===2&&ck.ok?'<p class="note good">Puoi passare alle misure.</p>':ck.phase===2?'<p class="note bad">Sistema i problemi segnati con ✕ e ripeti il controllo: con un cavo sbagliato la calibrazione verrebbe sbagliata.</p>':''}`:'<p class="empty">Qui comparirà il risultato.</p>'}
+  ${ck&&ck.phase===2&&!ck.skipped?`<h4 class="sub">Posizione delle casse</h4>${placeHtml()}`:''}
   <p class="note">Il controllo trova: casse che non suonano o suonano poco, volumi molto diversi tra le casse, centrale e sub scambiati, sinistra e destra scambiati (con la misura 2). La polarità (+ e − dei cavi) non si può controllare in modo affidabile con un microfono in stanza: per il sub la calcola la calibrazione.</p></div></div>`}
 
 /* ---------- calcolo dei filtri ---------- */
@@ -382,9 +418,20 @@ async function importIrs(items,opt){const c=C(),fs=items[0].fs;const cal=opt.cal
  msg=`${items.length} misure importate da REW${opt.timing?'':': senza riferimento di tempo i ritardi restano a 0, impostali con le distanze nella pagina DSP'}.`;A.toast('Misure importate da REW')}
 
 /* ---------- esportazione in uno slot (preset del DSP) ---------- */
+/* ---------- backup automatico: prima di sovrascrivere uno slot ne tiene una copia (ultime 10) ---------- */
+async function backupPreset(p,slot){const D=A.D,id='bk'+A.uid(),cp=JSON.parse(JSON.stringify(p));cp.id=id;
+ if(p.useFir){const f=await A.loadFir(p.id);await A.saveFir(id,f)}
+ D.backups.unshift({id,date:new Date().toISOString(),slot,name:p.name,score:p.calib&&p.calib.summary?p.calib.summary.scoreAfter:null,preset:cp});
+ for(const b of D.backups.splice(10))await A.X.saveBlob('fir-'+b.id+'.json','')}
+async function restoreBackup(i){const D=A.D,c=C(),b=D.backups[i];if(!b)return;const n=b.slot||0,cur=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
+ if(cur)await backupPreset(cur,n);const p=DSP.normPreset(JSON.parse(JSON.stringify(b.preset)));p.id=A.uid();
+ if(p.useFir){await A.saveFir(p.id,await A.loadFir(b.id))}
+ if(cur)Object.assign(cur,p,{id:cur.id});else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
+ c.slots[n]={id,name:p.name,date:(p.calib&&p.calib.date)||b.date};D.dsp.cur=id;A.save();await A.applyDSP();A.toast('Ripristinata la versione del '+new Date(b.date).toLocaleString()+' nello slot '+(n+1));render()}
 async function exportSlot(n){
  R=R||compute();if(!R){A.toast('Fai prima almeno una misura');return}
  const D=A.D,c=C(),old=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
+ if(old&&old.calib)await backupPreset(old,n);
  const base=old||A.curPreset(),p=DSP.normPreset(JSON.parse(JSON.stringify(base)));if(!old)p.id=A.uid();
  const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name.split(' (')[0];
  p.name=`Slot ${n+1} · ${tn}${c.mode==='mix'?' · fase mista':c.mode==='fir'?' · FIR':' · EQ'}`;
@@ -398,6 +445,7 @@ async function exportSlot(n){
  if(!old)D.dsp.presets.push(p);else Object.assign(old,p);
  c.slots[n]={id:p.id,name:p.name,date:p.calib.date};D.dsp.cur=p.id;
  if(p.useFir)await A.saveFir(p.id,fir);else await A.saveFir(p.id,null);
+ {const sm=p.calib.summary;if(sm){D.history.push({date:p.calib.date,kind:'cal',score:sm.scoreAfter,before:sm.scoreBefore,name:p.name});if(D.history.length>60)D.history.splice(0,D.history.length-60)}}
  A.save();await A.applyDSP();A.ev('info','Calibrazione esportata nello slot '+(n+1));A.toast('Filtri salvati nello slot '+(n+1)+' e attivati');render()}
 function useSlot(n){const s=C().slots[n];if(!s||!A.D.dsp.presets.some(p=>p.id===s.id)){A.toast('Slot vuoto');return}A.setPreset(s.id,'slot '+(n+1));A.toast('Attivo lo slot '+(n+1));render()}
 
@@ -587,7 +635,8 @@ function saveRow(){const c=C(),i=c.slots.findIndex(s=>s&&A.D.dsp.presets.some(p=
 function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel"><p class="empty">Prima fai almeno una misura.</p></div>';
  if(!R)R=compute();const gl=liveCG();if(!gl.some(g=>g.id===selG))selG=gl[0].id;
  const grp=c.groups[c.same&&selG!=='sub'?'fr':selG],ks=cgFind(selG).ch.filter(k=>R.ch[k]);
- return`${sumHtml(CAL.summary(R))}${saveRow()}${slotBar()}<div class="filg"><div class="panel graphp"><h3>Curva obiettivo · ${esc(cgFind(selG).name)}<span class="tc" id="cfTip"></span></h3>
+ const cp=A.curPreset();
+ return`${sumHtml(CAL.summary(R),cp.calib&&cp.calib.measured?{measured:cp.calib.measured}:null,true)}${saveRow()}${slotBar()}<div class="filg"><div class="panel graphp"><h3>Curva obiettivo · ${esc(cgFind(selG).name)}<span class="tc" id="cfTip"></span></h3>
   <canvas id="cfGraph" class="fgraph" aria-label="Risposta misurata, obiettivo e risultato"></canvas>
   ${view.time?'<canvas id="cfTime" class="tgraph" aria-label="Risposta al gradino"></canvas>':''}
   <div class="leg">${ks.map(k=>`<span><i class="sw" style="background:${COL[k]}"></i> ${NAMES[k]}</span>`).join('')}<span><i class="sw" style="background:#ffcf5c"></i> obiettivo</span><span>linea sottile: misura · linea spessa: dopo la correzione</span><span><i class="sw" style="background:rgba(255,77,77,.5)"></i> non corretto (tende)</span></div>
@@ -597,7 +646,9 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <label class="chk"><input type="checkbox" data-v="same"${c.same?' checked':''}> Stessa curva per tutti i diffusori (non il sub)</label>
    <label class="chk"><input type="checkbox" data-v="perch"${c.perCh?' checked':''}> Una curva per ogni cassa (L e R separati)</label>
    <p class="note">Ogni cassa viene sempre misurata da sola e ha i suoi filtri nel DSP: sinistra e destra hanno già correzioni diverse. Il gruppo (es. L + R) decide solo la <b>curva obiettivo</b> da raggiungere. Con la casella qui sopra puoi dare una curva diversa anche a ogni cassa.</p></div>
-  <div class="panel"><h3>Curva di riferimento</h3><select data-v="base">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}</select>
+  <div class="panel"><h3>Curva di riferimento</h3><select data-v="base">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}${(A.D.myCurves||[]).length?`<optgroup label="Le tue curve">${A.D.myCurves.map((m,i)=>`<option value="my:${i}">★ ${esc(m.name)}</option>`).join('')}</optgroup>`:''}</select>
+   <div class="row mycv" style="align-items:center"><input id="cvName" placeholder="nome della curva" maxlength="30" style="flex:1;min-width:120px"><button class="sm" data-c="cvsave">Salva la curva</button><button class="sm" data-c="cvimp">Importa</button><button class="sm" data-c="cvexp">Esporta</button></div>
+   ${(A.D.myCurves||[]).length?`<div class="mycl">${A.D.myCurves.map((m,i)=>`<span>★ ${esc(m.name)} <button class="sm x" data-c="cvdel" data-i="${i}" aria-label="Elimina ${esc(m.name)}">×</button></span>`).join('')}</div>`:''}
    <div class="row adv"><button class="sm" data-c="undo"${(undo[gKey()]||[]).length?'':' disabled'}>↶ Annulla</button><button class="sm" data-c="redo"${(redo[gKey()]||[]).length?'':' disabled'}>↷ Ripeti</button><button class="sm" data-c="treset">Ripristina</button></div><div class="row adv"><button class="sm" data-c="tgall">Applica a tutti i gruppi</button><button class="sm" data-c="cauto">Tende automatiche</button>${selG!=='sub'?'<button class="sm" data-c="tfit">Adatta i bassi al diffusore</button>':''}</div>
    <p class="note">La linea spessa segue la curva solo tra le tende rosse e può alzare al massimo di ${c.maxBoost} dB: fuori dalle tende, o dove la cassa non arriva, resta uguale alla misura. Con i bassi al sub, sotto l\'incrocio lavora la curva del gruppo Subwoofer.</p><p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi −3 dB per ottava, come si tarano gli impianti dei cinema. In una stanza piccola spesso suona meglio la versione per sale piccole.</p></div>
   <div class="panel"><h3>Gestione dei bassi</h3><label class="chk" style="margin-top:0"><input type="checkbox" data-v="bm"${c.bm.on?' checked':''}> Bassi dei diffusori al subwoofer</label>
@@ -615,10 +666,10 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="panel adv"><h3>Vista</h3><div class="chks">${[['meas','Misura (media)'],['spread','Dispersione tra i punti'],['target','Obiettivo'],['pred','Dopo la correzione'],['curtain','Tende'],['snap','Istantanea'],['time','Risposta al gradino']].map(([k,l])=>`<label class="chk" style="margin:0"><input type="checkbox" data-view="${k}"${view[k]?' checked':''}> ${l}</label>`).join('')}</div>
    <div class="row"><button class="sm" data-c="snap">Scatta istantanea</button></div></div>
   <div class="panel"><h3>Risultato</h3>${(R.warn||[]).map(w=>`<p class="note bad">⚠ ${esc(w)}</p>`).join('')}<table><thead><tr><th>Canale</th><th class="n">Livello</th><th class="n">Ritardo</th><th class="n">Diff. distanza</th></tr></thead><tbody>${Object.entries(R.ch).map(([k,r])=>`<tr><td>${A.LBL[k]}</td><td class="n tc">${r.trim>0?'+':''}${r.trim}</td><td class="n tc">${r.delay} ms</td><td class="n tc">${r.dist!=null?(r.dist>0?'+':'')+r.dist+' cm':'—'}</td></tr>`).join('')}</tbody></table><p class="note">Diff. distanza: di quanto ogni cassa è più vicina (−) a te rispetto alla più lontana, misurato al punto 1. I ritardi la compensano.</p></div>
-</div></div>${allPanel()}${navBtnsInline()}`}
+</div></div>${roomPanel()}${allPanel()}${navBtnsInline()}`}
 function navBtnsInline(){return''}
 /* ---------- risultato in parole semplici, con un voto da 0 a 100 ---------- */
-function sumHtml(s,meta){if(!s)return'';const f=v=>(Math.round(v*10)/10).toFixed(1),L=[];
+function sumHtml(s,meta,live){if(!s)return'';const f=v=>(Math.round(v*10)/10).toFixed(1),L=[];
  if(s.accBefore!=null&&s.accAfter!=null)L.push(`Precisione rispetto alla curva: da ±${f(s.accBefore)} a <b>±${f(s.accAfter)} dB</b>`);
  if(s.bassBefore!=null&&s.bassAfter!=null)L.push(`Picchi e buchi dei bassi: da ${f(s.bassBefore)} a <b>${f(s.bassAfter)} dB</b>`);
  if(s.seatsBefore!=null)L.push(`Differenza dei bassi tra i posti: da ${f(s.seatsBefore)} a <b>${f(s.seatsAfter)} dB</b>`);
@@ -626,7 +677,8 @@ function sumHtml(s,meta){if(!s)return'';const f=v=>(Math.round(v*10)/10).toFixed
  if(s.voiceBefore!=null&&s.voiceAfter!=null&&s.voiceBefore-s.voiceAfter>=0.3)L.push(`Voce più chiara: scostamento da ±${f(s.voiceBefore)} a <b>±${f(s.voiceAfter)} dB</b> tra 300 Hz e 4 kHz`);
  L.push(`<b>${s.n} canali allineati</b>: livelli pareggiati e ritardi compensati (fino a ${f(s.maxDelay)} ms)`);
  const col=s.scoreAfter>=80?'var(--ok)':s.scoreAfter>=60?'var(--cue)':'var(--red)';
- return`<div class="sumbox"><div class="score" style="border-color:${col}">${s.scoreAfter}<small>su 100</small></div><h4>Voto della stanza: da ${s.scoreBefore} a ${s.scoreAfter} su 100${meta&&meta.date?` <small class="note">· ${esc(new Date(meta.date).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT'))}</small>`:''}</h4><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul></div>`}
+ return`<div class="sumbox"><div class="score" style="border-color:${col}">${s.scoreAfter}<small>su 100</small></div><h4>Voto della stanza: da ${s.scoreBefore} a ${s.scoreAfter} su 100${meta&&meta.date?` <small class="note">· ${esc(new Date(meta.date).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT'))}</small>`:''}</h4><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul>
+  <div class="sumver">${meta&&meta.measured?`<span>Voto misurato con il microfono: <b>${meta.measured.score}</b> su 100 <small class="note">· ${esc(new Date(meta.measured.date).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT'))}</small></span>`:'<span class="note">Il voto qui sopra è calcolato. Dopo il salvataggio verificalo con il microfono.</span>'}<button class="sm" data-${live?'c':'a'}="${live?'verify':'quick-verify'}">Verifica con il microfono</button></div></div>`}
 window.__sumHtml=sumHtml;
 const gKey=()=>C().same&&selG!=='sub'?'fr':selG;
 /* ---------- tutte le casse insieme (come "All SPL" di REW) ---------- */
@@ -688,7 +740,8 @@ function curT(){const c=C(),g=c.groups[gKey()];return JSON.stringify({pts:g.pts,
 
 function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel"><p class="empty">Prima fai le misure.</p></div>';
  R=R||compute();
- return`${sumHtml(CAL.summary(R))}<div class="ovg2"><div class="panel"><h3>Salva i filtri in uno slot</h3>
+ const cp=A.curPreset();
+ return`${sumHtml(CAL.summary(R),cp.calib&&cp.calib.measured?{measured:cp.calib.measured}:null,true)}<div class="ovg2"><div class="panel"><h3>Salva i filtri in uno slot</h3>
   <p class="note" style="margin-top:0">Puoi tenere fino a 4 calibrazioni diverse (per esempio curva X, curva X per sale piccole, fase mista) e passare dall'una all'altra al volo per confrontarle.</p>
   ${c.slots.map((s,i)=>{const ok=s&&A.D.dsp.presets.some(p=>p.id===s.id),cur=ok&&A.D.dsp.cur===s.id;return`<div class="slotrow${cur?' cur':''}"><b>Slot ${i+1}</b><span>${ok?esc(s.name)+'<small>'+new Date(s.date).toLocaleString('it-IT')+'</small>':'<small>vuoto</small>'}</span><button class="act" data-c="toslot" data-i="${i}">Salva qui</button>${ok?`<button data-c="useslot" data-i="${i}"${cur?' disabled':''}>${cur?'Attivo':'Attiva'}</button>`:''}</div>`}).join('')}
   <div class="row"><button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Ascolta senza correzione':'Correzione spenta · riaccendi'}</button></div></div>
@@ -696,8 +749,59 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="row"><button data-c="psave">Salva progetto</button><button data-c="pload">Apri progetto</button></div>
   <p class="note">${measured().length} punti misurati · ${esc(ARR[M.arr||c.arr]?.name||'')} · ${M.date?new Date(M.date).toLocaleString('it-IT'):''}</p>
   <p class="note">Dopo il salvataggio lo slot diventa un preset nella pagina DSP: lì puoi ritoccare livelli, ritardi ed EQ a mano.</p></div>
+ ${histPanel()}${bkPanel()}
  <div class="panel adv"><h3>Filtri per altri programmi</h3><p class="note" style="margin-top:0">Esporta la calibrazione per usarla senza il motore di RoomCurve: FIR in WAV (JRiver, Roon, HQPlayer, convoluzione), Equalizer APO, CamillaDSP, filtri PEQ nel formato di REW, biquad per miniDSP e la tabella di livelli e ritardi.</p>
   <div class="row"><button data-c="expfilt">Esporta filtri…</button></div></div></div>`}
+
+/* ---------- storico dei voti e versioni precedenti ---------- */
+function histPanel(){const H=(A.D.history||[]).slice(-20);if(!H.length)return'';const W=520,Hh=150,x=i=>30+i*(W-50)/Math.max(1,H.length-1),y=v=>Hh-22-(v/100)*(Hh-40);
+ const ln=k=>{const P=H.map((h,i)=>h.kind===k?[x(i),y(h.score)]:null).filter(Boolean);return P.length>1?`<polyline points="${P.map(p=>p.join(',')).join(' ')}" class="l-${k}"/>`:''};
+ const df=d=>new Date(d).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT',{day:'2-digit',month:'2-digit'});
+ return`<div class="panel"><h3>Storico dei voti</h3><svg viewBox="0 0 ${W} ${Hh}" class="hist" role="img" aria-label="Voti nel tempo">${[0,50,100].map(v=>`<line x1="28" x2="${W-14}" y1="${y(v)}" y2="${y(v)}"/><text x="22" y="${y(v)+4}" class="ax">${v}</text>`).join('')}${ln('cal')}${ln('ver')}
+  ${H.map((h,i)=>`<circle cx="${x(i)}" cy="${y(h.score)}" r="5" class="d-${h.kind}"><title>${esc(df(h.date))} · ${h.score}</title></circle>`).join('')}${H.map((h,i)=>i%Math.ceil(H.length/6)===0?`<text x="${x(i)}" y="${Hh-6}" class="ax" text-anchor="middle">${esc(df(h.date))}</text>`:'').join('')}</svg>
+  <div class="leg"><span><i class="sw" style="background:var(--ok)"></i> calcolato al salvataggio</span><span><i class="sw" style="background:var(--blue)"></i> misurato con il microfono</span></div>
+  <p class="note">Rifai la verifica ogni tanto, o dopo aver spostato qualcosa: se il voto misurato scende molto, conviene ricalibrare.</p></div>`}
+function bkPanel(){const B=A.D.backups||[];if(!B.length)return'';
+ return`<div class="panel"><h3>Versioni precedenti</h3><p class="note" style="margin-top:0">Ogni volta che sovrascrivi uno slot, RoomCurve tiene una copia della versione di prima (le ultime 10).</p>
+  ${B.map((b,i)=>`<div class="slotrow"><b>Slot ${(b.slot||0)+1}</b><span>${esc(b.name)}<small>${esc(new Date(b.date).toLocaleString(window.RC_LANG==='en'?'en-GB':'it-IT'))}${b.score!=null?' · voto '+b.score:''}</small></span><button data-c="bkrest" data-i="${i}">Ripristina</button></div>`).join('')}</div>`}
+
+/* ---------- volume di riferimento come al cinema: rumore rosa a −20 dBFS su ogni canale = 85 dB SPL (manopola 7.0) ---------- */
+let REF={busy:false,msg:'',meter:null};
+const refSens=()=>{const m=C().mics[0]||{};return m.sens!=null?+m.sens:m.sensUser!=null?+m.sensUser:null};
+async function refMeasure(){const A0=A,ks=chans().filter(k=>k!==3),out={};const m=mics[0];
+ for(const k of ks){REF.msg='Misuro '+NAMES[k]+'…';paintRef();await A0.test(k);await sleep(1800);let p=0;for(let j=0;j<10;j++){p+=Math.pow(10,micLevel(m).rms/10);await sleep(200)}out[k]=10*Math.log10(p/10)}
+ A0.stopTest();return out}
+async function refCal(){if(REF.busy||busy)return;if(!A.E.running){A.toast('Prima avvia la correzione');return}if(!A.D.dsp.on){A.toast('Accendi la correzione (Dopo)');return}
+ const D=A.D,vol0=D.vol;REF.busy=true;REF.msg='';busy=true;
+ try{await openMics();D.vol=0;A.E.plain=true;await A.applyDSP();A.applyVol();await sleep(300);
+  const rms=await refMeasure();let sens=refSens();
+  if(sens==null){REF.meter={rms};REF.msg='Il file del microfono non ha la sensibilità: serve un fonometro per un solo canale.';return}
+  refDone(rms,sens)}
+ catch(e){REF.msg=errMsg(e)}
+ finally{D.vol=vol0;A.E.plain=false;await A.applyDSP();A.applyVol();busy=false;REF.busy=false;paintRef(true)}}
+function refDone(rms,sens){const D=A.D,spl={};for(const k in rms)spl[k]=Math.round(CAL.splOf(rms[k],sens)*10)/10;const v=Object.values(spl),avg=v.reduce((a,b)=>a+b,0)/v.length,vol=Math.round((85-avg)*10)/10;
+ D.ref={vol,spl,date:new Date().toISOString(),avg:Math.round(avg*10)/10};A.save();const sp=Math.max(...v)-Math.min(...v);
+ REF.msg=(vol>12?'Anche con il volume al massimo l\'impianto non arriva a 85 dB: alza il volume dell\'amplificatore e rifai la taratura. ':'Taratura fatta: 7.0 = '+(vol>0?'+':'')+vol.toFixed(1)+' dB. ')+(sp>2?'I canali differiscono di '+sp.toFixed(1)+' dB: rifai la calibrazione e poi la taratura.':'');REF.meter=null;A.renderStatus()}
+// senza sensibilità nel file: il fonometro legge il centrale (o il sinistro) e da lì si ricava la sensibilità del microfono
+async function refMeterPlay(){const k=chans().includes(2)?2:0;REF.meter.k=k;A.D.vol=0;A.E.plain=true;await A.applyDSP();A.applyVol();await A.test(k);REF.msg='Suona '+NAMES[k]+': leggi il fonometro (pesatura C, lento) e scrivi il valore.';paintRef(true)}
+async function refMeterOk(){const v=parseFloat(($('#refSpl')||{}).value);if(!(v>40&&v<130)){A.toast('Scrivi i dB letti sul fonometro');return}
+ await openMics();let p=0;for(let j=0;j<10;j++){p+=Math.pow(10,micLevel(mics[0]).rms/10);await sleep(150)}const rmsNow=10*Math.log10(p/10);A.stopTest();
+ const sens=rmsNow-v+94;C().mics[0].sensUser=Math.round(sens*100)/100;const rms=REF.meter.rms;A.E.plain=false;await A.applyDSP();A.applyVol();refDone(rms,sens);paintRef(true)}
+function refHtml(){const D=A.D,r=D.ref,f=v=>(v>0?'+':'')+v.toFixed(1);
+ return`<p class="note" style="margin-top:0">Nei cinema il riferimento è 85 dB per canale con rumore rosa a −20 dBFS: è il <b>7.0</b> della manopola dei processori Dolby. Con la taratura il volume di RoomCurve si legge anche così, e sai quando senti un film al livello in cui è stato mixato.</p>
+  ${r?`<p>Tarato il ${esc(new Date(r.date).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT'))}: <b>7.0 = ${f(r.vol)} dB</b>. Livelli misurati al riferimento: ${Object.entries(r.spl).map(([k,v])=>`${A.LBL[k]} ${(v+r.vol).toFixed(1)}`).join(' · ')} dB.</p>
+  <div class="row"><button data-r="go">Vai al 7.0</button><button data-r="cal"${REF.busy?' disabled':''}>Rifai la taratura</button></div>
+  <label class="chk"><input type="checkbox" id="sFader"${D.showFader!==false?' checked':''}> Mostra il volume come manopola cinema</label>
+  <p class="note">In casa molti preferiscono tra 5.5 e 6.0 (da 5 a 3,3 dB sotto il riferimento): il cinema è grande, la stanza no.</p>`
+  :`<div class="row"><button class="big" data-r="cal"${REF.busy?' disabled':''}>Taratura con il microfono</button></div><p class="note">Serve: correzione avviata, microfono di misura al posto principale (lo stesso della calibrazione, con il suo file), volume del PC al 100%. Ogni cassa suona per qualche secondo.</p>`}
+  ${REF.meter?`<div class="row" style="align-items:center">${REF.meter.k==null?'<button data-r="mplay">Suona il centrale per il fonometro</button>':`<input id="refSpl" type="number" min="40" max="130" step="0.1" placeholder="dB" style="width:7em"><button class="act" data-r="mok">Conferma</button>`}</div>`:''}
+  <p class="note" id="refMsg">${esc(REF.msg)}</p>`}
+function paintRef(full){const b=$('#refBox');if(!b)return;if(full||!b.__h){const h=refHtml();if(b.__h!==h){b.__h=h;b.innerHTML=h}}else{const m=$('#refMsg');if(m)m.textContent=REF.msg}}
+window.__refBox=()=>paintRef(true);
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#refBox'))return;const a=t.dataset.r;
+ if(a==='cal')refCal();else if(a==='go'){A.D.vol=A.D.ref.vol;A.applyVol();A.save()}else if(a==='mplay')refMeterPlay();else if(a==='mok')refMeterOk();paintRef(true)});
+document.addEventListener('change',e=>{if(e.target.id==='sFader'){A.D.showFader=e.target.checked;A.save();A.renderStatus()}});
+window.__calVerify=()=>{window.__calGo('esp');setTimeout(()=>verify(),400)};
 
 /* ---------- aggiornamenti leggeri ---------- */
 function paintMeters(){for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-50?'':'g'});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>e.textContent=l.rms<-150?'nessun segnale':l.rms.toFixed(1)+' dBFS'+(l.peak>-2?' ⚠':''));
@@ -767,7 +871,14 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'cauto':{snapT();const g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];for(const id of g){c.groups[id].lo=null;c.groups[id].hi=null}A.save();R=null;break}
   case'snap':if(R){snap={g:selG,ch:{}};for(const k of cgFind(selG).ch)if(R.ch[k])snap.ch[k]=R.ch[k].pred.slice();view.snap=true;A.toast('Istantanea salvata: ora cambia la curva e confronta')}break;
   case'toslot':await exportSlot(+t.dataset.i);return;
+  case'bkrest':await restoreBackup(+t.dataset.i);return;
   case'vbass':await verifyBass();return;
+  case'cvsave':{const nm=($('#cvName')&&$('#cvName').value||'').trim();if(!nm){A.toast('Scrivi un nome per la curva');return}const G=c.groups[gKey()];const L=A.D.myCurves,i=L.findIndex(x=>x.name===nm),o={name:nm,pts:G.pts.map(p=>({f:p.f,db:p.db}))};if(i>=0)L[i]=o;else L.push(o);A.save();A.toast('Curva "'+nm+'" salvata');break}
+  case'cvdel':{if(!confirmed(t))return;A.D.myCurves.splice(+t.dataset.i,1);A.save();break}
+  case'cvexp':{const G=c.groups[gKey()],nm=($('#cvName')&&$('#cvName').value||'').trim()||'curva';const r=await A.X.saveText('curva-'+nm.replace(/[^\w\- ]+/g,'')+'.txt','* RoomCurve: curva obiettivo "'+nm+'" (frequenza Hz, livello dB)\n'+G.pts.map(p=>p.f+' '+p.db).join('\n'));if(r)A.toast('Curva esportata');return}
+  case'cvimp':{const r=await A.X.openText(['txt','csv']);if(!r)return;let P=r.text.split(/\r?\n/).map(l=>l.trim().split(/[\s,;]+/).map(Number)).filter(a=>a.length>=2&&a[0]>=10&&a[0]<=24000&&isFinite(a[1])).map(a=>({f:Math.round(a[0]),db:Math.round(a[1]*10)/10}));
+   if(P.length<2){A.toast('Nel file non ci sono punti frequenza / dB');return}P.sort((a,b)=>a.f-b.f);if(P.length>24){const st=(P.length-1)/23;P=Array.from({length:24},(_,i)=>P[Math.round(i*st)])}
+   const nm=(r.name||'curva').replace(/\.[^.]+$/,'').replace(/^curva-/,'').slice(0,30);A.D.myCurves.push({name:nm,pts:P});snapT();const G=c.groups[gKey()];G.base='custom';G.pts=P.map(p=>({...p}));A.save();R=null;A.toast('Curva "'+nm+'" importata e applicata');break}
   case'vbassx':if(M){delete M.vbass;await saveM();render()}return;
   case'useslot':useSlot(+t.dataset.i);return;
   case'ab':A.D.dsp.on=!A.D.dsp.on;A.save();await A.applyDSP();A.toast(A.D.dsp.on?'Correzione accesa':'Correzione spenta: ascolti l\'impianto senza DSP');break;
@@ -790,11 +901,13 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
  switch(v){
   case'same':c.same=t.checked;if(c.same)c.perCh=false;break;
   case'perch':c.perCh=t.checked;if(c.perCh)c.same=false;ensure();break;
-  case'base':snapT();grp.base=t.value;grp.pts=CAL.targetPts(t.value);if(c.same&&selG!=='sub'&&c.groups.sub){c.groups.sub.base=t.value;c.groups.sub.pts=CAL.targetPts(t.value)}break;
+  case'base':snapT();if(/^my:/.test(t.value)){const mc=(A.D.myCurves||[])[+t.value.slice(3)];if(!mc)return;grp.base='custom';grp.pts=mc.pts.map(p=>({...p}));A.toast('Curva '+mc.name+' applicata');break}
+   grp.base=t.value;grp.pts=CAL.targetPts(t.value);if(c.same&&selG!=='sub'&&c.groups.sub){c.groups.sub.base=t.value;c.groups.sub.pts=CAL.targetPts(t.value)}break;
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
   case'subo':c.subOffset=clamp(+t.value,-6,15);break;
   case'art':c.art.on=t.checked;break;
   case'vbpt':vbPt=+t.value;return;
+  case'rooml':case'roomw':case'roomh':{c.room=c.room||{};const x=parseFloat(t.value);c.room[v.slice(4)]=x>1&&x<40?x:null;A.save();render();return}
   case'subout':{const s=c.subs;s.out=s.out||[];s.out[+t.dataset.j]=t.value===''?null:+t.value;break}case'artset':c.art.set=t.value;break;case'arthp':c.art.hp=+t.value;break;
   case'mode':c.mode=t.value;break;case'mb':c.maxBoost=clamp(+t.value,0,9);break;case'mc':c.maxCut=clamp(+t.value,3,20);break;
   case'fmix':c.fMix=clamp(+t.value,80,1000);break;case'pre':c.pre=+t.value;break;

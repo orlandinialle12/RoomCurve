@@ -155,5 +155,31 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   ok(sm.scoreAfter > sm.scoreBefore + 20 && sm.accAfter < sm.accBefore / 3 && sm.bassAfter < sm.bassBefore / 2 && sm.n === 3 && sm.maxDelay === 4, 'riassunto: voto e numeri migliorano ' + JSON.stringify(sm));
 }
 
+// posizione delle casse, consigli per la stanza, manopola cinema
+{
+  const CAL = require('../app/calmath.js'), G = CAL.GRID;
+  const pos = { 0: [-1.4, -2.6], 1: [1.4, -2.6], 2: [0, -2.8], 3: [1.2, -2.8], 4: [-2.6, 0.2], 5: [2.6, 0.2] };
+  const m = (mx, off) => { const o = {}; for (const k in pos) { const [x, y] = pos[k]; o[k] = { arr: Math.hypot(x - mx, y) / 343 + off, snr: 50 }; } return o; };
+  const a = CAL.speakerAngles(m(0, 0.17), m(-0.4, 0.19), [0, 1, 2, 3, 4, 5], 0.4);
+  const exp = k => Math.atan2(pos[k][0], -pos[k][1]) * 180 / Math.PI;
+  ok(Math.abs(a[0].deg - exp(0)) < 4 && Math.abs(a[1].deg - exp(1)) < 4, 'angoli dei frontali: ' + a[0].deg + '/' + a[1].deg + ' attesi ' + exp(0).toFixed(0) + '/' + exp(1).toFixed(0));
+  ok(Math.abs(a[4].sin) > 0.85 && Math.abs(a[5].sin) > 0.85, 'surround di lato riconosciuti');
+  const adv = CAL.placementAdvice(a, '5.1');
+  ok(adv.filter(x => x.code === 'front').every(x => x.sev === 'ok') && adv.filter(x => x.code === 'side').every(x => x.sev === 'ok'), 'disposizione standard: nessun avviso');
+  const narrow = { ...pos, 0: [-0.5, -2.6], 1: [0.5, -2.6] }; const m2 = (mx, off) => { const o = {}; for (const k in narrow) { const [x, y] = narrow[k]; o[k] = { arr: Math.hypot(x - mx, y) / 343 + off, snr: 50 }; } return o; };
+  ok(CAL.placementAdvice(CAL.speakerAngles(m2(0, 0), m2(-0.4, 0.01), [0, 1, 2, 4, 5], 0.4), '5.1').some(x => x.code === 'front' && x.sev === 'warn'), 'frontali troppo strette: avviso');
+
+  const tg = G.map(() => 0), meas = G.map(f => Math.max(0, 12 - 3 * Math.abs(f - 45)) - Math.max(0, 14 - 3 * Math.abs(f - 80)));
+  const R = { ch: { 3: { meas, target: tg, pred: meas.map(v => v > 0 ? v * 0.2 : v), range: [15, 160] } } };
+  const ra = CAL.roomAdvice(R, { l: 3.8, w: 3.1, h: 2.6 });
+  const pk = ra.find(x => x.code === 'peak'), dp = ra.find(x => x.code === 'dip');
+  ok(pk && Math.abs(pk.f - 45) < 3 && pk.mode && pk.mode.key === 'l', 'rimbombo a 45 Hz legato alla lunghezza di 3.8 m ' + JSON.stringify(pk));
+  ok(dp && Math.abs(dp.f - 80) < 3, 'buco a 80 Hz che la correzione non riempie');
+  ok(CAL.roomAdvice({ ch: { 3: { meas: tg, target: tg, pred: tg } } }).some(x => x.code === 'fine'), 'stanza senza problemi: nessun allarme');
+
+  ok(CAL.faderOf(0) === 7 && CAL.faderOf(-10) === 4 && CAL.faderOf(-30) === 3 && CAL.faderOf(10) === 10 && Math.abs(CAL.dbOfFader(5.5) + 5) < 1e-9, 'manopola cinema: 7.0 = riferimento, 4.0 = −10 dB, 3.0 = −30 dB');
+  ok(Math.abs(CAL.splOf(-30, -0.7) - 64.7) < 1e-9, 'livello SPL dal Sens Factor del microfono');
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

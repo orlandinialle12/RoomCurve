@@ -25,6 +25,9 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 - Room score from 0 to 100 before and after, with the result in plain words
 - Before/After at the same loudness and Movies / Music / Night listening profiles (also from the tray icon)
 - Errors explained in plain words, with a button for the fix; ASIO chosen automatically when the card has its own driver
+- Bass, treble and dialogue per profile, automatic Movies/Music profile, VLC sync value to copy, rattle test
+- Cinema reference level: calibrated with the mic, the volume reads like a Dolby fader (7.0 = 85 dB)
+- Measured score after saving, score history, previous versions, saved target curves, room advice and speaker positions
 - Guided calibration with measurements at up to 17 listening positions
   (one or more mics, e.g. UMIK-1 with its calibration file)
 - Draggable target curves, including the cinema X-curve (SMPTE ST 202)
@@ -102,6 +105,9 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Voto della stanza da 0 a 100 prima e dopo, con il risultato spiegato in parole semplici
 - Prima/Dopo allo stesso volume e profili Film / Musica / Notte (anche dall'icona vicino all'orologio)
 - Errori spiegati con il pulsante per risolverli; ASIO scelto da solo se la scheda ha il suo driver
+- Bassi, alti e dialoghi per profilo, profilo automatico Film/Musica, sincronia per VLC da copiare, test delle vibrazioni
+- Volume di riferimento come al cinema: tarato con il microfono, il volume si legge come la manopola Dolby (7.0 = 85 dB)
+- Voto misurato dopo il salvataggio, storico dei voti, versioni precedenti, curve salvate, consigli per la stanza e posizione delle casse
 - Calibrazione guidata, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti

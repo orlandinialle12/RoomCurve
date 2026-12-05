@@ -12,7 +12,7 @@ const KEYS=VIEWS.map(v=>v[0]);
 $('#nav').innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}"${k==='dsp'||k==='rta'?' class="adv"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${l}</a>`).join('');
 
 /* ---------- dati ---------- */
-const DEF={vol:0,mute:false,auto:true,ui:'',profile:'film',guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
+const DEF={vol:0,mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
  cam:{path:'',backend:'',capture:'',playback:'',inCh:8,outCh:8,rate:48000,inOrder:'wav',outOrder:'wav',port:1234,chunk:1024,makeDefault:true},
  dsp:{on:true,layout:'5.1',cur:'',presets:[]},proc:{type:'none'},
  calib:{target:'xs',custom:[{f:20,db:3},{f:200,db:0},{f:2000,db:0},{f:20000,db:-4}],fmin:20,fmax:20000,maxBoost:3,mode:'peq',subOffset:10,positions:5,mic:null,firstWeight:2}};
@@ -21,6 +21,9 @@ function merge(d){d=d||{};const o={...DEF,...d};for(const k of ['eng','cam','dsp
  if(d.eng&&d.eng.mode&&o.eng.modeSet==null)o.eng.modeSet=true;
  // la vecchia "modalità notte" del preset diventa il profilo Notte
  if(!d.profile&&(d.dsp&&d.dsp.presets||[]).some(p=>p&&p.night))o.profile='night';
+ // bassi, alti e dialoghi di ogni profilo (Notte parte con i dialoghi +3 dB, come prima)
+ const T0={film:{b:0,t:0,d:0},music:{b:0,t:0,d:0},night:{b:0,t:0,d:3}};o.tone={};for(const k in T0)o.tone[k]={...T0[k],...((d.tone||{})[k]||{})};
+ o.backups=Array.isArray(d.backups)?d.backups:[];o.history=Array.isArray(d.history)?d.history:[];o.myCurves=Array.isArray(d.myCurves)?d.myCurves:[];
  o.dsp.presets=(o.dsp.presets||[]).map(p=>{const q=DSP.normPreset(p);q.night=false;return q});if(!o.dsp.presets.length)o.dsp.presets=[DSP.normPreset({name:'Predefinito'})];
  if(!o.dsp.presets.some(p=>p.id===o.dsp.cur))o.dsp.cur=o.dsp.presets[0].id;return o}
 let D=null,svT=null;
@@ -50,7 +53,10 @@ const coef=(t,f,q,g,fs)=>DSP.biquadCoefs(t,f,q,g||0,fs);
 // la configurazione per il motore (Windows o CamillaDSP) la prepara dsp.js: una sola fonte per filtri e matrici
 /* ---------- profili d'ascolto: Film (com'è il preset), Musica (lo stereo resta stereo), Notte (esplosioni più basse, dialoghi più alti) ---------- */
 const PROFILES=[['film','Film'],['music','Musica'],['night','Notte']];
-function profiled(p){const f=D.profile||'film';if(f==='music')return{...p,upmix:'off',night:false};if(f==='night')return{...p,night:true,dialog:(+p.dialog||0)+3};return{...p,night:false}}
+// bassi e alti "a gusto": due filtri a mensola su tutti i canali (gli alti non sul sub), sopra la calibrazione
+function profiled(p){if(E.plain)return{...p,night:false};const f=D.profile||'film',T=D.tone[f]||{};const q={...p,night:f==='night',dialog:(+p.dialog||0)+(+T.d||0)};if(f==='music')q.upmix='off';
+ if(+T.b||+T.t)q.ch=p.ch.map((c,k)=>{const add=[];if(+T.b)add.push({type:'lowshelf',f:120,q:0.7,g:+T.b,on:true});if(+T.t&&k!==3)add.push({type:'highshelf',f:6000,q:0.7,g:+T.t,on:true});return{...c,peq:[...(c.peq||[]),...add]}});
+ return q}
 // Prima/Dopo alla pari: senza correzione il volume scende di quanto la correzione abbassa in media le casse, così si confronta il suono e non il volume
 function abOff(){if(D.dsp.on)return 0;const p=curPreset(),L=chList().filter(k=>k!==3);if(!L.length)return 0;
  const m=L.reduce((t,k)=>t+(+p.ch[k].gain||0),0)/L.length;return clamp(Math.round(m*10)/10,-15,0)}
@@ -186,7 +192,7 @@ function onEng(m){
   case'status':E.running=!!m.running;if(m.running){E.st=m;E.err='';if(camMode())camDefaults();else{D.eng.inName=m.input.name;D.eng.outName=m.output.name}save();if(!camMode())applyDSP();
     if(AC)sinkCtx(AC,measSink());if(TC){TC.close().catch(()=>{});TC=null}}else{LV.fill(0);LO.fill(0)}
    renderDevs();break;
-  case'meters':E.m=m;for(let i=0;i<8;i++){LV[i]=Math.max(lv(m.inp[i]),LV[i]-.06);LO[i]=Math.max(lv(m.outp[i]),LO[i]-.06)}
+  case'meters':E.m=m;autoProfile(m);for(let i=0;i<8;i++){LV[i]=Math.max(lv(m.inp[i]),LV[i]-.06);LO[i]=Math.max(lv(m.outp[i]),LO[i]-.06)}
    if(m.up!==E.up){E.up=m.up;$('#upBadge').hidden=!m.up}break;
   case'upmix':E.up=m.active;$('#upBadge').hidden=!m.active;break;
   // i ripieghi (ASIO -> esclusivo -> condiviso) arrivano prima dello stato "attivo": restano visibili finché la correzione va
@@ -197,6 +203,14 @@ function onEng(m){
 X.on('engine',m=>{if(!camMode())onEng(m)});
 window.CamEngine.on(m=>{if(camMode())onEng(m)});
 const lv=pk=>pk>0?clamp((20*Math.log10(pk)+60)/60,0,1):0;
+/* ---------- profilo automatico: audio con centrale/surround = Film, solo sinistro e destro = Musica.
+   Cambia dopo qualche secondo di audio dello stesso tipo; la Notte scelta a mano non si tocca ---------- */
+const AP={kind:'',t:0};
+function autoProfile(m){if(!D||!D.autoProf||D.profile==='night'||E.measuring||!m.inp)return;
+ const multi=[2,3,4,5,6,7].some(k=>(m.inp[k]||0)>0.002),st=(m.inp[0]||0)>0.003||(m.inp[1]||0)>0.003,kind=multi?'film':st?'music':'';
+ if(!kind)return;const now=Date.now();if(kind!==AP.kind){AP.kind=kind;AP.t=now;return}
+ if(now-AP.t<(kind==='music'?10000:3000)||D.profile===kind)return;   // 10 s di solo stereo, 3 s di multicanale
+ D.profile=kind;save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast(kind==='film'?'Profilo automatico: Film (audio multicanale)':'Profilo automatico: Musica (audio stereo)')}
 
 /* ---------- interfaccia ---------- */
 function buildMeters(){$$('[data-met]').forEach(m=>m.innerHTML=LBL.map((l,i)=>`<div class="ch" data-ch="${i}"><div class="mt"><i data-c="${i}"></i></div><small>${l}</small></div>`).join(''))}
@@ -216,11 +230,11 @@ function renderStatus(){if(!D)return;const p=curPreset(),r=E.running;
  const ab=$('#bAB'),ao=abOff();ab.classList.toggle('before',!D.dsp.on);
  ab.innerHTML=D.dsp.on?'Dopo<small>con la correzione</small>':'Prima<small>senza correzione'+(ao?' · '+ao.toFixed(1)+' dB':'')+'</small>';
  document.body.classList.toggle('simple',D.ui!=='expert');
- renderSum();renderGuide();
+ renderSum();renderGuide();renderTones();renderVlc();window.__refBox&&window.__refBox();
  $('#onair').className='led'+(r?(D.dsp.on?' ok':''):'');
  $('#pSt').textContent=r?(E.measuring?'Misura in corso':D.dsp.on?'Correzione attiva':'Passante (DSP spento)'):'Spento';
  $('#pSub').textContent=r?(D.mute?'Muto':'Tutto l\'audio del PC passa dal DSP'):'Correzione non attiva';
- $('#vv').textContent=(D.vol>0?'+':'')+D.vol.toFixed(1)+' dB';
+ const fd=faderTxt();$('#vv').innerHTML=fd?`${fd}<small>${(D.vol>0?'+':'')+D.vol.toFixed(1)} dB</small>`:(D.vol>0?'+':'')+D.vol.toFixed(1)+' dB';$('#vv').classList.toggle('fdr',!!fd);
  $('#bMute').classList.toggle('on',D.mute);$('#bMute').textContent=D.mute?'Muto attivo':'Muto';
  $('#bEng').textContent=r?'Ferma la correzione':'Avvia la correzione';$('#bEng').classList.toggle('on',r);
  document.querySelectorAll('[data-a="lay"]').forEach(b=>b.classList.toggle('act',b.dataset.v===D.dsp.layout));
@@ -232,7 +246,49 @@ function renderStatus(){if(!D)return;const p=curPreset(),r=E.running;
   ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),
   ['Ritardo aggiunto',m?m.latencyMs+' ms':'—'],...(camMode()?[['CamillaDSP',m?String(m.adj):'—'],['Campioni tagliati',m?String(m.under):'—']]:[['Deriva orologi',m?m.adj+' ppm':'—'],['Interruzioni',m?String(m.under):'—']]),
   ['Stereo → 5.1',E.up?'attivo':'no']].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join(''):'<dt>Stato</dt><dd>fermo</dd>'}
-// risultato della calibrazione attiva, in parole semplici (lo prepara calui.js)
+// manopola come sui processori cinema: 7.0 = livello di riferimento tarato con il microfono
+const faderTxt=()=>D.ref&&D.ref.vol!=null&&D.showFader!==false?window.CinemaCal.faderOf(D.vol-D.ref.vol).toFixed(1):'';
+// bassi, alti e dialoghi del profilo attivo
+function renderTones(){const b=$('#tones');if(!b)return;const f=D.profile||'film',T=D.tone[f],pn=(PROFILES.find(x=>x[0]===f)||PROFILES[0])[1];$('#eAutoProf').checked=!!D.autoProf;
+ const row=(k,l,mn,mx)=>`<label class="tone"><span>${l}</span><input type="range" min="${mn}" max="${mx}" step="0.5" value="${+T[k]||0}" data-tone="${k}" aria-label="${l}"><output class="tc">${(+T[k]>0?'+':'')+(+T[k]||0).toFixed(1)} dB</output></label>`;
+ const h=`<div class="tonesh">Regolazioni del profilo <b>${pn}</b></div>${row('b','Bassi',-6,6)}${row('t','Alti',-6,6)}${row('d','Dialoghi',0,6)}<button class="sm" data-a="tone-reset">Azzera</button>`;
+ if(b.__h!==h&&!b.contains(document.activeElement)){b.__h=h;b.innerHTML=h}}
+// ritardo da mettere in VLC per avere audio e video a tempo
+function vlcMs(){const m=E.m;if(!E.running||!m||m.latencyMs==null)return null;const p=curPreset();return Math.round((+m.latencyMs+(p.useFir&&p.calib&&p.calib.latencyMs||0))/5)*5}
+function renderVlc(){const r=$('#vlcRow');if(!r)return;const ms=vlcMs();r.hidden=ms==null;if(ms==null)return;const v='−'+(ms/1000).toFixed(3).replace('.',',');
+ const h=`<span>Sincronia per VLC (Strumenti › Sincronizzazione traccia › audio): <b class="tc">${v} s</b></span><button class="sm" data-a="vlc-copy" data-v="${(-ms/1000).toFixed(3)}">Copia</button>`;if(r.__h!==h){r.__h=h;r.innerHTML=h}}
+/* ---------- test delle vibrazioni: sweep lento da 20 a 120 Hz sul sub (o su L e R senza sub), passando dal DSP ---------- */
+let VIB=null;
+async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima avvia la correzione');return}stopTest();
+ if(!TC){TC=new AudioContext({latencyHint:'playback'});await sinkCtx(TC,D.eng.inName)}TC.resume().catch(()=>{});
+ const n=TC.destination.channelCount,M=TC.createChannelMerger(n);M.connect(TC.destination);const o=TC.createOscillator(),g=TC.createGain(),T=60,t0=TC.currentTime+0.2;
+ o.frequency.setValueAtTime(20,t0);o.frequency.exponentialRampToValueAtTime(120,t0+T);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(0.1,t0+1);g.gain.setValueAtTime(0.1,t0+T-1);g.gain.linearRampToValueAtTime(0,t0+T);
+ o.connect(g);const ch=chList().includes(3)?[3]:[0,1];for(const k of ch)if(wch(TC,k)<n)g.connect(M,0,wch(TC,k));o.start(t0);o.stop(t0+T+0.1);
+ VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
+function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
+/* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
+const NEWS={'3.1.0':['<b>Bassi, alti e dialoghi</b> per ogni profilo, e profilo <b>automatico</b>: Film con l\'audio multicanale, Musica con quello stereo.',
+ '<b>Verifica con il microfono</b> dopo il salvataggio: il voto misurato, e lo <b>storico</b> dei voti nel tempo.',
+ '<b>Consigli per la stanza</b> (rimbombi, buchi, dove spostare il sub) e <b>posizione delle casse</b> dal controllo dei collegamenti.',
+ '<b>Volume di riferimento come al cinema</b>: con il microfono il 7.0 della manopola diventa 85 dB.',
+ '<b>Test delle vibrazioni</b>, <b>sincronia per VLC</b> da copiare, <b>curve salvate</b> con il tuo nome, <b>backup</b> delle calibrazioni e pacchetto per chiedere aiuto.']};
+function news(ver){const L=NEWS[ver];if(!L)return;const m=$('#modal');m.classList.add('welcome');
+ $('#mbox').innerHTML=`<h3>Novità di RoomCurve ${esc(ver)}</h3><ul class="newsl">${L.map(x=>`<li>${x}</li>`).join('')}</ul><div class="row" style="justify-content:flex-end;margin-bottom:0"><button class="big" data-a="news-ok">Ho capito</button></div>`;m.hidden=false}
+/* ---------- pacchetto per chiedere aiuto: impostazioni, misure e registro in un solo file ---------- */
+async function helpPack(){try{const i=await X.appInfo(),logs=X.readLogs?await X.readLogs(3):[];let mis=null;try{mis=JSON.parse(await X.loadBlob('misure.json')||'null')}catch(e){}
+ const cfg=JSON.parse(JSON.stringify(D));(cfg.calib&&cfg.calib.mics||[]).forEach(m=>{m.deviceId=''});
+ const pack={type:'roomcurve-help',v:1,date:new Date().toISOString(),app:{version:i.version,platform:i.platform,arch:i.arch},engine:{running:E.running,status:E.st,err:E.err,warn:E.warn,devices:E.devs.map(d=>({name:d.name,ch:d.ch,rate:d.rate})),asio:E.asio||[]},config:cfg,misure:mis,logs};
+ const d=new Date().toISOString().slice(0,10);const ok=await X.saveText('roomcurve-aiuto-'+d+'.json',JSON.stringify(pack));
+ if(ok)toast('Pacchetto salvato: allegalo alla segnalazione su GitHub')}catch(e){toast('Errore: '+e.message)}}
+/* ---------- figure della guida: un disegno semplice per ogni passo ---------- */
+const GART=[
+ `<svg viewBox="0 0 120 60"><rect x="4" y="18" width="26" height="20" rx="3"/><text x="17" y="31">PC</text><path d="M30 28h12"/><rect x="42" y="18" width="30" height="20" rx="3" class="hl"/><text x="57" y="31">DSP</text><path d="M72 28h12"/><rect x="84" y="12" width="12" height="32" rx="2"/><rect x="100" y="12" width="12" height="32" rx="2"/></svg>`,
+ `<svg viewBox="0 0 120 60"><rect x="30" y="4" width="60" height="4" rx="2"/><rect x="26" y="12" width="10" height="10" rx="2"/><rect x="55" y="12" width="10" height="10" rx="2"/><rect x="84" y="12" width="10" height="10" rx="2"/><rect x="8" y="34" width="10" height="10" rx="2"/><rect x="102" y="34" width="10" height="10" rx="2"/><rect x="48" y="34" width="24" height="16" rx="4" class="hl"/></svg>`,
+ `<svg viewBox="0 0 120 60"><path d="M60 8v34M48 56l12-14 12 14"/><rect x="55" y="4" width="10" height="20" rx="5" class="hl"/><path d="M60 0v4" class="up"/><path d="M72 20q14 0 18 14" class="dash"/><rect x="88" y="34" width="22" height="12" rx="2"/><text x="99" y="43">USB</text></svg>`,
+ `<svg viewBox="0 0 120 60"><circle cx="40" cy="16" r="8"/><path d="M40 24v18M28 56l12-14 12 14"/><path d="M52 16h18" class="dash"/><rect x="74" y="8" width="8" height="16" rx="4" class="hl"/><path d="M78 24v20M70 56l8-12 8 12"/><text x="62" y="12">orecchie</text></svg>`,
+ `<svg viewBox="0 0 120 60"><rect x="20" y="4" width="10" height="10" rx="2"/><rect x="90" y="4" width="10" height="10" rx="2"/><rect x="48" y="30" width="24" height="20" rx="4"/><circle cx="60" cy="36" r="4" class="ghost"/><circle cx="36" cy="36" r="5" class="hl"/><path d="M54 36H44M48 32l-5 4 5 4" class="up"/><text x="40" y="58">40 cm</text></svg>`,
+ `<svg viewBox="0 0 120 60"><rect x="38" y="26" width="44" height="22" rx="5"/><g class="pts"><circle cx="60" cy="18" r="4" class="hl"/><circle cx="44" cy="18" r="4"/><circle cx="76" cy="18" r="4"/><circle cx="60" cy="8" r="4"/><circle cx="36" cy="10" r="4"/><circle cx="84" cy="10" r="4"/></g></svg>`,
+ `<svg viewBox="0 0 120 60"><path d="M6 40 Q18 10 30 34 T54 26 T78 40 T102 22 T116 32" class="dash"/><path d="M6 30H116" class="hl2"/><text x="60" y="56">prima → dopo</text></svg>`];
 function renderSum(){const b=$('#sumMain');if(!b)return;const p=curPreset(),h=p.calib&&p.calib.summary&&window.__sumHtml?window.__sumHtml(p.calib.summary,p.calib):'';if(b.__h!==h){b.__h=h;b.innerHTML=h}}
 /* ---------- guida passo passo: dalla scheda audio al risultato ---------- */
 const GUIDE=[['eng','Scheda audio','Scegli la scheda audio collegata all\'impianto e premi <b>Avvia la correzione</b>. RoomCurve sceglie da solo il collegamento migliore.'],
@@ -252,7 +308,7 @@ window.__guideOn=guideOn;window.__guideGo=d=>{const i=guideCur();guideGo(i<0?0:i
 function renderGuide(){const b=$('#gbar');if(!b)return;const i=guideCur(),on=guideOn()&&i>=0;b.hidden=!on;if(!on){b.__h='';return}
  const S=window.__calState?window.__calState():{},last=i===GUIDE.length-1,done=guideDone(i,S);
  const h=`<div class="gsteps">${GUIDE.map((g,j)=>`<button data-a="g-go" data-v="${j}" class="${j===i?'cur':''}${guideDone(j,S)?' done':''}"><span>${guideDone(j,S)?'✓':j+1}</span>${g[1]}</button>`).join('')}<button class="gx" data-a="g-off">Nascondi la guida</button></div>
-  <div class="ghint"><p><b>Passo ${i+1} di ${GUIDE.length} · ${GUIDE[i][1]}.</b> ${GUIDE[i][2]}</p>${i>0?'<button data-a="g-prev">← Indietro</button>':''}${last?(done?'<button class="big" data-a="g-end">Finito</button>':''):`<button class="big${done?'':' soft'}" data-a="g-next">Avanti: ${GUIDE[i+1][1]} →</button>`}</div>`;
+  <div class="ghint"><div class="gart" aria-hidden="true">${GART[i]||''}</div><p><b>Passo ${i+1} di ${GUIDE.length} · ${GUIDE[i][1]}.</b> ${GUIDE[i][2]}</p>${i>0?'<button data-a="g-prev">← Indietro</button>':''}${last?(done?'<button class="big" data-a="g-end">Finito</button>':''):`<button class="big${done?'':' soft'}" data-a="g-next">Avanti: ${GUIDE[i+1][1]} →</button>`}</div>`;
  if(b.__h!==h){b.__h=h;b.innerHTML=h}}
 /* ---------- primo avvio: semplice o esperto ---------- */
 function welcome(){const m=$('#modal'),hasCal=D.calib.slots&&D.calib.slots.some(Boolean);m.classList.add('welcome');
@@ -292,7 +348,7 @@ function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${
   :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio.':'Si apre il file da installare.'}</span>`
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':''}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
-async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();try{$('#pCinema').hidden=!(await X.hasCinema())}catch(e){}const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -305,11 +361,18 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'lay':D.dsp.layout=b.dataset.v;save();applyDSP();renderTest();break;
   case'up':p.upmix=b.dataset.v;save();applyDSP();break;
   case'dsp-on':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();break;
-  case'prof':D.profile=b.dataset.v;save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
+  case'prof':D.profile=b.dataset.v;AP.kind='';save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
   case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast(D.dsp.on?'Dopo: con la correzione':'Prima: senza correzione, allo stesso volume');break;
   case'ui':case'ui-first':D.ui=b.dataset.v;if(a==='ui-first'){$('#modal').hidden=true;$('#modal').classList.remove('welcome');D.guide.on=!(D.calib.slots&&D.calib.slots.some(Boolean));if(D.guide.on)location.hash='motore'}
    if(D.ui!=='expert'&&/^(dsp|rta)$/.test(curView()))location.hash='motore';save();renderSettings();break;
   case'g-go':guideGo(+b.dataset.v);break;
+  case'tone-reset':{const f=D.profile||'film';D.tone[f]={b:0,t:0,d:f==='night'?3:0};$('#tones').__h='';save();applyDSP();break}
+  case'vlc-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Copiato: '+b.dataset.v+' s (in VLC si scrive in secondi)')}catch(e){toast('Valore: '+b.dataset.v+' s')}break;
+  case'vib':vibStart();break;
+  case'news-ok':$('#modal').hidden=true;$('#modal').classList.remove('welcome');break;
+  case'help-pack':helpPack();break;
+  case'quick-verify':window.__calVerify&&window.__calVerify();break;
+  case'ref-go':if(D.ref){D.vol=D.ref.vol;applyVol();save()}break;
   case'g-next':guideGo(guideCur()+1);break;
   case'g-prev':guideGo(guideCur()-1);break;
   case'g-off':D.guide.on=false;save();toast('Guida nascosta: la riattivi da Opzioni');break;
@@ -331,13 +394,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'cam-pick':{const f=await X.camPick();if(f){D.cam.path=f;save();renderCam();ENG({cmd:'devices'})}break}
   case'cam-yml':{try{camDefaults();const y=await window.CamEngine.exportYaml(await compile());const ok=await X.saveText('roomcurve-camilladsp.yml',y);if(ok)toast('Configurazione CamillaDSP salvata')}catch(err){toast('Errore: '+err.message)}break}
   case'vbcable':{if(!X.installVbcable){toast('Disponibile solo nel programma installato');break}toast('Scarico VB-CABLE dal sito ufficiale…');const c=await X.installVbcable();toast(c===0?'Setup di VB-CABLE chiuso: riavvia il PC, poi imposta CABLE Input in 5.1':'VB-CABLE non installato: scaricalo da vb-audio.com/Cable');break}
-  case'imp-cinema':{const r=await X.importCinema();if(!r.ok){toast(r.msg);break}
-   try{const o=JSON.parse(r.cfg);D.dsp={...D.dsp,...o.dsp,presets:(o.dsp.presets||[]).map(q=>DSP.normPreset(q))};if(!D.dsp.presets.length)D.dsp.presets=[DSP.normPreset({name:'Predefinito'})];if(!D.dsp.presets.some(q=>q.id===D.dsp.cur))D.dsp.cur=D.dsp.presets[0].id;
-    if(o.calib)D.calib={...DEF.calib,...o.calib};for(const k in FIRS)delete FIRS[k];save();await applyDSP();window.__renderDsp&&window.__renderDsp();
-    toast('Importati '+D.dsp.presets.length+' preset da Cinema'+(r.files?' e '+r.files+' file di misure/FIR':''))}catch(err){toast('Configurazione di Cinema non leggibile')}break}
  }
  renderStatus()});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.tone){const f=D.profile||'film';D.tone[f][t.dataset.tone]=+t.value;const o=t.nextElementSibling;if(o)o.textContent=(+t.value>0?'+':'')+(+t.value).toFixed(1)+' dB';save();applyDSP()}});
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='eAutoProf'){D.autoProf=t.checked;AP.kind='';save();toast(t.checked?'Profilo automatico acceso':'Profilo automatico spento');return}
  if(t.id==='eKind'){if(E.running)stopEngine();D.eng.kind=t.value;E.running=false;E.ready=false;E.autoTried=true;if(camMode())camDefaults();save();renderEngKind();ENG({cmd:'devices'});renderStatus();return}
  if(/^c(Be|Cap|Play|OutCh|Rate|Ord|Path)$/.test(t.id)){const c=D.cam;
   if(t.id==='cBe'){c.backend=t.value;const P=window.CinemaCamilla.PRESETS,pr=t.value==='Alsa'?P['linux-alsa']:t.value==='CoreAudio'?P.mac:t.value==='Wasapi'?P.win:P.linux;c.capture=pr.capture.device;c.playback='';c.inOrder=pr.inOrder;c.outOrder=pr.outOrder;CAMDEV=null}
@@ -354,13 +415,15 @@ X.on('tray',async v=>{if(v==='toggle-dsp'){D.dsp.on=!D.dsp.on;save();await apply
  else if(typeof v==='string'&&v.startsWith('profile:')){D.profile=v.slice(8);save();await applyDSP();applyVol()}
  X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});renderStatus()});
 
-window.__app={explain,errHtml,guideOn,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
+window.__app={explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash)location.hash='motore';
- if(!raw||!raw.ui)welcome();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
+ let ver='';try{ver=(await X.appInfo()).version}catch(e){}
+ if(!raw||!raw.ui)welcome();else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver.replace(/^(\d+\.\d+)\.\d+$/,'$1.0'));else if(ver&&!D.seenVer&&raw)news(ver.replace(/^(\d+\.\d+)\.\d+$/,'$1.0'));
+ if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
  try{const i=await X.appInfo();PLAT=i.platform||'win32'}catch(e){}
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
  ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,6*3600*1000)})();

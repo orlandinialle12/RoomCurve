@@ -184,6 +184,8 @@ ipcMain.handle('text-open', async (e, exts) => {
   try { return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8') }; } catch (err) { return null; }
 });
 ipcMain.handle('log', (e, line) => { log(line); return true; });
+// ultimi registri, per il pacchetto d'aiuto (al massimo 3 giorni, 300 kB ciascuno)
+ipcMain.handle('logs-read', (e, n) => { try { const d = path.join(userDir(), 'registro'); return fs.readdirSync(d).filter(f => f.endsWith('.log')).sort().slice(-Math.min(5, +n || 3)).map(f => { const t = fs.readFileSync(path.join(d, f), 'utf8'); return { file: f, text: t.slice(-300000) }; }); } catch (err) { return []; } });
 ipcMain.handle('open-logs', () => shell.openPath(path.join(userDir(), 'registro')));
 ipcMain.handle('set-login', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--nascosto'] }); return true; });
 ipcMain.handle('get-login', () => app.getLoginItemSettings({ args: ['--nascosto'] }).openAtLogin);
@@ -191,20 +193,6 @@ ipcMain.handle('app-info', () => ({ version: app.getVersion(), data: userDir(), 
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });
 ipcMain.handle('open-url', (e, u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
-// prende preset, calibrazione e misure dal programma Cinema installato su questo PC
-ipcMain.handle('import-cinema', () => {
-  const src = path.join(app.getPath('appData'), 'Cinema');
-  let cfg = null;
-  try { cfg = fs.readFileSync(path.join(src, 'cabina-config.json'), 'utf8'); } catch (e) { return { ok: false, msg: T('Non trovo la configurazione di Cinema in ', 'Cinema configuration not found in ') + src }; }
-  let n = 0;
-  try {
-    const sd = path.join(src, 'dati'), dd = path.join(userDir(), 'dati');
-    fs.mkdirSync(dd, { recursive: true });
-    for (const f of fs.readdirSync(sd)) if (/^fir-.*\.json$|^misure\.json$/.test(f)) { fs.copyFileSync(path.join(sd, f), path.join(dd, f)); n++; }
-  } catch (e) {}
-  return { ok: true, cfg, files: n };
-});
-ipcMain.handle('has-cinema', () => { try { return fs.statSync(path.join(app.getPath('appData'), 'Cinema', 'cabina-config.json')).isFile(); } catch (e) { return false; } });
 ipcMain.handle('vbcable-status', () => new Promise(res => {
   if (!IS_WIN) return res('na');
   const c = [path.join(process.resourcesPath || '', 'vbcable.ps1'), path.join(__dirname, 'build', 'vbcable.ps1')];
