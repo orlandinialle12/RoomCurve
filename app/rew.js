@@ -150,14 +150,22 @@ The FIRs are at ${fs} Hz: if your program runs at another rate, let it resample 
   /* ---------- REW: invio delle misure ---------- */
   // M: misure di RoomCurve. Ogni punto e canale diventa un WAV (risposta all'impulso) importato in REW.
   async function sendToRew(M) {
-    const files = [];
+    // provato con REW 5.40: /import/impulse-response-data vuole float a 32 bit big-endian in base64
+    const beB64 = h => { const ab = new ArrayBuffer(h.length * 4), v = new DataView(ab); for (let i = 0; i < h.length; i++) v.setFloat32(i * 4, h[i], false); return abToB64(ab); };
+    const list = [];
     // i canali di ogni punto tengono i tempi di arrivo relativi (si vedono le differenze di distanza in REW)
     (M.positions || []).forEach((p, i) => { if (!p) return; const arrs = Object.values(p.ch).filter(e => e && e.ir).map(e => e.arr || 0), a0 = Math.min(...arrs);
       for (const k in p.ch) { const e = p.ch[k]; if (!e || !e.ir) continue; const ir = CAL.irDec(e.ir), on = CAL.onset(ir, M.fs).onset, want = Math.round((0.02 + (e.arr || 0) - a0) * M.fs), sh = want - on;
         const h = new Float32Array(Math.max(0, sh) + ir.length); if (sh >= 0) h.set(ir, sh); else h.set(ir.subarray(-sh));
-        files.push({ name: `RoomCurve P${i + 1} ${LBL[k]}.wav`, b64: abToB64(wavEncode([h], M.fs)) }); } });
-    if (!files.length) return { ok: false, msg: 'Nessuna misura da inviare' };
-    return X().rewSend(files);
+        list.push({ identifier: `RoomCurve P${i + 1} ${LBL[k]}`, h }); } });
+    if (!list.length) return { ok: false, msg: 'Nessuna misura da inviare' };
+    let n = 0;
+    for (const it of list) {
+      const r = await X().rewReq('POST', '/import/impulse-response-data', { identifier: it.identifier, startTime: 0, sampleRate: M.fs, applyCal: true, data: beB64(it.h) });
+      if (!r || !r.ok) return { ok: false, n, msg: (r && r.msg) || 'REW non risponde' };
+      n++;
+    }
+    return { ok: true, n };
   }
 
   /* ---------- REW: misure da REW ---------- */

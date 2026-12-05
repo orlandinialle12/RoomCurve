@@ -445,7 +445,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name;const x0=xoFor(0);
    const peqAlt=k=>{const r=R.ch[k];return r.src?CAL.autoPEQ(r.src.avg,r.src.opts).filters||[]:(r.peq||[])};
    A.toast('Preparo i filtri…');try{const d=await window.RCRew.exportFilters(R,{mode:c.mode,target:tn,peqAlt,xover:c.bm.on&&typeof x0==='number'?x0:null});if(d)A.toast('Filtri esportati in '+d)}catch(err){A.toast('Errore: '+err.message)}return}
-  case'torew':{if(!M||!measured().length)return;if(!A.X.rewSend){A.toast('Disponibile solo nel programma installato');return}A.toast('Invio le misure a REW…');const r=await window.RCRew.sendToRew(M);A.toast(r.ok?r.n+' misure inviate a REW. In REW applica il file del microfono con Change cal.':(r.msg||'Errore'));return}
+  case'torew':{if(!M||!measured().length)return;if(!A.X.rewReq){A.toast('Disponibile solo nel programma installato');return}A.toast('Invio le misure a REW…');const r=await window.RCRew.sendToRew(M);A.toast(r.ok?r.n+' misure inviate a REW (con il file del microfono caricato in REW, se c\'è).':(r.msg||'Errore'));return}
   case'fromrewapi':case'fromrewwav':{if(busy)return;if(!A.X.openWavs){A.toast('Disponibile solo nel programma installato');return}
    let items=[];try{if(a==='fromrewapi'){A.toast('Leggo le misure da REW…');items=await window.RCRew.fromRewApi()}else items=await window.RCRew.fromWavFiles()}catch(err){A.toast(err.message);return}
    if(!items.length)return;const pts=ARR[c.arr].pts;
