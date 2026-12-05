@@ -52,7 +52,7 @@ function render(){
  <td><input type="checkbox" ${c.inv?'checked':''} data-ch="${k}" data-f="inv" aria-label="Inverti fase ${A.LBL[k]}"></td>
  <td><input type="checkbox" ${c.mute?'checked':''} data-ch="${k}" data-f="mute" aria-label="Muto ${A.LBL[k]}"></td>
  <td><input type="checkbox" ${c.solo?'checked':''} data-ch="${k}" data-f="solo" aria-label="Solo ${A.LBL[k]}"></td>
- <td><button class="sm ${k===sel?'act':''}" data-d="sel" data-k="${k}">${c.peq.length?c.peq.length+' filtri':'Modifica'}</button></td>
+ <td><button class="sm ${k===sel?'act':''}" data-d="sel" data-k="${k}">${c.peq.length?c.peq.length+' filtri':'Modifica'}${c.geq&&c.geq.b.length?' + EQ rosa':''}</button></td>
  <td><button class="sm" data-d="noise" data-k="${k}">Prova</button></td></tr>`).join('')}</tbody></table></div>
  <p class="note">Le distanze in metri (dalla cassa al punto d'ascolto) calcolano da sole i ritardi. La calibrazione automatica compila livelli, ritardi ed EQ.</p></div>
 
@@ -77,15 +77,15 @@ function render(){
  renderPeq();requestAnimationFrame(graph);
 }
 function renderPeq(){const c=P().ch[sel];
- $('#dsPeq').innerHTML=c.peq.length?`<table class="peqt"><thead><tr><th>On</th><th>Tipo</th><th>Frequenza Hz</th><th>Guadagno dB</th><th>Q</th><th></th></tr></thead><tbody>${c.peq.map((f,i)=>`<tr>
+ $('#dsPeq').innerHTML=(c.peq.length?`<table class="peqt"><thead><tr><th>On</th><th>Tipo</th><th>Frequenza Hz</th><th>Guadagno dB</th><th>Q</th><th></th></tr></thead><tbody>${c.peq.map((f,i)=>`<tr>
  <td><input type="checkbox" ${f.on!==false?'checked':''} data-q="${i}" data-f="on" aria-label="Attivo"></td>
  <td><select data-q="${i}" data-f="type" aria-label="Tipo">${TYPES.map(([v,l])=>`<option value="${v}"${v===f.type?' selected':''}>${l}</option>`).join('')}</select></td>
  <td><input type="number" min="10" max="22000" step="1" value="${f.f}" data-q="${i}" data-f="f" aria-label="Frequenza"></td>
  <td><input type="number" min="-24" max="12" step="0.1" value="${f.g}" data-q="${i}" data-f="g" aria-label="Guadagno"${['highpass','lowpass','notch'].includes(f.type)?' disabled':''}></td>
  <td><input type="number" min="0.1" max="20" step="0.05" value="${['highpass','lowpass'].includes(f.type)?(Math.pow(10,f.q/20)).toFixed(3):f.q}" data-q="${i}" data-f="q" aria-label="Q"${['lowshelf','highshelf'].includes(f.type)?' disabled':''}></td>
- <td><button class="sm" data-d="f-del" data-i="${i}" aria-label="Elimina">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="note">Nessun filtro su questo canale.</p>'}
+ <td><button class="sm" data-d="f-del" data-i="${i}" aria-label="Elimina">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="note">Nessun filtro su questo canale.</p>')+(c.geq&&c.geq.b.length?`<p class="note">In più: EQ a terzi d'ottava dal rumore rosa, ${c.geq.b.length} bande da ${c.geq.b[0][0]} a ${c.geq.b[c.geq.b.length-1][0]} Hz (si modifica in RTA › Calibrazione con rumore rosa). <button class="sm" data-d="geq-del">Togli da questo canale</button></p>`:'')}
 function graph(){const cv=$('#dsGraph');if(!cv)return;const c=P().ch[sel],fs=(A.AC&&A.AC.sampleRate)||48000;
- const eq=DSP.peqResponse(c.peq,GRID,fs);const m=window.__calData&&window.__calData(sel);
+ const eq=DSP.peqResponse(DSP.allPeq(c),GRID,fs);const m=window.__calData&&window.__calData(sel);
  const series=[];if(m&&m.meas)series.push({name:'Misura (media)',data:m.meas,color:'rgba(232,236,241,.55)',width:1.5});
  if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:'#d9a441',width:1.5,dash:[6,4]});
  if(m&&m.meas)series.push({name:'Misura corretta',data:m.meas.map((v,i)=>v+eq[i]),color:'#3fcf8e',width:2});
@@ -109,6 +109,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]')
  else if(a==='f-add'){p.ch[sel].peq.push({on:true,type:'peaking',f:1000,g:0,q:1.4});commit()}
  else if(a==='f-del'){p.ch[sel].peq.splice(+t.dataset.i,1);commit()}
  else if(a==='f-clear'){p.ch[sel].peq=[];commit()}
+ else if(a==='geq-del'){p.ch[sel].geq=null;commit()}
  else if(a==='f-copy'){const src=JSON.stringify(p.ch[sel].peq);p.ch.forEach((c,k)=>{if(k!==3&&k!==sel)c.peq=JSON.parse(src)});commit();A.toast('EQ copiata su tutti i canali principali')}
  else if(a==='f-rew'){const r=await A.X.openText(['txt']);if(!r)return;const L=DSP.parseREW(r.text);if(!L.length){A.toast('Nessun filtro trovato nel file');return}p.ch[sel].peq=L.slice(0,20);commit();A.toast(L.length+' filtri importati da REW su '+A.LBL[sel])}
  else return;

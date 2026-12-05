@@ -25,7 +25,8 @@
     o.bm = { ...d.bm, ...((p && p.bm) || {}) };
     o.limiter = { ...d.limiter, ...((p && p.limiter) || {}) };
     o.ch = Array.from({ length: CH }, (_, k) => ({ ...defChannel(), ...(((p && p.ch) || [])[k] || {}) }));
-    o.ch.forEach(c => { c.peq = Array.isArray(c.peq) ? c.peq.map(f => ({ on: f.on !== false, type: f.type || 'peaking', f: +f.f || 1000, g: +f.g || 0, q: +f.q || 1 })) : []; });
+    o.ch.forEach(c => { c.peq = Array.isArray(c.peq) ? c.peq.map(f => ({ on: f.on !== false, type: f.type || 'peaking', f: +f.f || 1000, g: +f.g || 0, q: +f.q || 1 })) : [];
+      c.geq = c.geq && Array.isArray(c.geq.b) ? { q: +c.geq.q || 3, b: c.geq.b.filter(x => Array.isArray(x) && x.length === 2).map(([f, g]) => [+f, +g]) } : null; });
     return o;
   }
 
@@ -75,6 +76,10 @@
   }
 
 
+  /* --- EQ a terzi d'ottava calcolata con il rumore rosa (RTA): una campana per banda, sopra ai filtri del canale --- */
+  function geqFilters(c) { return c && c.geq ? c.geq.b.filter(([, g]) => Math.abs(g) >= 0.05).map(([f, g]) => ({ on: true, type: 'peaking', f, g, q: c.geq.q || 3 })) : []; }
+  function allPeq(c) { return (c.peq || []).concat(geqFilters(c)); }
+
   /* --- configurazione per il motore audio (Windows: engine/*.cs, oppure CamillaDSP: camilla.js) ---
      p: preset; o: {layout:'2.0'|'2.1'|'5.1'|'7.1', fs, dspOn, vol, mute, bypass, firB64:[8] (Float32 in base64 o null)} */
   const LAYOUTS = { '2.0': [0, 1], '2.1': [0, 1, 3], '5.1': [0, 1, 2, 3, 4, 5], '7.1': [0, 1, 2, 3, 4, 5, 6, 7] };
@@ -102,7 +107,7 @@
       let g = Math.pow(10, (c.gain + (k === 2 ? (p.dialog || 0) : 0)) / 20) * (c.inv ? -1 : 1);
       if (c.mute || (anySolo && !c.solo) || !CL.includes(k)) g = 0;
       const xo = k === 3 ? null : c.xo, hasX = typeof xo === 'number' && xo >= 20;
-      return { Gain: g, DelayMs: +c.delay || 0, Peq: c.peq.filter(f => f.on !== false).map(f => coef(f.type, f.f, f.q, f.g)), Fir: o.firB64 && o.firB64[k] ? o.firB64[k] : null,
+      return { Gain: g, DelayMs: +c.delay || 0, Peq: allPeq(c).filter(f => f.on !== false).map(f => coef(f.type, f.f, f.q, f.g)), Fir: o.firB64 && o.firB64[k] ? o.firB64[k] : null,
         BmHp: hasX ? lr4('highpass', xo, fs) : null, BmLp: hasX ? lr4('lowpass', xo, fs) : null, Large: xo === 'large' };
     });
     return { Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpPost: [coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12,
@@ -110,7 +115,7 @@
       Ch: ch, Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 
-  const api = { CH, LAYOUTS, matrices, engineConfig, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };
+  const api = { CH, LAYOUTS, matrices, engineConfig, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

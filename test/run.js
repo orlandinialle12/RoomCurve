@@ -45,6 +45,10 @@ ok(cfg.Ch[4].BmHp && cfg.Ch[4].BmHp.length === 2, 'incrocio personale del surrou
 ok(cfg.Ch[2].Large === true, 'centrale "grande"');
 ok(JSON.stringify(cfg.Ch[0].Peq[0]) === JSON.stringify(DSP.biquadCoefs('peaking', 63, 4, -5, fsr)), 'PEQ del motore = formula di dsp.js');
 
+// EQ del rumore rosa: si aggiunge ai filtri del canale, nel motore e quindi anche in CamillaDSP
+const pg = DSP.engineConfig({ ...preset, ch: [{ ...preset.ch[0], geq: { q: 3, b: [[1000, -4], [2000, 2.5], [4000, 0.02]] } }, ...preset.ch.slice(1)] }, { layout: '5.1', fs: fsr });
+ok(pg.Ch[0].Peq.length === cfg.Ch[0].Peq.length + 2, 'EQ rumore rosa aggiunta ai filtri (bande quasi a zero saltate)');
+near(DSP.peqResponse(DSP.geqFilters({ geq: { q: 3, b: [[1000, -4]] } }), [1000], fsr)[0], -4, 0.01, 'banda EQ rumore rosa a 1 kHz');
 console.log('3) Traduzione per CamillaDSP');
 const out = path.join(__dirname, 'out'); fs.mkdirSync(out, { recursive: true });
 function check(name, conf) {

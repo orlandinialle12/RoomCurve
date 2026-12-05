@@ -55,7 +55,8 @@ const measured=()=>(M&&M.positions||[]).map((p,i)=>p?i:-1).filter(i=>i>=0);
 let outM=null;
 function measOut(){const AC=A.AC;if(!outM||outM.context!==AC){outM=AC.createChannelMerger(8);try{AC.destination.channelInterpretation='discrete'}catch(e){}outM.connect(AC.destination)}return outM}
 const chDb=k=>(+C().chGain[k]||0);
-const outGain=k=>Math.pow(10,(C().level+chDb(k))/20);
+// livello d'uscita del segnale di prova: mai sopra 0 dBFS (oltre si taglierebbe lo sweep)
+const outDb=k=>Math.min(0,C().level+chDb(k)),outGain=k=>Math.pow(10,outDb(k)/20);
 function pinkBuf(AC){const n=AC.sampleRate*3,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,s=0;
  for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;const p=b0+b1+b2+b3+b4+b5+b6+w*.5362;b6=w*.115926;d[i]=p;s+=p*p}
  const k=1/Math.sqrt(s/n)*0.5;for(let i=0;i<n;i++)d[i]*=k;return b}
@@ -85,13 +86,21 @@ function recordAll(){return mics.map(m=>{const chunks=[];let first=null;m.node.p
  return{stop(){m.node.port.postMessage(false);m.node.port.onmessage=null;const n=chunks.reduce((t,c)=>t+c.length,0),out=new Float32Array(n);let o=0;for(const c of chunks){out.set(c,o);o+=c.length}return{data:out,first}}}})}
 
 /* ---------- regolazione automatica dei volumi ---------- */
+// Prima ascolta tutti i canali, poi sceglie il livello generale (fino a 0 dBFS) e quello di ogni cassa:
+// così con un microfono poco sensibile si alza il segnale di prova invece del guadagno del microfono.
 async function autoVolume(){if(busy)return;autoVol=true;busy=true;
- try{await openMics();const m=mics[0];const goal=-26;
-  for(const k of chans()){if(cancel)break;msg=`Regolo ${NAMES[k]}…`;paintVol();startLevel(k);await sleep(1400);
-   let s=0;for(let j=0;j<6;j++){s+=micLevel(m).rms;await sleep(120)}const lv=s/6;
-   const d=clamp(goal-lv,-20,12);C().chGain[k]=clamp(Math.round((chDb(k)+d)*2)/2,-20,12);C().volRead[k]=Math.round((lv+d)*10)/10;
-   if(lv<-70)C().volRead[k]=null}
-  msg='Volumi regolati: tutti i canali arrivano al microfono intorno a −26 dBFS.';
+ try{await openMics();const m=mics[0],goal=-28,c=C(),read={};
+  for(const k of chans()){if(cancel)break;msg=`Ascolto ${NAMES[k]}…`;paintVol();startLevel(k);await sleep(1400);
+   let s=0;for(let j=0;j<6;j++){s+=micLevel(m).rms;await sleep(120)}read[k]=s/6}
+  stopLevel();
+  const ok=Object.keys(read).map(Number).filter(k=>read[k]>-75);
+  if(ok.length){const old={},need={};for(const k of ok){old[k]=outDb(k);need[k]=old[k]+(goal-read[k])}   // livello d'uscita che servirebbe a ogni cassa
+   c.level=clamp(Math.round(Math.max(...ok.map(k=>need[k]))-6),-40,0);          // le casse più deboli hanno ancora 6 dB di margine nel loro cursore
+   for(const k of ok){c.chGain[k]=clamp(Math.round((Math.min(0,need[k])-c.level)*2)/2,-20,12);c.volRead[k]=Math.round((read[k]+outDb(k)-old[k])*10)/10}}
+  for(const k of Object.keys(read).map(Number))if(read[k]<=-75)c.volRead[k]=null;
+  const low=ok.filter(k=>c.volRead[k]<goal-6);
+  msg=low.length?`Anche con il segnale di prova al massimo, ${low.map(k=>A.LBL[k]).join(', ')} arriva basso al microfono: alza il volume dell'amplificatore o del processore. Lo sweep misura bene anche intorno a −45 dBFS, non serve alzare il guadagno del microfono.`
+   :`Volumi regolati: tutti i canali arrivano al microfono intorno a ${goal} dBFS (segnale di prova a ${c.level} dBFS).`;
  }catch(e){msg='Errore: '+e.message}
  finally{stopLevel();busy=false;autoVol=false;cancel=false;A.measureEnd();A.save();render()}}
 
@@ -157,7 +166,7 @@ async function measure(pi){
     if(snr<25)warn.push(`${NAMES[k]} al punto ${p+1}: segnale debole (${Math.round(snr)} dB)`)});
    const start=Math.min(...chs.map(k=>irs[k].o.onset))-Math.round(fs*0.002);
    const pos={ch:{},mic:mi,date:new Date().toISOString()};
-   for(const k of chs){const {ir,o,snr,off}=irs[k];const res=CAL.response(ir,fs,Math.max(0,start));const gk=c.level+chDb(k);
+   for(const k of chs){const {ir,o,snr,off}=irs[k];const res=CAL.response(ir,fs,Math.max(0,start));const gk=outDb(k);
     const mag=res.mag.map((v,i)=>v-gk-(cal?CAL.interpLog(cal,GRID[i]):0)),sc=Math.pow(10,-gk/20)*1e3;
     const a=Math.max(0,o.onset-Math.round(fs*0.02)),seg=ir.slice(a,a+Math.round(fs*IR_MS/1000)).map(v=>v*Math.pow(10,-gk/20));
     pos.ch[k]={mag:r3(mag),re:r3(res.re.map(v=>v*sc)),im:r3(res.im.map(v=>v*sc)),arr:(o.onset+off)/fs,snr:Math.round(snr),ir:CAL.irEnc(Float32Array.from(seg))}}
@@ -385,13 +394,13 @@ function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spk
   <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
  return`<div class="panel"><h3>Calibrazione dei volumi</h3><div class="mixer">
   <div class="strip mst"><div class="spkw"><svg viewBox="0 0 60 70" class="spk"><path d="M12 26h12l16-14v46L24 44H12z" class="cab"/><path d="M46 24q8 11 0 22" class="dr" fill="none"/></svg></div><b>Generale</b><small>segnale di prova</small>
-   <div class="vs"><input type="range" class="vert" min="-40" max="-6" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"></div><output class="tc" id="cvL">${c.level} dBFS</output></div>
+   <div class="vs"><input type="range" class="vert" min="-40" max="0" step="1" value="${c.level}" data-v="level" aria-label="Livello generale"></div><output class="tc" id="cvL">${c.level} dBFS</output></div>
   <div class="strip mst"><div class="spkw">${window.RCArt.mic(c.mics[0]&&c.mics[0].orient)}</div><b>Microfono</b><small>${esc(((c.mics[0]&&c.mics[0].label)||'—').slice(0,22))}</small>
    <div class="vs"><div class="mbar vmeter big"><i data-mmv="0"></i><s></s></div></div><output class="tc" data-ml="0">—</output></div>
   <div class="sep"></div>${chans().map(strip).join('')}</div>
   <div class="row"><button class="act" data-c="autovol"${busy?' disabled':''}>Regola automaticamente</button>${busy?'<button class="warn" data-c="cancel">Annulla</button>':''}<button data-c="stop">Ferma</button></div>
   <p class="note" id="cMsg">${esc(msg)}</p>
-  <p class="note">Premi ▶ su ogni cassa: il microfono deve leggere tra <b>−35 e −18 dBFS</b> (zona tra le due linee). Se è sotto alza il cursore o il volume dell'amplificatore, se diventa rosso abbassalo. Servono solo per misurare bene: i livelli finali li calcola la calibrazione.</p></div>`}
+  <p class="note">Premi ▶ su ogni cassa: il microfono deve leggere tra <b>−45 e −18 dBFS</b> (zona tra le due linee). Se è sotto alza il cursore Generale (fino a 0 dBFS) o il volume dell'amplificatore, se diventa rosso abbassalo. Non serve alzare il guadagno del microfono: lo sweep tira fuori bene il segnale anche a livelli bassi. Servono solo per misurare bene: i livelli finali li calcola la calibrazione.</p></div>`}
 
 function vDis(){const c=C();
  return`<div class="disg"><div class="panel"><h3>Dove ti siedi</h3>
@@ -433,7 +442,8 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
  <div class="side2">
   <div class="panel"><h3>Gruppi di canali</h3>${gl.map(g=>`<button class="grpb ${g.id===selG?'cur':''}" data-c="grp" data-v="${g.id}">${esc(g.name)}<small>${g.ch.filter(k=>R.ch[k]).map(k=>A.LBL[k]).join(' ')}</small></button>`).join('')}
    <label class="chk"><input type="checkbox" data-v="same"${c.same?' checked':''}> Stessa curva per tutti i diffusori (non il sub)</label>
-   <label class="chk"><input type="checkbox" data-v="perch"${c.perCh?' checked':''}> Una curva per ogni cassa (L e R separati)</label></div>
+   <label class="chk"><input type="checkbox" data-v="perch"${c.perCh?' checked':''}> Una curva per ogni cassa (L e R separati)</label>
+   <p class="note">Ogni cassa viene sempre misurata da sola e ha i suoi filtri nel DSP: sinistra e destra hanno già correzioni diverse. Il gruppo (es. L + R) decide solo la <b>curva obiettivo</b> da raggiungere. Con la casella qui sopra puoi dare una curva diversa anche a ogni cassa.</p></div>
   <div class="panel"><h3>Curva di riferimento</h3><select data-v="base">${Object.entries(CAL.TARGETS).map(([k,t])=>`<option value="${k}"${grp.base===k?' selected':''}>${esc(t.name)}</option>`).join('')}${grp.base==='custom'?'<option value="custom" selected>Modificata a mano</option>':''}</select>
    <div class="row"><button class="sm" data-c="undo"${(undo[gKey()]||[]).length?'':' disabled'}>↶ Annulla</button><button class="sm" data-c="redo"${(redo[gKey()]||[]).length?'':' disabled'}>↷ Ripeti</button><button class="sm" data-c="treset">Ripristina</button></div><div class="row"><button class="sm" data-c="tgall">Applica a tutti i gruppi</button><button class="sm" data-c="cauto">Tende automatiche</button>${selG!=='sub'?'<button class="sm" data-c="tfit">Adatta i bassi al diffusore</button>':''}</div>
    <p class="note">La linea spessa segue la curva solo tra le tende rosse e può alzare al massimo di ${c.maxBoost} dB: fuori dalle tende, o dove la cassa non arriva, resta uguale alla misura. Con i bassi al sub, sotto l\'incrocio lavora la curva del gruppo Subwoofer.</p><p class="note">Curva X (SMPTE ST 202): piatta fino a 2 kHz, poi −3 dB per ottava, come si tarano gli impianti dei cinema. In una stanza piccola spesso suona meglio la versione per sale piccole.</p></div>
@@ -507,8 +517,8 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="row"><button data-c="expfilt">Esporta filtri…</button></div></div></div>`}
 
 /* ---------- aggiornamenti leggeri ---------- */
-function paintMeters(){for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-45?'':'g'});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>e.textContent=l.rms<-150?'nessun segnale':l.rms.toFixed(1)+' dBFS'+(l.peak>-2?' ⚠':''));
-  document.querySelectorAll(`[data-mmv="${m.i}"]`).forEach(b=>{b.style.height=(p*100)+'%';b.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-45?'':'g'});if(levelTest&&m.i===0){const v=$(`[data-vm="${levelTest.ch}"]`);if(v){v.style.height=(p*100)+'%';v.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-45?'':'g'}}
+function paintMeters(){for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-50?'':'g'});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>e.textContent=l.rms<-150?'nessun segnale':l.rms.toFixed(1)+' dBFS'+(l.peak>-2?' ⚠':''));
+  document.querySelectorAll(`[data-mmv="${m.i}"]`).forEach(b=>{b.style.height=(p*100)+'%';b.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-50?'':'g'});if(levelTest&&m.i===0){const v=$(`[data-vm="${levelTest.ch}"]`);if(v){v.style.height=(p*100)+'%';v.className=l.peak>-2?'r':l.rms>-18?'y':l.rms<-50?'':'g'}}
   if(levelTest&&m.i===0&&!autoVol){const r=$(`[data-r="${levelTest.ch}"]`);if(r)r.textContent=l.rms.toFixed(1)+' dBFS'}}}
 function paintVol(){if(C().step!=='vol')return;document.querySelectorAll('[data-c="play"]').forEach(b=>{const on=levelTest&&levelTest.ch===+b.dataset.k;b.classList.toggle('act',!!on);b.textContent=on?'■':'▶'});const m=$('#cMsg');if(m)m.textContent=msg}
 function paintMeas(){const m=$('#cMsg');if(m)m.textContent=msg;const p=$('#cProg');if(p)p.style.width=(progress*100)+'%'}

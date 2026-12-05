@@ -104,6 +104,78 @@ function draw(){const cv=$('#rtGraph');if(!cv)return;const dpr=window.devicePixe
 function drawDots(g,L,bw,gy,abs){const tp=targetPts(),TL=targetLine(abs),off=TL[BANDS.indexOf(1000)]-CAL.target(null,tp,1000);st.gb={L,bw,gy,off,abs};
  g.fillStyle='#ffcf5c';g.strokeStyle='#0b0d10';g.lineWidth=2;for(const p of tp){if(p.f<20||p.f>20000)continue;const x=L+bw*(3*Math.log2(p.f/20)+.5),y=gy(p.db+off);g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();g.stroke()}}
 
+/* ---------- calibrazione con rumore rosa (come CSA e i tecnici dei cinema) ----------
+   Rumore rosa su ogni canale, attraverso il DSP, in più posizioni del microfono; media della potenza in terzi d'ottava;
+   EQ a terzi d'ottava verso la curva obiettivo (si aggiunge ai filtri dello sweep), poi misura di controllo e ritocco. */
+const DSP=window.CinemaDSP;
+const PK={on:false,cur:null,pos:0,data:{},lo:300,hi:16000,npos:4,secs:8,lv:true,undo:null,res:{},pass:1,msg:'',cancel:false,q:3};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const pinkCh=()=>chans().filter(k=>k!==3||PK.lo<100);
+function tPts(k){if(st.tgt==='custom'){const r=RT();return r.pts&&r.pts.length>1?r.pts:CAL.targetPts('x')}if(st.tgt&&st.tgt!=='cal')return CAL.targetPts(st.tgt);
+ const c=C(),g=c.groups&&(k===3?c.groups.sub:c.groups.fr);return g&&g.pts&&g.pts.length?g.pts:CAL.targetPts('x')}
+// con i bassi al sub, ogni cassa si corregge solo sopra il suo incrocio (sotto c'è il sub) e il sub solo sotto
+function xoOf(k){const p=A.curPreset();if(!p.bm||!p.bm.on||A.D.dsp.layout==='2.0')return null;const x=p.ch[k]&&p.ch[k].xo;return x==='large'?null:(typeof x==='number'&&x>=20?x:p.bm.xover)}
+const bandsOf=k=>{const x=xoOf(k),p=A.curPreset(),sx=p.bm&&p.bm.on?p.bm.xover:100;return BANDS.map((f,i)=>i).filter(i=>k===3?BANDS[i]>=25&&BANDS[i]<=Math.min(100,sx*1.25):BANDS[i]>=Math.max(PK.lo,x?x*1.6:0)&&BANDS[i]<=PK.hi)};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+// media spaziale: potenza media delle posizioni misurate, in dB
+function avgDb(k){const L=PK.data[k];if(!L||!L.length)return null;return BANDS.map((_,i)=>10*Math.log10(mean(L.map(a=>a[i]))+1e-20))}
+// scarto dalla curva per banda, allineato al livello del canale
+function devOf(k){const m=avgDb(k);if(!m)return null;const tp=tPts(k),t=BANDS.map(f=>CAL.target(null,tp,f)),B=bandsOf(k).filter(i=>!st.noise||m[i]>st.noise[i]+10);
+ const ref=B.filter(i=>k===3||(BANDS[i]>=250&&BANDS[i]<=4000));const off=mean((ref.length?ref:B).map(i=>m[i]-t[i]));
+ const dev=BANDS.map((_,i)=>m[i]-t[i]-off);return{m,t,B,dev,lvl:mean(BANDS.map((_,i)=>i).filter(i=>k===3?BANDS[i]>=31.5&&BANDS[i]<=80:BANDS[i]>=500&&BANDS[i]<=2000).map(i=>m[i]-t[i]))}}
+function summary(k){const d=devOf(k);if(!d||!d.B.length)return null;const e=d.B.map(i=>d.dev[i]);return{rms:Math.sqrt(mean(e.map(x=>x*x))),out:e.filter(x=>Math.abs(x)>3).length,n:e.length}}
+async function pinkMeasure(){
+ if(PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Correzione: il rumore rosa passa dal DSP');return}
+ PK.on=true;PK.cancel=false;const was={avg:st.avg,path:st.path};stop();st.path='dsp';st.avg='inf';
+ const fail=[];
+ try{for(const k of pinkCh()){if(PK.cancel)break;PK.cur=k;PK.msg=`Posizione ${PK.pos+1}: ${NAMES[k]}…`;render();await start(k);await sleep(1800);st.acc=null;st.n=0;
+   for(let t=0;t<PK.secs*10&&!PK.cancel;t++)await sleep(100);
+   if(PK.cancel)break;if(st.noSig){fail.push(A.LBL[k]);continue}
+   (PK.data[k]=PK.data[k]||[]).push(st.acc.slice())}
+  const fm=fail.length?` Non misurati (il microfono non sente il rumore rosa): ${fail.join(', ')}. Controlla quelle casse e ripeti la posizione.`:'';
+  if(!PK.cancel){PK.pos++;PK.msg=(PK.pos<PK.npos?`Posizione ${PK.pos} fatta. Sposta il microfono di 30–60 cm intorno al posto principale (stessa altezza delle orecchie) e misura la posizione ${PK.pos+1}.`:`Fatte ${PK.pos} posizioni: premi "Calcola e applica".`)+fm}
+  else PK.msg='Misura interrotta.'}
+ catch(e){PK.msg='Errore: '+e.message}
+ finally{stop();st.avg=was.avg;st.path=was.path;PK.on=false;PK.cur=null;render()}}
+// gain delle bande che, sommati come filtri veri, danno la forma voluta (le campane vicine si sovrappongono)
+function solve(fcs,want,lim,fs){let g=want.slice();for(let it=0;it<60;it++){const r=DSP.peqResponse(fcs.map((f,i)=>({type:'peaking',f,g:g[i],q:PK.q})),fcs,fs);g=g.map((v,i)=>clamp(v+0.7*(want[i]-r[i]),lim[0]-3,lim[1]+3))}
+ return g.map(v=>Math.round(v*10)/10)}
+function pinkApply(){
+ const p=A.curPreset(),c=C(),fs=48000,maxB=+c.maxBoost||3,ks=Object.keys(PK.data).map(Number).filter(k=>PK.data[k].length);if(!ks.length){A.toast('Prima misura almeno una posizione');return}
+ PK.undo={id:p.id,ch:p.ch.map(x=>({geq:x.geq?JSON.parse(JSON.stringify(x.geq)):null,gain:x.gain}))};
+ const D={};for(const k of ks)D[k]=devOf(k);
+ for(const k of ks){const d=D[k],ch=p.ch[k];if(!d.B.length)continue;
+  const cur={};(ch.geq&&ch.geq.b||[]).forEach(([f,g])=>cur[f]=g);
+  const fcs=d.B.map(i=>BANDS[i]),want=fcs.map((f,j)=>clamp((cur[f]||0)-d.dev[d.B[j]],-12,maxB));
+  const g=solve(fcs,want,[-12,maxB],fs);
+  // le bande fuori dall'intervallo misurato restano come erano
+  const keep=(ch.geq&&ch.geq.b||[]).filter(([f])=>!fcs.includes(f));
+  ch.geq={q:PK.q,b:[...keep,...fcs.map((f,j)=>[f,g[j]])].filter(([,v])=>Math.abs(v)>=0.1).sort((a,b)=>a[0]-b[0])}}
+ if(PK.lv){const mains=ks.filter(k=>k!==3),ref=mean(mains.map(k=>D[k].lvl));
+  for(const k of ks){if(!mains.length)break;const want=k===3?ref+(+c.subOffset||0):ref;p.ch[k].gain=Math.round(clamp(p.ch[k].gain+(want-D[k].lvl),-30,12)*2)/2}}
+ PK.data={};PK.pos=0;PK.pass++;PK.msg=`Correzione applicata al preset "${p.name}". Ora fai una misura di controllo (bastano 1–2 posizioni) e, se serve, premi di nuovo "Calcola e applica" per ritoccare.`;
+ A.save();A.applyDSP();window.__renderDsp&&window.__renderDsp();render()}
+function pinkUndo(){const u=PK.undo,p=A.curPreset();if(!u||u.id!==p.id){A.toast('Niente da annullare su questo preset');return}
+ u.ch.forEach((x,k)=>{p.ch[k].geq=x.geq;p.ch[k].gain=x.gain});PK.undo=null;PK.msg='Ultima correzione annullata.';A.save();A.applyDSP();window.__renderDsp&&window.__renderDsp();render()}
+function pinkClear(){const p=A.curPreset();PK.undo={id:p.id,ch:p.ch.map(x=>({geq:x.geq,gain:x.gain}))};p.ch.forEach(x=>x.geq=null);PK.msg=`EQ del rumore rosa tolta dal preset "${p.name}".`;A.save();A.applyDSP();render()}
+function pinkPanel(){const p=A.curPreset(),E=A.E||{},has=p.ch.some(x=>x.geq&&x.geq.b.length);
+ const rows=pinkCh().map(k=>{const n=(PK.data[k]||[]).length,sm=summary(k),eq=p.ch[k].geq;return`<tr><td><b>${A.LBL[k]}</b> ${NAMES[k]}</td><td>${n?'✓'.repeat(n):'—'}${PK.cur===k?' ⏺':''}</td><td>${sm?sm.rms.toFixed(1)+' dB':'—'}</td><td>${sm?sm.out+' su '+sm.n:'—'}</td><td>${eq&&eq.b.length?eq.b.length+' bande':'—'}</td></tr>`}).join('');
+ return`<div class="panel" style="margin-top:14px"><h3>Calibrazione con rumore rosa</h3>
+  <p class="note" style="margin-top:0">Come si tarano gli impianti dei cinema: rumore rosa su ogni canale, microfono in più posizioni, media in terzi d'ottava e correzione verso la curva obiettivo scelta qui sopra. Il rumore passa dal DSP, quindi la correzione si aggiunge a quella dello sweep (che resta utile per i bassi) e ogni passaggio ritocca il risultato.</p>
+  <div class="row" style="margin:0;gap:14px;flex-wrap:wrap">
+   <label class="chk" style="margin:0;white-space:nowrap">Correggi da <select data-r="pklo">${[[20,'20 Hz (tutto)'],[100,'100 Hz'],[200,'200 Hz'],[300,'300 Hz'],[500,'500 Hz']].map(([v,n])=>`<option value="${v}"${PK.lo===v?' selected':''}>${n}</option>`).join('')}</select></label>
+   <label class="chk" style="margin:0;white-space:nowrap">fino a <select data-r="pkhi">${[[8000,'8 kHz'],[12500,'12,5 kHz'],[16000,'16 kHz'],[20000,'20 kHz']].map(([v,n])=>`<option value="${v}"${PK.hi===v?' selected':''}>${n}</option>`).join('')}</select></label>
+   <label class="chk" style="margin:0;white-space:nowrap">Posizioni <select data-r="pkn">${[1,2,3,4,5,6,8].map(v=>`<option${PK.npos===v?' selected':''}>${v}</option>`).join('')}</select></label>
+   <label class="chk" style="margin:0;white-space:nowrap">Secondi per canale <select data-r="pks">${[5,8,12,20].map(v=>`<option${PK.secs===v?' selected':''}>${v}</option>`).join('')}</select></label>
+   <label class="chk" style="margin:0;white-space:nowrap"><input type="checkbox" data-r="pklv"${PK.lv?' checked':''}> Regola anche i livelli</label></div>
+  <p class="note">Sotto i ${PK.lo} Hz lavora la correzione dello sweep${PK.lo>=100?' (il subwoofer non viene misurato)':''}. Aumento massimo ${C().maxBoost||3} dB per banda, come nella calibrazione. Preset: <b>${esc(p.name)}</b>.</p>
+  ${!E.running?'<p class="note bad">Avvia la correzione nella pagina Correzione: il rumore rosa deve passare dal DSP.</p>':''}
+  <table class="peqt"><thead><tr><th>Canale</th><th>Posizioni misurate</th><th>Scarto medio</th><th>Bande oltre ±3 dB</th><th>EQ rumore rosa</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="row">${PK.on?'<button class="warn" data-r="pkstop">Ferma</button>':`<button class="act" data-r="pkgo">Misura la posizione ${PK.pos+1}</button><button data-r="pkapply"${PK.pos?'':' disabled'}>Calcola e applica</button>`}
+   ${PK.pos&&!PK.on?'<button data-r="pkreset">Ricomincia le misure</button>':''}${PK.undo?'<button data-r="pkundo">Annulla l\'ultima correzione</button>':''}${has?'<button data-r="pkclear">Togli l\'EQ del rumore rosa</button>':''}</div>
+  <p class="note" id="pkMsg">${esc(PK.msg)}</p>
+  <p class="note">Passaggio ${PK.pass}. Di solito bastano 2 passaggi: misura e correzione, poi misura di controllo e ritocco. Lo scarto medio dovrebbe scendere sotto 1,5 dB.</p></div>`}
+
 function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E=A.E||{};
  $('#rtaView').innerHTML=`<div class="panel"><h3>Analizzatore in tempo reale · 1/3 d'ottava</h3>
   <div class="rtch">${chans().map(k=>`<button class="${st.on&&st.ch===k?'act':''}" data-r="ch" data-k="${k}"><b>${A.LBL[k]}</b><small>${NAMES[k]}</small></button>`).join('')}<button class="${st.on&&st.ch==null?'act':''}" data-r="ch" data-k="mic"><b>MIC</b><small>solo ascolto</small></button><button class="warn" data-r="stop"${st.on?'':' disabled'}><b>■</b><small>ferma</small></button></div>
@@ -128,7 +200,7 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
  <div class="panel"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'Microfono predefinito di Windows')}</option></select>
   <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa l\'UMIK-1 con il suo file (Calibra › Microfoni).'}</p>
   <label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl">
-  <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>`;
+  <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>${pinkPanel()}`;
  requestAnimationFrame(draw);fillMics();sigNote()}
 async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
  const cur=micId(),cm=calMic();sel.innerHTML=d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('')||'<option value="">Microfono predefinito di Windows</option>'}
@@ -141,7 +213,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t
  else if(a==='reset'){st.acc=null;st.peak=null}
  else if(a==='noise')noiseFloor();
  else if(a==='noisex'){st.noise=null;render()}
- else if(a==='treset'){RT().pts=CAL.targetPts('x');A.save();draw()}});
+ else if(a==='treset'){RT().pts=CAL.targetPts('x');A.save();draw()}
+ else if(a==='pkgo')pinkMeasure();
+ else if(a==='pkstop'){PK.cancel=true}
+ else if(a==='pkapply')pinkApply();
+ else if(a==='pkundo')pinkUndo();
+ else if(a==='pkclear')pinkClear();
+ else if(a==='pkreset'){PK.data={};PK.pos=0;PK.msg='';render()}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#rtaView'))return;
  if(t.dataset.r==='level'){st.level=+t.value;$('#rtL').textContent=st.level+' dBFS';if(st.gain)st.gain.gain.value=Math.pow(10,st.level/20)}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#rtaView'))return;const r=t.dataset.r;
@@ -152,7 +230,12 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#rtaView'
  else if(r==='refspl'){st.refSpl=+t.value;render()}
  else if(r==='mic'){st.micId=t.value;const was=st.on,ch=st.ch;micOff();if(was)start(ch);else render()}
  else if(r==='hold'){st.hold=t.checked;st.peak=null}
- else if(r==='spl'){st.spl=+t.value||0}});
+ else if(r==='spl'){st.spl=+t.value||0}
+ else if(r==='pklo'){PK.lo=+t.value;PK.data={};PK.pos=0;render()}
+ else if(r==='pkhi'){PK.hi=+t.value;render()}
+ else if(r==='pkn'){PK.npos=+t.value;render()}
+ else if(r==='pks'){PK.secs=+t.value}
+ else if(r==='pklv'){PK.lv=t.checked}});
 // trascinamento dei punti della curva
 let drag=null;
 function cvPos(e){const cv=$('#rtGraph'),r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,cv]}
@@ -165,6 +248,7 @@ document.addEventListener('pointerup',e=>{if(!drag)return;drag=null;A.save();con
 document.addEventListener('dblclick',e=>{if(e.target.id!=='rtGraph'||!st.gb)return;const [x,y]=cvPos(e),i=hit(x,y);const pts=toCustom();
  if(i>=0){if(pts.length>2)pts.splice(i,1)}else{const f=Math.round(clamp(freqAt(x),20,20000));if(f<20||f>20000)return;pts.push({f,db:Math.round(CAL.target(null,pts,f)*2)/2});pts.sort((a,b)=>a.f-b.f)}
  A.save();render()});
+window.__pink={PK,pinkApply,devOf,BANDS,summary};   // usato dalle prove automatiche
 const prev=window.__routed;window.__routed=v=>{if(v==='rta')render();else if(st.on)stop();prev&&prev(v)};
 window.addEventListener('resize',()=>{if(location.hash==='#rta')draw()});
 if(location.hash==='#rta')setTimeout(render,0);
