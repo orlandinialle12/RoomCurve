@@ -60,7 +60,7 @@ From [Releases](../../releases): `RoomCurve Setup x.y.z.exe` (Windows, then foll
 `RoomCurve-x.y.z-x86_64.AppImage` or `.deb` (Linux), `RoomCurve-x.y.z-mac-arm64.dmg` / `-x64.dmg` (macOS).
 On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Correction),
 pick the real sound card as output and press *Start the correction*.
-The Mac build is not signed: the first time, right-click the app > Open.
+The Mac build has no paid Apple signature: the first time, right-click the app > Open (or System Settings > Privacy & Security > Open Anyway). If macOS still says it is damaged, run once in Terminal: `xattr -cr /Applications/RoomCurve.app`.
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program and the installer are in English and Italian.
 
 ## How it is built

@@ -43,6 +43,10 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Controlla la firma del Mac (ad-hoc, senza firma la Apple Silicon dice "danneggiata")
+        if: runner.os == 'macOS'
+        run: |
+          for a in installer/*/mac*/RoomCurve.app; do codesign -dv "$a" 2>&1 | head -5; codesign --verify --deep "$a" && echo "firma OK: $a"; done
       - name: Aggiungi alla release
         env:
           GH_TOKEN: ${{ github.token }}
