@@ -46,6 +46,7 @@ button.ok-b{border-color:color-mix(in srgb,var(--ok) 60%,transparent);color:var(
 @media(max-width:1100px){.filg{grid-template-columns:minmax(0,1fr)}}
 .graphp h3{display:flex;justify-content:space-between;gap:10px}.graphp h3 .tc{color:#ffcf5c;font-weight:500}
 .fgraph{width:100%;height:clamp(340px,52vh,620px);display:block;border-radius:8px;touch-action:none}
+.agraph{width:100%;height:clamp(320px,45vh,520px);display:block;border-radius:8px}.allp{margin-top:14px}.avrow{flex-wrap:wrap;gap:8px 12px;align-items:center}.avrow .lbl{margin:0}.avrow select{width:auto}.avk{opacity:.4;background:transparent;color:inherit}.avk.act{opacity:1;background:transparent;color:inherit}
 .tgraph{width:100%;height:220px;display:block;border-radius:8px;margin-top:10px}
 .side2{display:grid;gap:12px}
 .grpb{display:flex;justify-content:space-between;width:100%;margin-bottom:6px;text-align:left}.grpb small{color:var(--mu)}
