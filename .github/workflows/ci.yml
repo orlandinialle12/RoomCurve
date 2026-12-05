@@ -32,3 +32,12 @@ jobs:
         run: |
           ./camilladsp test/out/ascolto.yml
           node test/compare.js
+  engine:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Il motore audio di Windows si compila
+        run: dotnet build engine/RoomCurveEngine.csproj -c Release
