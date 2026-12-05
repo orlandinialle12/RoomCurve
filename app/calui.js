@@ -165,7 +165,7 @@ function compute(only){
   else{const irs=M.positions.map(p=>p&&p.ch[k]&&p.ch[k].ir?CAL.irDec(p.ch[k].ir):null);
    res=irs.some(Boolean)?CAL.designMixed(avg[k],irs,weightsFor(k),{...opts,taps:16384,pre:c.pre,fMix:isSub?Math.min(c.fMix,150):c.fMix}):(()=>{const f=CAL.designFIR(avg[k],opts);return{...f,fir:CAL.delayFir(f.fir,c.pre,16384)}})()}
   const L=M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].mag);
-  out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null?Math.round(arr[k]*343*100)/100:null,
+  out.ch[k]={trim:Math.round(trim*10)/10,delay:Math.round(delay[k]*100)/100,dist:arr[k]!=null&&k!==3?Math.round((arr[k]-amax)*343*100):null,
    peq:res.filters||[],fir:res.fir||null,meas:CAL.smooth(avg[k],12),spread:L.length>1?CAL.spread(L):null,target:res.target,pred:res.predicted,range:res.range,
    snr:Math.min(...M.positions.filter(p=>p&&p.ch[k]).map(p=>p.ch[k].snr)),inv:isSub&&sub?sub.invert:false,g,src:{avg:avg[k],opts}}}
  out.sub=sub;out.mode=c.mode;return out}
@@ -207,20 +207,20 @@ async function exportSlot(n){
 function useSlot(n){const s=C().slots[n];if(!s||!A.D.dsp.presets.some(p=>p.id===s.id)){A.toast('Slot vuoto');return}A.setPreset(s.id,'slot '+(n+1));A.toast('Attivo lo slot '+(n+1));render()}
 
 /* ---------- disegni ---------- */
-const V3={mode:'3d',yaw:-35,pitch:24};let dragMoved=false;
+const V3={mode:'3d',yaw:145,pitch:24};let dragMoved=false;
 function seatInner(sel){const c=C(),o={cur:c.step==='mis'?c.cur:null,nm:c.mics.length,done:M&&M.arr===c.arr?measured():[],sel,yaw:V3.yaw,pitch:V3.pitch};
  return V3.mode==='3d'?window.RCArt.seat3d(ARR[c.arr].seat,ARR[c.arr].pts,o):window.RCArt.seat(ARR[c.arr].seat,ARR[c.arr].pts,o)}
 function seatSvg(sel){const b=(k,l,y,p)=>`<button class="sm${(k==='art'?V3.mode==='art':V3.mode==='3d'&&V3.yaw===y&&V3.pitch===p)?' act':''}" data-c="v3" data-m="${k}"${y!=null?` data-y="${y}" data-p="${p}"`:''}>${l}</button>`;
- return`<div class="svb">${b('3d','3D',-35,24)}${b('3d','Davanti',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',0,90)}${b('art','Disegno')}<span class="note" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div>`}
+ return`<div class="svb">${b('3d','3D',145,24)}${b('3d','Da dietro',180,55)}${b('3d','Dallo schermo',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',180,90)}${b('art','Disegno')}<span class="note" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div>`}
 function bindSeat(){const box=$('#seatBox');if(!box)return;let st=null,raf=0;
  box.onpointerdown=e=>{if(V3.mode!=='3d')return;st={x:e.clientX,y:e.clientY,yaw:V3.yaw,pitch:V3.pitch,m:false};dragMoved=false};
  box.onpointermove=e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!st.m&&Math.hypot(dx,dy)<5)return;if(!st.m){st.m=true;try{box.setPointerCapture(e.pointerId)}catch(_){}}
-  V3.yaw=Math.round(st.yaw+dx*0.5);V3.pitch=clamp(Math.round(st.pitch-dy*0.4),0,90);dragMoved=true;
+  V3.yaw=Math.round(st.yaw-dx*0.5);V3.pitch=clamp(Math.round(st.pitch-dy*0.4),0,90);dragMoved=true;
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;const s2=box.dataset.sel;box.innerHTML=seatInner(s2===''?null:+s2)})};
  box.onpointerup=box.onpointercancel=()=>{if(st&&st.m){document.querySelectorAll('.svb [data-c="v3"]').forEach(x=>x.classList.remove('act'))}st=null;setTimeout(()=>{dragMoved=false},50)}}
 function ptText(i){const [x,y,z]=ARR[C().arr].pts[i]||[0,0,0];if(i===0)return'Punto principale: la testa di chi guarda, all\'altezza delle orecchie.';
  const cm=v=>Math.round(Math.abs(v)*100)+' cm',p=[];if(x)p.push(cm(x)+(x<0?' a sinistra':' a destra'));if(y)p.push(cm(y)+(y<0?' più avanti (verso lo schermo)':' più indietro'));p.push(z?cm(z)+(z>0?' più in alto':' più in basso'):'stessa altezza');
- return'Rispetto al punto 1: '+p.join(', ')+'.'}
+ return'Rispetto al punto 1: '+p.join(', ')+'.'+(x?' Destra e sinistra come le vedi seduto, guardando lo schermo.':'')}
 
 /* ---------- grafico interattivo (curve e filtri) ---------- */
 const FMIN=20,FMAX=20000;
@@ -390,7 +390,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <p class="note">La fase mista aggiunge ${Math.round(c.pre/R.fs*1000)} ms di ritardo: in VLC sposta l'audio di −${(c.pre/R.fs).toFixed(3)} s in più.</p>`:''}</div>
   <div class="panel"><h3>Vista</h3><div class="chks">${[['meas','Misura (media)'],['spread','Dispersione tra i punti'],['target','Obiettivo'],['pred','Dopo la correzione'],['curtain','Tende'],['snap','Istantanea'],['time','Risposta al gradino']].map(([k,l])=>`<label class="chk" style="margin:0"><input type="checkbox" data-view="${k}"${view[k]?' checked':''}> ${l}</label>`).join('')}</div>
    <div class="row"><button class="sm" data-c="snap">Scatta istantanea</button></div></div>
-  <div class="panel"><h3>Risultato</h3><table><thead><tr><th>Canale</th><th class="n">Livello</th><th class="n">Ritardo</th><th class="n">Dist.</th></tr></thead><tbody>${Object.entries(R.ch).map(([k,r])=>`<tr><td>${A.LBL[k]}</td><td class="n tc">${r.trim>0?'+':''}${r.trim}</td><td class="n tc">${r.delay} ms</td><td class="n tc">${r.dist!=null?r.dist+' m':'—'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="panel"><h3>Risultato</h3><table><thead><tr><th>Canale</th><th class="n">Livello</th><th class="n">Ritardo</th><th class="n">Diff. distanza</th></tr></thead><tbody>${Object.entries(R.ch).map(([k,r])=>`<tr><td>${A.LBL[k]}</td><td class="n tc">${r.trim>0?'+':''}${r.trim}</td><td class="n tc">${r.delay} ms</td><td class="n tc">${r.dist!=null?(r.dist>0?'+':'')+r.dist+' cm':'—'}</td></tr>`).join('')}</tbody></table><p class="note">Diff. distanza: di quanto ogni cassa è più vicina (−) a te rispetto alla più lontana, misurato al punto 1. I ritardi la compensano.</p></div>
  </div></div>${navBtnsInline()}`}
 function navBtnsInline(){return''}
 const gKey=()=>C().same&&selG!=='sub'?'fr':selG;

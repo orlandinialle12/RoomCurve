@@ -37,7 +37,8 @@
   const PERSONS = { chair: [[0, 0.12]], sofa: [[0, 0.12]], bed: [[-0.4, 0.3], [0.4, 0.3]], rows: [[0, 0.12]] };
 
   // vista frontale con un po' di prospettiva: i punti dietro sono più in alto e più stretti
-  const F = (x, y, z, S) => [(x * (1 - y * 0.15) + y * 0.38) * S, (-z - y * 0.42) * S];
+  // vista dallo schermo verso chi è seduto: la destra di chi è seduto (x > 0) sta a sinistra nel disegno
+  const F = (x, y, z, S) => [(-x * (1 - y * 0.15) + y * 0.38) * S, (-z - y * 0.42) * S];
   function frontPerson(cx, S, base) {
     // sagoma seduta vista di fronte: testa all'altezza z=0, spalle, braccia, gambe piegate (disegno originale)
     const z = v => v * S, X = v => cx + v * S, seat = base; // base = y dello schermo della seduta
@@ -116,7 +117,8 @@
   const SH = { f: [74, 83, 95], g: [59, 67, 78], h: [67, 76, 88], p: [109, 119, 131] };
   function seat3d(kind, pts, o = {}) {
     const yaw = (o.yaw ?? -35) * Math.PI / 180, pit = (o.pitch ?? 24) * Math.PI / 180, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), S = 150;
-    const pr = (x, y, z) => { const xr = x * cy - y * sy, yr = x * sy + y * cy; return [xr * S, -(z * cp + yr * sp) * S, yr * cp - z * sp]; };
+    // x dello schermo invertita: il mondo è destrorso (x a destra di chi guarda lo schermo), quindi da dietro la destra resta a destra
+    const pr = (x, y, z) => { const xr = x * cy - y * sy, yr = x * sy + y * cy; return [-xr * S, -(z * cp + yr * sp) * S, yr * cp - z * sp]; };
     const items = [];
     for (const bx of boxesFor(kind)) {
       if (bx.head) { const [X, Y, d] = pr(bx.x, bx.y, bx.z); items.push({ d, svg: `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${(bx.r * S).toFixed(1)}" fill="rgb(${SH.p})" stroke="#2b323b" stroke-width="1.5" opacity=".9"/>` }); continue; }
@@ -131,10 +133,10 @@
       }
     }
     // pavimento intorno alla seduta e freccia verso lo schermo
-    const bxs = boxesFor(kind).filter(q => !q.head), ex = [Math.min(...bxs.map(q => q.x0)) - 0.4, Math.max(...bxs.map(q => q.x1)) + 0.4], ey = [Math.min(...bxs.map(q => q.y0)) - 0.7, Math.max(...bxs.map(q => q.y1)) + 0.3];
+    const bxs = boxesFor(kind).filter(q => !q.head), ex = [Math.min(...bxs.map(q => q.x0)) - 0.4, Math.max(...bxs.map(q => q.x1)) + 0.4], ey = [Math.min(...bxs.map(q => q.y0)) - 1.2, Math.max(...bxs.map(q => q.y1)) + 0.3];
     const fl = [[ex[0], ey[0]], [ex[1], ey[0]], [ex[1], ey[1]], [ex[0], ey[1]]].map(([x, y]) => pr(x, y, -1.15));
     const grid = []; for (let x = Math.ceil(ex[0] * 2) / 2; x <= ex[1]; x += 0.5) { const a = pr(x, ey[0], -1.15), b2 = pr(x, ey[1], -1.15); grid.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b2[0]}" y2="${b2[1]}"/>`); } for (let y = Math.ceil(ey[0] * 2) / 2; y <= ey[1]; y += 0.5) { const a = pr(ex[0], y, -1.15), b2 = pr(ex[1], y, -1.15); grid.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b2[0]}" y2="${b2[1]}"/>`); }
-    const a1 = pr(0, ey[0] + 0.45, -1.15), a2 = pr(0, ey[0] + 0.05, -1.15), al = pr(-0.12, ey[0] + 0.2, -1.15), ar = pr(0.12, ey[0] + 0.2, -1.15), lab = pr(0, ey[0] - 0.12, -1.15);
+    const fy = ey[0], a1 = pr(0, fy + 0.45, -1.15), a2 = pr(0, fy + 0.05, -1.15), al = pr(-0.12, fy + 0.2, -1.15), ar = pr(0.12, fy + 0.2, -1.15), lab = pr(0, fy - 0.12, -1.15);
     const scr = `<g class="toscr"><line x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}"/><polyline points="${al[0]},${al[1]} ${a2[0]},${a2[1]} ${ar[0]},${ar[1]}"/><text x="${lab[0]}" y="${lab[1] + 4}">schermo</text></g>`;
     // gabbia e punti
     const P2 = pts.map(p => pr(...p));
@@ -148,8 +150,7 @@
     const xs = all.map(p => p[0]), ys = all.map(p => p[1]), x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
     return `<svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}" class="seat3d rot" role="img" aria-label="Vista 3D della seduta: trascina per ruotare">
       <polygon points="${fl.map(p => p[0] + ',' + p[1]).join(' ')}" class="fl3"/><g class="gr3">${grid.join('')}</g>
-      ${scr}
-      ${items.map(it => it.svg).join('')}<g class="cage">${cage}</g>${dots}</svg>`;
+      ${items.map(it => it.svg).join('')}${scr}<g class="cage">${cage}</g>${dots}</svg>`;
   }
 
   // icone dei diffusori (vista frontale) per il mixer dei volumi

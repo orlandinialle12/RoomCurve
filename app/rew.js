@@ -104,8 +104,8 @@
     files.push({ name: 'CamillaDSP.yml', text: cdsp });
     // livelli e ritardi
     const xo = info.xover ? `${info.xover} Hz` : '-';
-    let tab = `RoomCurve - livelli, ritardi, polarità / levels, delays, polarity (${date})\nModo / mode: ${info.mode} · Curva / target: ${info.target} · Incrocio sub / sub crossover: ${xo}\n\nCanale      Livello dB  Ritardo ms  Polarità  Distanza m\n`;
-    for (const k of ks) { const r = R.ch[k]; tab += `${(LBL[k] + '          ').slice(0, 12)}${fx(r.trim || 0, 1).padStart(10)}  ${fx(r.delay || 0, 2).padStart(10)}  ${(r.inv ? 'invertita' : 'normale').padEnd(8)}  ${r.dist != null ? fx(r.dist, 2).padStart(9) : '        -'}\n`; }
+    let tab = `RoomCurve - livelli, ritardi, polarità / levels, delays, polarity (${date})\nModo / mode: ${info.mode} · Curva / target: ${info.target} · Incrocio sub / sub crossover: ${xo}\n\nCanale      Livello dB  Ritardo ms  Polarità  Diff. dist. cm\n`;
+    for (const k of ks) { const r = R.ch[k]; tab += `${(LBL[k] + '          ').slice(0, 12)}${fx(r.trim || 0, 1).padStart(10)}  ${fx(r.delay || 0, 2).padStart(10)}  ${(r.inv ? 'invertita' : 'normale').padEnd(8)}  ${r.dist != null ? String(r.dist).padStart(9) : '        -'}\n`; }
     files.push({ name: 'Livelli e ritardi - Levels and delays.txt', text: tab });
     files.push({ name: 'LEGGIMI - README.txt', text: readme(fs, info) });
     const res = await X().saveBundle({ folder: 'RoomCurve filtri ' + new Date().toISOString().slice(0, 10), files: files.map(f => f.text != null ? { name: f.name, text: f.text.replace(/\r?\n/g, '\r\n') } : f) });
