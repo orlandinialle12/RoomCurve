@@ -1,0 +1,108 @@
+# Prova vera dell'installazione: scarica i file pubblicati, li installa, avvia il programma e controlla il registro
+name: Prova installazione
+on:
+  workflow_run:
+    workflows: ["Windows, Linux e macOS"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scarica e installa (silenzioso, come l'aggiornamento automatico)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe
+          Start-Process .\RoomCurve-Windows.exe -ArgumentList '/S' -Wait
+          $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
+          if (!(Test-Path "$d\RoomCurve.exe")) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select-Object FullName; throw "RoomCurve.exe non installato" }
+          if (!(Test-Path "$d\resources\engine\RoomCurveEngine.exe")) { throw "motore audio non installato" }
+          "installato in $d"
+      - name: Il motore audio risponde
+        shell: pwsh
+        run: |
+          $e = "$env:LOCALAPPDATA\Programs\RoomCurve\resources\engine\RoomCurveEngine.exe"
+          $out = "{`"cmd`":`"devices`"}`n{`"cmd`":`"quit`"}`n" | & $e
+          $out
+          if (-not ($out -match '"ev":"ready"')) { throw "il motore non parte" }
+          if (-not ($out -match '"ev":"devices"')) { throw "il motore non elenca le schede" }
+      - name: Il programma si avvia senza errori
+        shell: pwsh
+        run: |
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe" -PassThru
+          Start-Sleep 25
+          if ($p.HasExited) { throw "il programma si è chiuso da solo (codice $($p.ExitCode))" }
+          Get-Process RoomCurve | Stop-Process -Force
+          $log = Get-ChildItem "$env:APPDATA\RoomCurve\registro\*.log" | Get-Content
+          $log
+          if ($log -match '\[console\]') { throw "errori nell'interfaccia (vedi registro)" }
+      - name: Download degli aggiornamenti
+        run: node test/updater-live.js
+      - name: Disinstallazione
+        shell: pwsh
+        run: |
+          $u = Get-ChildItem "$env:LOCALAPPDATA\Programs\RoomCurve\Uninstall*.exe" | Select-Object -First 1
+          Start-Process $u.FullName -ArgumentList '/S' -Wait
+          Start-Sleep 5
+          if (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe") { throw "non disinstallato" } else { "disinstallato" }
+  mac:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scarica, controlla la firma, installa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R $GITHUB_REPOSITORY -p 'RoomCurve-Mac-*.dmg'
+          for f in RoomCurve-Mac-*.dmg; do
+            m=$(hdiutil attach -nobrowse "$f" | grep -o '/Volumes/.*' | head -1)
+            codesign --verify --deep --strict "$m/RoomCurve.app" && echo "firma valida: $f"
+            codesign -dv "$m/RoomCurve.app" 2>&1 | grep -E 'Format|flags'
+            if [ "$f" = "RoomCurve-Mac-AppleSilicon.dmg" ]; then cp -R "$m/RoomCurve.app" /Applications/; fi
+            hdiutil detach "$m" -quiet
+          done
+          # come se fosse scaricato da internet: con la firma ad-hoc il Mac non deve dire "danneggiata"
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Firefox;" /Applications/RoomCurve.app
+          codesign --verify --deep --strict /Applications/RoomCurve.app && echo "firma valida anche in quarantena"
+          spctl -a -vv /Applications/RoomCurve.app 2>&1 || true
+      - name: Il programma si avvia senza errori
+        run: |
+          xattr -dr com.apple.quarantine /Applications/RoomCurve.app
+          /Applications/RoomCurve.app/Contents/MacOS/RoomCurve > app.out 2>&1 &
+          P=$!; sleep 25
+          if ! kill -0 $P 2>/dev/null; then cat app.out; echo "il programma si è chiuso da solo"; exit 1; fi
+          kill $P || true
+          cat "$HOME/Library/Application Support/RoomCurve/registro/"*.log
+          if grep -q '\[console\]' "$HOME/Library/Application Support/RoomCurve/registro/"*.log; then echo "errori nell'interfaccia"; exit 1; fi
+      - name: Download degli aggiornamenti
+        run: node test/updater-live.js
+  linux:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scarica e installa (.deb e AppImage)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libfuse2 xvfb pulseaudio-utils > /dev/null
+          gh release download -R $GITHUB_REPOSITORY -p 'RoomCurve-Linux.*'
+          sudo apt-get install -y -qq ./RoomCurve-Linux.deb > /dev/null && ls /opt/RoomCurve/ | head
+          chmod +x RoomCurve-Linux.AppImage
+      - name: Il programma si avvia senza errori
+        run: |
+          xvfb-run -a ./RoomCurve-Linux.AppImage --no-sandbox > app.out 2>&1 &
+          sleep 25
+          if ! pgrep -f RoomCurve-Linux.AppImage > /dev/null; then cat app.out; echo "il programma si è chiuso da solo"; exit 1; fi
+          pkill -f RoomCurve || true
+          cat ~/.config/RoomCurve/registro/*.log
+          if grep -q '\[console\]' ~/.config/RoomCurve/registro/*.log; then echo "errori nell'interfaccia"; exit 1; fi
+      - name: Download degli aggiornamenti
+        run: node test/updater-live.js

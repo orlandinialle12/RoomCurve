@@ -33,6 +33,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "updater.js",
       "app/**/*",
       "package.json",
       "LICENSE.txt",
