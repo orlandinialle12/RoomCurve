@@ -41,6 +41,7 @@ jobs:
           Get-Process RoomCurve | Stop-Process -Force
           $log = Get-ChildItem "$env:APPDATA\RoomCurve\registro\*.log" | Get-Content
           $log
+          if (-not ($log -match 'interfaccia caricata')) { throw "interfaccia non caricata" }
           if ($log -match '\[console\]') { throw "errori nell'interfaccia (vedi registro)" }
       - name: Download degli aggiornamenti
         run: node test/updater-live.js
@@ -80,6 +81,7 @@ jobs:
           if ! kill -0 $P 2>/dev/null; then cat app.out; echo "il programma si è chiuso da solo"; exit 1; fi
           kill $P || true
           cat "$HOME/Library/Application Support/RoomCurve/registro/"*.log
+          grep -q 'interfaccia caricata' "$HOME/Library/Application Support/RoomCurve/registro/"*.log || { echo "interfaccia non caricata"; cat app.out; exit 1; }
           if grep -q '\[console\]' "$HOME/Library/Application Support/RoomCurve/registro/"*.log; then echo "errori nell'interfaccia"; exit 1; fi
       - name: Download degli aggiornamenti
         run: node test/updater-live.js
@@ -103,6 +105,7 @@ jobs:
           if ! pgrep -f RoomCurve-Linux.AppImage > /dev/null; then cat app.out; echo "il programma si è chiuso da solo"; exit 1; fi
           pkill -f RoomCurve || true
           cat ~/.config/RoomCurve/registro/*.log
+          grep -q 'interfaccia caricata' ~/.config/RoomCurve/registro/*.log || { echo "interfaccia non caricata"; cat app.out; exit 1; }
           if grep -q '\[console\]' ~/.config/RoomCurve/registro/*.log; then echo "errori nell'interfaccia"; exit 1; fi
       - name: Download degli aggiornamenti
         run: node test/updater-live.js

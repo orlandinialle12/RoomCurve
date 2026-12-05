@@ -75,6 +75,8 @@ function createWindow() {
   });
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F12' && i.control) win.webContents.toggleDevTools(); });
   win.webContents.on('console-message', (e, level, msg) => { if (level >= 3) log('[console] ' + msg); });
+  win.webContents.on('did-finish-load', () => log('[avvio] interfaccia caricata'));
+  win.webContents.on('render-process-gone', (e, d) => log('[console] interfaccia chiusa: ' + d.reason));
 }
 function trayMenu() {
   if (!tray) return;
@@ -94,6 +96,7 @@ function createTray() {
 }
 
 app.whenReady().then(() => {
+  log('[avvio] RoomCurve ' + app.getVersion() + ' su ' + process.platform + ' ' + process.arch);
   const up = pendingUpdate(); if (up && installUpdate(up.file).ok) return;
   LANG = readLang();
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'speaker-selection', 'audioCapture'].includes(perm)));
