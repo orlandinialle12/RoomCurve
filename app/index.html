@@ -24,6 +24,10 @@
     <select id="eIn"></select>
     <label class="lbl" for="eOut">Uscita: scheda audio vera (multicanale, collegata all'impianto)</label>
     <select id="eOut"></select>
+    <label class="lbl" for="eMode">Collegamento alla scheda vera</label>
+    <select id="eMode"><option value="exclusive">WASAPI esclusivo (consigliato)</option><option value="asio">ASIO (driver della scheda)</option><option value="shared">WASAPI condiviso (passa dal mixer di Windows)</option></select>
+    <div id="asioRow" hidden><label class="lbl" for="eAsio">Driver ASIO</label><select id="eAsio"></select></div>
+    <p class="note">Esclusivo e ASIO: il suono arriva alla scheda senza passare dal mixer di Windows, con meno ritardo. Le misure passano dalla scheda virtuale con il DSP in passante. Se la scheda non li accetta, RoomCurve usa da solo il modo condiviso.</p>
     </div>
     <div id="camBox" hidden></div>
     <div class="row"><button class="big" data-a="eng-start" id="bEng">Avvia la correzione</button><button data-a="dev-ref">Aggiorna schede</button></div>

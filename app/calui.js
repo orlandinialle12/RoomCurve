@@ -129,7 +129,7 @@ async function verify(){
  finally{if(TC)TC.close().catch(()=>{});busy=false;render()}}
 
 /* ---------- misura di un punto (con più microfoni: più punti insieme) ---------- */
-const camOff=()=>{if(A.camMode()&&!A.E.running){A.toast('Con CamillaDSP le misure passano dalla scheda virtuale: prima avvia la correzione');return true}return false};
+const camOff=()=>{if(A.viaVirt()&&!A.E.running){A.toast(A.camMode()?'Con CamillaDSP le misure passano dalla scheda virtuale: prima avvia la correzione':'Con l\'uscita esclusiva o ASIO le misure passano dalla scheda virtuale: prima avvia la correzione');return true}return false};
 async function measure(pi){
  if(busy||camOff())return;busy=true;cancel=false;stopLevel();A.stopAll();
  const c=C(),nm=c.mics.length,pts=ARR[c.arr].pts;

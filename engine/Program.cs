@@ -1,6 +1,7 @@
 // RoomCurve - motore audio. Riceve comandi JSON (una riga per comando) su stdin e risponde su stdout.
 //   {"cmd":"devices"}                       -> elenco delle schede di uscita
-//   {"cmd":"start","in":"<id>","out":"<id>"}  -> avvia: cattura da "in" (scheda virtuale), suona su "out" (scheda vera)
+//   {"cmd":"start","in":"<id>","out":"<id>","mode":"exclusive|asio|shared","asio":"<driver>"}
+//                                           -> avvia: cattura da "in" (scheda virtuale), suona su "out" (scheda vera)
 //   {"cmd":"config","cfg":{...}}            -> nuova configurazione del DSP
 //   {"cmd":"volume","db":0,"mute":false}
 //   {"cmd":"stop"} / {"cmd":"quit"}
@@ -27,15 +28,21 @@ public static class Program
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High; } catch { }
         var eng = new Engine(Emit);
-        string lastIn = null, lastOut = null; bool want = false;
+        string lastIn = null, lastOut = null, lastMode = "exclusive", lastAsio = null; bool want = false;
+        // tutte le operazioni sulle schede su un solo thread STA (alcuni driver ASIO lo richiedono)
+        var jobs = new System.Collections.Concurrent.BlockingCollection<Action>();
+        var worker = new Thread(() => { foreach (var j in jobs.GetConsumingEnumerable()) { try { j(); } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } } }) { IsBackground = true };
+        worker.SetApartmentState(ApartmentState.STA); worker.Start();
+        eng.Post = a => jobs.Add(a);
+        void Do(Action a) { var done = new ManualResetEventSlim(); jobs.Add(() => { try { a(); } finally { done.Set(); } }); done.Wait(); }
         var meterTimer = new System.Threading.Timer(_ => { try { if (eng.Running) Emit(eng.Meters()); } catch { } }, null, 100, 100);
         // se la scheda sparisce o cambia, riprova ogni 3 secondi
         var retry = new System.Threading.Timer(_ =>
         {
             if (!want || eng.Running || lastIn == null) return;
-            try { eng.Start(lastIn, lastOut); } catch { }
+            jobs.Add(() => { if (want && !eng.Running) try { eng.Start(lastIn, lastOut, lastMode, lastAsio); } catch { } });
         }, null, 3000, 3000);
-        Emit(new { ev = "ready", version = "1.8.0" });
+        Emit(new { ev = "ready", version = "2.2.0" });
         string line;
         while ((line = Console.In.ReadLine()) != null)
         {
@@ -46,25 +53,24 @@ public static class Program
                 var cmd = (string)n["cmd"];
                 switch (cmd)
                 {
-                    case "devices": Emit(Engine.ListDevices()); break;
+                    case "devices": Do(() => Emit(Engine.ListDevices())); break;
                     case "start":
-                        lastIn = (string)n["in"]; lastOut = (string)n["out"]; want = true;
-                        try { eng.Start(lastIn, lastOut); }
-                        catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); }
+                        lastIn = (string)n["in"]; lastOut = (string)n["out"]; lastMode = (string)n["mode"] ?? "exclusive"; lastAsio = (string)n["asio"]; want = true;
+                        Do(() => { try { eng.Start(lastIn, lastOut, lastMode, lastAsio); } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } });
                         break;
-                    case "stop": want = false; eng.Stop(); break;
+                    case "stop": want = false; Do(eng.Stop); break;
                     case "config":
                         var cfg = n["cfg"].Deserialize<GraphConfig>(opt);
                         eng.SetConfig(cfg); Emit(new { ev = "configured" });
                         break;
                     case "volume": eng.SetVolume((double?)n["db"] ?? 0, (bool?)n["mute"] ?? false); break;
-                    case "quit": want = false; eng.Stop(); return 0;
+                    case "quit": want = false; Do(eng.Stop); return 0;
                     default: Emit(new { ev = "error", msg = "comando sconosciuto: " + cmd }); break;
                 }
             }
             catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); }
         }
-        eng.Stop();
+        Do(eng.Stop);
         return 0;
     }
 }

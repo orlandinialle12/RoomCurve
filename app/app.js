@@ -12,7 +12,7 @@ const KEYS=VIEWS.map(v=>v[0]);
 $('#nav').innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${l}</a>`).join('');
 
 /* ---------- dati ---------- */
-const DEF={vol:0,mute:false,auto:true,eng:{kind:'',in:'',out:'',inName:'',outName:''},
+const DEF={vol:0,mute:false,auto:true,eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
  cam:{path:'',backend:'',capture:'',playback:'',inCh:8,outCh:8,rate:48000,inOrder:'wav',outOrder:'wav',port:1234,chunk:1024,makeDefault:true},
  dsp:{on:true,layout:'5.1',cur:'',presets:[]},proc:{type:'none'},
  calib:{target:'xs',custom:[{f:20,db:3},{f:200,db:0},{f:2000,db:0},{f:20000,db:-4}],fmin:20,fmax:20000,maxBoost:3,mode:'peq',subOffset:10,positions:5,mic:null,firstWeight:2}};
@@ -47,20 +47,22 @@ const coef=(t,f,q,g,fs)=>DSP.biquadCoefs(t,f,q,g||0,fs);
 async function compile(){
  const p=curPreset(),fs=(E.st&&E.st.output&&E.st.output.rate)||48000;
  const fir=p.useFir?await loadFir(p.id):null;
- return DSP.engineConfig(p,{layout:D.dsp.layout,fs,dspOn:D.dsp.on,vol:D.vol,mute:D.mute||(E.measuring&&!camMode()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&camMode()})}
+ return DSP.engineConfig(p,{layout:D.dsp.layout,fs,dspOn:D.dsp.on,vol:D.vol,mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt()})}
 // motore: quello di Windows (engine/*.cs) oppure CamillaDSP (camengine.js), stessi comandi ed eventi
 let PLAT='win32';
 const camMode=()=>!!D&&D.eng.kind==='camilla';
 const ENG=o=>camMode()?window.CamEngine.cmd(o):X.engine(o);
 // dove suonano misure e prove: con CamillaDSP passano dalla scheda virtuale (il DSP va in passante durante le misure)
-const measSink=()=>camMode()?D.eng.inName:D.eng.outName;
+// con l'uscita esclusiva o ASIO la scheda vera è occupata dal motore: anche le misure passano dalla scheda virtuale, con il DSP in passante
+const viaVirt=()=>camMode()||(D.eng.mode||'exclusive')!=='shared';
+const measSink=()=>viaVirt()?D.eng.inName:D.eng.outName;
 function camDefaults(){const c=D.cam,P=window.CinemaCamilla.PRESETS,pr=PLAT==='darwin'?P.mac:PLAT==='win32'?P.win:P.linux;
  if(!c.backend){c.backend=pr.capture.type;c.capture=pr.capture.device;c.inOrder=pr.inOrder;c.outOrder=pr.outOrder}
  D.eng.inName=c.backend==='Pulse'?'RoomCurve':c.backend==='CoreAudio'?(c.capture||'BlackHole'):c.backend==='Wasapi'?'CABLE Input':(c.capture||'');D.eng.outName=c.playback||''}
 let apT=null;
 function applyDSP(){return new Promise(res=>{clearTimeout(apT);apT=setTimeout(async()=>{try{const cfg=await compile();await ENG({cmd:'config',cfg})}catch(e){ev('err','config: '+e.message)}renderStatus();window.__dspChanged&&window.__dspChanged();res()},60)})}
 function setPreset(id,why){if(!D.dsp.presets.some(p=>p.id===id))return;D.dsp.cur=id;save();applyDSP();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
-function applyVol(){const c=camMode();ENG({cmd:'volume',db:c&&E.measuring?0:D.vol,mute:c?D.mute&&!E.measuring:D.mute||E.measuring});renderStatus()}
+function applyVol(){const c=viaVirt();ENG({cmd:'volume',db:c&&E.measuring?0:D.vol,mute:c?D.mute&&!E.measuring:D.mute||E.measuring});renderStatus()}
 
 /* ---------- Web Audio: solo per prove e misure ---------- */
 let AC=null,TC=null,TN=null,TB=null,tCh=-1,cyc=null;
@@ -72,8 +74,8 @@ async function sinkCtx(ctx,name){const id=await sinkFor(name);if(id&&ctx.setSink
 function audio(){if(AC){AC.resume().catch(()=>{});return}
  try{AC=new AudioContext({latencyHint:'playback'});sinkCtx(AC,measSink())}catch(e){AC=null;toast('Audio del browser non disponibile')}}
 // La calibrazione misura gli altoparlanti senza correzione: durante la misura il motore resta muto
-function stopAll(){stopTest();E.measuring=true;applyVol();if(camMode())applyDSP()}
-function measureEnd(){E.measuring=false;applyVol();if(camMode())applyDSP()}
+function stopAll(){stopTest();E.measuring=true;applyVol();if(viaVirt())applyDSP()}
+function measureEnd(){E.measuring=false;applyVol();if(viaVirt())applyDSP()}
 function noiseBuf(ctx){const n=ctx.sampleRate*4,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,s=0;
  for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;const p=b0+b1+b2+b3+b4+b5+b6+w*.5362;b6=w*.115926;d[i]=p;s+=p*p}
  const k=Math.pow(10,-20/20)/Math.sqrt(s/n);for(let i=0;i<n;i++)d[i]*=k;return b}
@@ -98,6 +100,8 @@ function renderDevs(){if(camMode()){renderCam();return}const R=E.devs;
  if(!R.some(d=>d.id===D.eng.in)){const v=R.find(d=>isVirt(d.name));if(v){D.eng.in=v.id;D.eng.inName=v.name}}
  if(!R.some(d=>d.id===D.eng.out)){const v=R.find(d=>isReal(d.name))||R.find(d=>!isVirt(d.name)&&d.ch>2);if(v){D.eng.out=v.id;D.eng.outName=v.name}}
  $('#eIn').innerHTML='<option value="">— scegli —</option>'+opt(D.eng.in);$('#eOut').innerHTML='<option value="">— scegli —</option>'+opt(D.eng.out);
+ const md=D.eng.mode||'exclusive',AS=E.asio||[];$('#eMode').value=md;$('#asioRow').hidden=md!=='asio';
+ $('#eAsio').innerHTML=AS.length?AS.map(n=>`<option${n===D.eng.asio?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">nessun driver ASIO installato</option>';
  const vi=R.find(d=>d.id===D.eng.in);let msg='';
  if(!R.some(d=>isVirt(d.name))){checkVbc();msg=VBC==='broken'?'VB-CABLE è installato ma Windows non riesce ad avviarlo (in Gestione dispositivi ha il triangolo giallo, di solito codice 10): premi "Ripara VB-CABLE" e poi riavvia il PC.':'Non vedo la scheda virtuale VB-CABLE: installala con il pulsante qui sotto (vedi Guida).'}
  else if(vi&&vi.ch<6)msg='La scheda virtuale è impostata a '+vi.ch+' canali: mettila in 5.1 o 7.1 da Windows (vedi Guida), altrimenti i film arrivano in stereo.';
@@ -132,14 +136,14 @@ function startEngine(){
   E.err='';applyDSP().then(()=>ENG({cmd:'start'})).then(()=>applyVol());D.eng.on=true;save();return}
  if(!D.eng.in||!D.eng.out){toast('Scegli sorgente e uscita');return}
  if(D.eng.in===D.eng.out){toast('Sorgente e uscita devono essere schede diverse');return}
- E.err='';applyDSP().then(()=>X.engine({cmd:'start',in:D.eng.in,out:D.eng.out}));D.eng.on=true;save()}
+ E.err='';applyDSP().then(()=>X.engine({cmd:'start',in:D.eng.in,out:D.eng.out,mode:D.eng.mode||'exclusive',asio:D.eng.asio||''}));D.eng.on=true;save()}
 function stopEngine(){ENG({cmd:'stop'});D.eng.on=false;save()}
 function onEng(m){
  switch(m.ev){
   case'ready':E.ready=true;E.err='';if(!camMode())X.engine({cmd:'devices'});break;
   case'camdevs':E.ready=true;CAMDEV=m;renderCam();if(!E.running&&D.auto&&D.eng.on!==false&&D.cam.playback&&!E.autoTried){E.autoTried=true;startEngine()}break;
   case'restarted':break;
-  case'devices':E.ready=true;E.devs=m.render||[];renderDevs();
+  case'devices':E.ready=true;E.devs=m.render||[];E.asio=m.asio||[];renderDevs();
    if(!E.running&&D.auto&&D.eng.in&&D.eng.out&&!E.autoTried){E.autoTried=true;startEngine()}break;
   case'status':E.running=!!m.running;if(m.running){E.st=m;E.err='';if(camMode())camDefaults();else{D.eng.inName=m.input.name;D.eng.outName=m.output.name}save();if(!camMode())applyDSP();
     if(AC)sinkCtx(AC,measSink());if(TC){TC.close().catch(()=>{});TC=null}}else{LV.fill(0);LO.fill(0)}
@@ -179,7 +183,7 @@ function renderStatus(){if(!D)return;const p=curPreset(),r=E.running;
  $('#bNight').classList.toggle('act',!!p.night);$('#eAuto').checked=!!D.auto;
  const m=E.m,st=E.st;
  $('#eInfo').innerHTML=r&&st?[
-  ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],
+  ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),
   ['Ritardo aggiunto',m?m.latencyMs+' ms':'—'],...(camMode()?[['CamillaDSP',m?String(m.adj):'—'],['Campioni tagliati',m?String(m.under):'—']]:[['Deriva orologi',m?m.adj+' ppm':'—'],['Interruzioni',m?String(m.under):'—']]),
   ['Stereo → 5.1',E.up?'attivo':'no']].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join(''):'<dt>Stato</dt><dd>fermo</dd>'}
 function route(){const h=location.hash.replace('#','');const v=KEYS.includes(h)?h:'motore';
@@ -234,12 +238,13 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='cCap')c.capture=t.value;else if(t.id==='cPlay'){c.playback=t.value;const d=(CAMDEV&&CAMDEV.playback||[]).find(x=>x.id===t.value);if(d&&d.ch)c.outCh=d.ch>=8?8:d.ch>=6?6:2}
   else if(t.id==='cOutCh')c.outCh=+t.value;else if(t.id==='cRate')c.rate=+t.value;else if(t.id==='cOrd')c.outOrder=t.value;else if(t.id==='cPath')c.path=t.value.trim();
   camDefaults();save();renderCam();if(t.id==='cBe'||t.id==='cPath')ENG({cmd:'devices'});if(E.running)startEngine();return}
+ if(t.id==='eMode'||t.id==='eAsio'){if(t.id==='eMode')D.eng.mode=t.value;else D.eng.asio=t.value;save();renderDevs();if(E.running)startEngine();return}
  if(t.id==='eIn'||t.id==='eOut'){const d=E.devs.find(x=>x.id===t.value);if(t.id==='eIn'){D.eng.in=t.value;D.eng.inName=d?d.name:''}else{D.eng.out=t.value;D.eng.outName=d?d.name:''}save();renderDevs();if(E.running)startEngine()}
  else if(t.id==='eAuto'){D.auto=t.checked;save()}
  else if(t.id==='sLogin'){X.setLogin(t.checked)}});
 X.on('tray',v=>{if(v==='toggle-dsp'){D.dsp.on=!D.dsp.on;save();applyDSP();toast(D.dsp.on?'DSP attivo':'DSP spento')}});
 
-window.__app={camMode,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
+window.__app={camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);

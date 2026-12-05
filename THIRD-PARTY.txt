@@ -8,7 +8,7 @@ RoomCurve includes or uses the following software. Each keeps its own license.
   The installed program also contains Chromium and its licenses
   (files LICENSE.electron.txt and LICENSES.chromium.html in the program folder).
 
-- NAudio / NAudio.Wasapi (MIT License) - https://github.com/naudio/NAudio
+- NAudio / NAudio.Wasapi / NAudio.Asio (MIT License; ASIO is a trademark of Steinberg Media Technologies GmbH) - https://github.com/naudio/NAudio
   Copyright (c) 2020 Mark Heath
 
 - .NET runtime (MIT License) - https://github.com/dotnet/runtime

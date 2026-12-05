@@ -16,11 +16,12 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>true</TieredPGO>
     <Optimize>true</Optimize>
-    <Version>1.8.0</Version>
+    <Version>2.2.0</Version>
     <Product>RoomCurve</Product>
     <Company>RoomCurve contributors</Company>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="NAudio.Asio" Version="2.2.1" />
   </ItemGroup>
 </Project>
