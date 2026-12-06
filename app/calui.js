@@ -41,10 +41,10 @@ const errMsg=e=>{const x=A.explain(e);return x.t+(x.f?' '+x.f:'')};
 
 /* ---------- cinema: sala vera con file a gradoni ---------- */
 // misure in metri: len = dallo schermo alla parete di fondo, first = dallo schermo alla prima fila, pitch = tra una fila e l'altra, rise = gradino per fila
-const CINE_DEF={len:14,wid:9,rows:10,seats:14,first:4,pitch:1,rise:0.15,seatW:0.55,dens:5};
+const CINE_DEF={len:14,wid:9,rows:10,seats:14,first:4,pitch:1,rise:0.15,seatW:0.55,dens:0};
 function cineFix(q){q={...CINE_DEF,...(q||{})};const n=(v,a,b,d)=>Number.isFinite(+v)?Math.min(b,Math.max(a,+v)):d;
  q.len=n(q.len,4,60,14);q.wid=n(q.wid,3,40,9);q.first=n(q.first,1,q.len-1,4);q.pitch=n(q.pitch,0.7,2,1);q.rise=n(q.rise,0,0.6,0.15);q.seatW=n(q.seatW,0.45,0.8,0.55);
- q.rows=Math.round(n(q.rows,1,Math.max(1,Math.floor((q.len-q.first-0.3)/q.pitch)+1),10));q.seats=Math.round(n(q.seats,1,Math.max(1,Math.floor((q.wid-0.8)/q.seatW)),14));q.dens=[5,9,13].includes(+q.dens)?+q.dens:5;return q}
+ q.rows=Math.round(n(q.rows,1,Math.max(1,Math.floor((q.len-q.first-0.3)/q.pitch)+1),10));q.seats=Math.round(n(q.seats,1,Math.max(1,Math.floor((q.wid-0.8)/q.seatW)),14));q.dens=[0,5,9,13].includes(+q.dens)?+q.dens:0;return q}
 // punti come nella norma SMPTE RP 2096-1 e nei manuali Dolby: punto 1 vicino alla linea centrale a 2/3 della sala,
 // gli altri a "rombo storto" intorno (1/6 della lunghezza avanti e indietro, 1/5 della larghezza ai lati), mai simmetrici,
 // mai sulla linea centrale, almeno 2 m dai muri e 5 m dallo schermo
@@ -55,7 +55,8 @@ function cineGeo(q0){const q=cineFix(q0),rowY=r=>q.first+r*q.pitch,seatX=j=>(j-(
  const xMax=Math.max(q.seatW,q.wid/2-Math.min(2,q.wid*0.2)),yMin=Math.min(Math.max(Math.min(5,q.len*0.4),q.first),rowY(q.rows-1)),yMax=Math.max(yMin,Math.min(q.len-Math.min(2,q.len*0.15),rowY(q.rows-1)));
  const m=nearRow(Math.min(yMax,Math.max(yMin,q.len*2/3))),jc=nearSeat(0.3);
  const used=new Set([m+'-'+jc]),P=[[0,0,0,{r:m+1,s:jc+1}]];
- const nR={5:1,9:2,13:3}[q.dens]||1;
+ // automatico: 5 punti fino a 150 posti, 9 fino a 300, 13 oltre (la norma chiede più microfoni nelle sale grandi)
+ const n=q.rows*q.seats,dens=q.dens||(n<=150?5:n<=300?9:13),nR={5:1,9:2,13:3}[dens]||1;
  for(const ring of CINE_RINGS.slice(0,nR))for(const [fx,fy] of ring){
   const x=Math.max(-xMax,Math.min(xMax,fx*q.wid)),y=Math.max(yMin,Math.min(yMax,rowY(m)+fy*q.len));
   let r=nearRow(y),j=nearSeat(x);
@@ -65,7 +66,9 @@ function cineGeo(q0){const q=cineFix(q0),rowY=r=>q.first+r*q.pitch,seatX=j=>(j-(
   const cand=[[r,j],[r,j+(fx<0?-1:1)],[r+(fy<0?-1:1),j],[r,j-(fx<0?-1:1)],[r-(fy<0?-1:1),j]].filter(([a,b])=>a>=0&&a<q.rows&&b>=0&&b<q.seats);
   const hit=cand.find(([a,b])=>!used.has(a+'-'+b));if(!hit)continue;[r,j]=hit;used.add(r+'-'+j);
   P.push([+(seatX(j)-seatX(jc)).toFixed(3),+(rowY(r)-rowY(m)).toFixed(3),+((r-m)*q.rise).toFixed(3),{r:r+1,s:j+1}])}
- return{q,pts:P,m,jc,rowY,seatX,xMax,yMin,yMax}}
+ // ordine di misura: ogni volta il punto più vicino, così con un microfono solo si cammina il meno possibile
+ const out=[P[0]],rest=P.slice(1);while(rest.length){const l=out[out.length-1];let bi=0;rest.forEach((p,i)=>{if(Math.hypot(p[0]-l[0],p[1]-l[1])<Math.hypot(rest[bi][0]-l[0],rest[bi][1]-l[1]))bi=i});out.push(rest.splice(bi,1)[0])}
+ return{q,pts:out,m,jc,rowY,seatX,xMax,yMin,yMax,dens}}
 function arrKey(){const c=C();return c.arr==='cinema'?'cinema:'+JSON.stringify(cineFix(c.cine)):c.arr}
 const arrBase=k=>String(k||'').split(':')[0];
 
@@ -636,13 +639,13 @@ function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spk
 
 function cineForm(){const c=C(),q=cineFix(c.cine),g=cineGeo(q),f=(k,l,st,u)=>`<label class="cnf"><span>${l}</span><input type="number" step="${st}" data-cn="${k}" value="${k==='rise'?Math.round(q[k]*100):q[k]}"><small>${u}</small></label>`;
  return`<div class="cine"><h4>La sala</h4><div class="cng">${f('len','Lunghezza (schermo → parete di fondo)',0.1,'m')}${f('wid','Larghezza',0.1,'m')}${f('first','Dallo schermo alla prima fila',0.1,'m')}${f('rows','File di posti',1,'')}${f('seats','Posti per fila',1,'')}${f('pitch','Distanza tra le file',0.05,'m')}${f('rise','Gradino per fila',1,'cm')}${f('seatW','Larghezza di un posto',0.01,'m')}</div>
-  <label class="lbl">Punti di misura</label><div class="row" style="margin:0">${[[5,'5 · standard dei cinema'],[9,'9 · sala grande'],[13,'13 · sala molto grande']].map(([v,l])=>`<button class="sm${q.dens===v?' act':''}" data-c="cdens" data-v="${v}">${l}</button>`).join('')}</div>
-  <p class="note">${q.rows*q.seats} posti · punto 1: <b>fila ${g.m+1}, posto ${g.jc+1}</b>, a ${(q.first+g.m*q.pitch).toFixed(1)} m dallo schermo, circa 2/3 della sala e appena fuori dalla linea centrale.</p>
-  <p class="note">Come nella norma SMPTE RP 2096-1 e nei manuali Dolby: gli altri punti formano un rombo storto intorno al punto 1 (circa 1/6 della lunghezza avanti e indietro, 1/5 della larghezza ai lati), mai simmetrici e mai sulla linea centrale, dove le onde stazionarie falsano la misura. Restano ad almeno 2 m dai muri e 5 m dallo schermo, nella zona del suono riverberato. Microfono puntato al soffitto (file a 90°), circa 45 cm sopra lo schienale e mai sotto 1,2 m da terra. Il peso del punto 1 è a 1: tutti i punti contano uguale. Con più microfoni (Calibra › Microfoni) si misura più in fretta. Per il livello usa il punto 1 con la curva X e 85 dB in Analizzatore.</p></div>`}
+  <label class="lbl">Punti di misura</label><div class="row" style="margin:0">${[[0,'Automatico ('+g.dens+')'],[5,'5 · standard'],[9,'9 · sala grande'],[13,'13 · sala molto grande']].map(([v,l])=>`<button class="sm${q.dens===v?' act':''}" data-c="cdens" data-v="${v}">${l}</button>`).join('')}</div>
+  <p class="note">${q.rows*q.seats} posti · punto 1 (oro): <b>fila ${g.m+1}, posto ${g.jc+1}</b>, a ${(q.first+g.m*q.pitch).toFixed(1)} m dallo schermo. Microfono puntato al soffitto, 45 cm sopra lo schienale. I numeri seguono il percorso più corto.</p>
+  <details class="why"><summary>Perché questi punti?</summary><p class="note">Come nella norma SMPTE RP 2096-1 e nei manuali Dolby: il punto 1 sta a circa 2/3 della sala, appena fuori dalla linea centrale; gli altri formano un rombo storto intorno (circa 1/6 della lunghezza avanti e indietro, 1/5 della larghezza ai lati), mai simmetrici e mai sulla linea centrale, dove le onde stazionarie falsano la misura. Restano ad almeno 2 m dai muri, compreso quello di fondo, e 5 m dallo schermo: vicino alle pareti i bassi sono gonfiati e falserebbero la media. Nelle sale piccole queste distanze si riducono in proporzione. Il microfono non va mai sotto 1,2 m da terra. Tutti i punti contano uguale (peso 1). Con più microfoni (Calibra › Microfoni) si misura più in fretta. Per il livello usa il punto 1 con la curva X e 85 dB in Analizzatore.</p></details></div>`}
 function vDis(){const c=C();
  return`<div class="disg"><div class="panel"><h3>Dove ti siedi</h3>
   <div class="arrs">${Object.entries(ARR).map(([k,a])=>`<button data-c="arr" data-v="${k}" class="${c.arr===k?'act':''}">${esc(a.name)} <small>${a.pts.length} punti</small></button>`).join('')}</div>
-  <p class="note">Il punto 1 è il posto principale e pesa di più nel calcolo (peso <b id="cwN">${c.firstWeight}</b>). Gli altri punti coprono la zona intorno alla testa: più ampia è la disposizione, più la correzione vale per tutti i posti, ma è meno precisa su quello principale.</p>
+  <p class="note"${c.arr==='cinema'?' hidden':''}>Il punto 1 è il posto principale e pesa di più nel calcolo (peso <b id="cwN">${c.firstWeight}</b>). Gli altri punti coprono la zona intorno alla testa: più ampia è la disposizione, più la correzione vale per tutti i posti, ma è meno precisa su quello principale.</p>
   <div class="adv"><label class="lbl">Peso del punto principale</label><div class="row" style="margin:0"><input type="range" min="1" max="4" step="0.5" value="${c.firstWeight}" data-v="w"><output class="tc" id="cwO">${c.firstWeight}</output></div>
   <p class="note">1 = tutti i punti contano uguale (bene per due persone) · 2 = consigliato · 4 = quasi solo il posto principale.</p></div>
   ${c.arr==='cinema'?cineForm():''}
@@ -933,7 +936,12 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#calView')
  else if(v==='ch'){const k=+t.dataset.k;c.chGain[k]=+t.value;const o=$(`[data-o="${k}"]`);if(o)o.textContent=(c.chGain[k]>0?'+':'')+c.chGain[k]+' dB';if(levelTest&&levelTest.ch===k)levelTest.g.gain.value=outGain(k);A.save()}
  else if(v==='w'){c.firstWeight=+t.value;$('#cwO').textContent=c.firstWeight;$('#cwN').textContent=c.firstWeight;R=null;A.save()}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
- if(t.dataset.cn){const k=t.dataset.cn;c.cine={...c.cine,[k]:k==='rise'?(+t.value||0)/100:+t.value};c.cine=cineFix(c.cine);c.cur=0;A.save();render();return}
+ if(t.dataset.cn){const k=t.dataset.cn,raw={...c.cine,[k]:k==='rise'?(+t.value||0)/100:+t.value};c.cine=cineFix(raw);c.cur=0;
+  // controllo: le file e i posti devono stare dentro la sala
+  if(raw.rows>c.cine.rows)A.toast(`Ci stanno al massimo ${c.cine.rows} file: dalla prima fila alla parete di fondo non c'è spazio per altre.`);
+  else if(raw.seats>c.cine.seats)A.toast(`Ci stanno al massimo ${c.cine.seats} posti per fila con questa larghezza.`);
+  else if(+raw[k]!==+c.cine[k]&&k!=='rise')A.toast('Valore corretto: fuori dai limiti della sala');
+  A.save();render();return}
  if(t.dataset.mic!=null){const m=c.mics[+t.dataset.mic];m[t.dataset.k]=t.value;if(t.dataset.k==='deviceId')m.label=t.options[t.selectedIndex].text;closeMics();A.save();render();return}
  if(t.dataset.bmx!=null){c.bmx=c.bmx||{};c.bmx[t.dataset.bmx]=t.value==='g'?null:t.value==='large'?'large':+t.value;A.save();R=null;msg='Ricalcolo…';render();return}
  if(t.dataset.ex!=null){const k=+t.dataset.ex;c.excl=t.checked?c.excl.filter(x=>x!==k):[...c.excl,k];R=null;A.save();return}

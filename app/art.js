@@ -84,7 +84,7 @@
     let rowsLab = ''; for (let r = 0; r < q.rows; r++) rowsLab += `<text class="rl" x="${X(-q.wid / 2) + 8}" y="${Y(g.rowY(r)) + 4}">${r + 1}</text>`;
     const P2 = pts.map(p => [X(p[0] + xm), Y(p[1] + ym)]), r = Math.max(9, Math.min(15, S * 0.32));
     const dots = pts.map((p, i) => { const [cx, cy] = P2[i], cur = o.cur != null && i >= o.cur && i < o.cur + (o.nm || 1), ok = (o.done || []).includes(i), sel = o.sel === i;
-      return `<g class="pt${ok ? ' ok' : ''}${cur ? ' cur' : ''}${sel ? ' sel' : ''}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(p)}</title><circle cx="${cx}" cy="${cy}" r="${r}"/><text x="${cx}" y="${cy + r * 0.3}" style="font-size:${(r * 0.95).toFixed(0)}px">${ok ? '✓' : i + 1}</text></g>`; }).join('');
+      return `<g class="pt${ok ? ' ok' : ''}${cur ? ' cur' : ''}${sel ? ' sel' : ''}${i === 0 ? ' ref' : ''}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(p)}</title><circle cx="${cx}" cy="${cy}" r="${r}"/><text x="${cx}" y="${cy + r * 0.3}" style="font-size:${(r * 0.95).toFixed(0)}px">${ok ? '✓' : i + 1}</text></g>`; }).join('');
     const sw2 = q.wid * 0.8, scr = `<rect x="${X(-sw2 / 2)}" y="${Y(0.15)}" width="${X(sw2)}" height="${Math.max(4, S * 0.12)}" class="scr"/><text class="sl" x="0" y="${Y(0.15) + Math.max(4, S * 0.12) + 16}">${window.RC_LANG === 'en' ? 'SCREEN' : 'SCHERMO'}</text>`;
     const x0 = X(-q.wid / 2) - 10, w = X(q.wid) + 20, h = Y(q.len) + 20;
     return `<svg viewBox="${x0} -10 ${w} ${h}" class="seat3d cplan" role="img" aria-label="Pianta della sala vista dall'alto con i punti di misura">
@@ -175,13 +175,14 @@
     const fl = [[ex[0], ey[0]], [ex[1], ey[0]], [ex[1], ey[1]], [ex[0], ey[1]]].map(([x, y]) => pr(x, y, FZ));
     const gs = g ? 1 : 0.5, grid = []; for (let x = Math.ceil(ex[0] / gs) * gs; x <= ex[1]; x += gs) { const a = pr(x, ey[0], FZ), b2 = pr(x, ey[1], FZ); grid.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b2[0]}" y2="${b2[1]}"/>`); } for (let y = Math.ceil(ey[0] / gs) * gs; y <= ey[1]; y += gs) { const a = pr(ex[0], y, FZ), b2 = pr(ex[1], y, FZ); grid.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b2[0]}" y2="${b2[1]}"/>`); }
     const fy = ey[0], a1 = pr(0, fy + 0.45, -1.15), a2 = pr(0, fy + 0.05, -1.15), al = pr(-0.12, fy + 0.2, -1.15), ar = pr(0.12, fy + 0.2, -1.15), lab = pr(0, fy - 0.12, -1.15);
-    const scr = g ? '' : `<g class="toscr"><line x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}"/><polyline points="${al[0]},${al[1]} ${a2[0]},${a2[1]} ${ar[0]},${ar[1]}"/><text x="${lab[0]}" y="${lab[1] + 4}">schermo</text></g>`;
+    const sb = g && bxs.find(q => q.c === 's'), sc = sb && pr(0, sb.y0, (sb.z0 + sb.z1) / 2);
+    const scr = g ? (sc ? `<text class="scrl" x="${sc[0].toFixed(1)}" y="${(sc[1] + 8).toFixed(1)}">${window.RC_LANG === 'en' ? 'SCREEN' : 'SCHERMO'}</text>` : '') : `<g class="toscr"><line x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}"/><polyline points="${al[0]},${al[1]} ${a2[0]},${a2[1]} ${ar[0]},${ar[1]}"/><text x="${lab[0]}" y="${lab[1] + 4}">schermo</text></g>`;
     // gabbia e punti
     const P2 = pts.map(p => pr(...p));
     let cage = ''; if (!g) for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const a = pts[i], bb = pts[j], df = [0, 1, 2].filter(k => Math.abs(a[k] - bb[k]) > 1e-6); if (df.length !== 1) continue; const k = df[0], lo = Math.min(a[k], bb[k]), hi = Math.max(a[k], bb[k]); if (hi - lo > 0.95) continue; if (pts.some((c2, m) => m !== i && m !== j && [0, 1, 2].every(q => q === k ? c2[q] > lo + 1e-6 && c2[q] < hi - 1e-6 : Math.abs(c2[q] - a[q]) < 1e-6))) continue; cage += `<line x1="${P2[i][0]}" y1="${P2[i][1]}" x2="${P2[j][0]}" y2="${P2[j][1]}"/>`; }
     const dots = pts.map((p, i) => ({ i, d: P2[i][2] })).sort((a, b) => b.d - a.d).map(({ i }) => {
       const [X, Y] = P2[i], cur = o.cur != null && i >= o.cur && i < o.cur + (o.nm || 1), ok = (o.done || []).includes(i), sel = o.sel === i, [fx, fy] = pr(pts[i][0], pts[i][1], g ? pts[i][2] - 1.15 : -1.15);
-      return `<g class="pt${ok ? ' ok' : ''}${cur ? ' cur' : ''}${sel ? ' sel' : ''}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(pts[i])}</title>${cur || sel ? `<line x1="${X}" y1="${Y}" x2="${fx}" y2="${fy}" class="stand"/>` : ''}<circle cx="${X}" cy="${Y}" r="${g ? 19 : 13}"/><text x="${X}" y="${Y + (g ? 6 : 4.5)}"${g ? ' style="font-size:18px"' : ''}>${ok ? '✓' : i + 1}</text></g>`;
+      return `<g class="pt${ok ? ' ok' : ''}${cur ? ' cur' : ''}${sel ? ' sel' : ''}${g && i === 0 ? ' ref' : ''}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(pts[i])}</title>${cur || sel ? `<line x1="${X}" y1="${Y}" x2="${fx}" y2="${fy}" class="stand"/>` : ''}<circle cx="${X}" cy="${Y}" r="${g ? 19 : 13}"/><text x="${X}" y="${Y + (g ? 6 : 4.5)}"${g ? ' style="font-size:18px"' : ''}>${ok ? '✓' : i + 1}</text></g>`;
     }).join('');
     items.sort((a, b) => b.d - a.d);
     const all = [...fl, ...P2, lab, ...bxs.filter(q => q.c === 's').flatMap(q => [pr(q.x0, q.y0, q.z1), pr(q.x1, q.y0, q.z1), pr(q.x0, q.y0, q.z0), pr(q.x1, q.y0, q.z0)])];
