@@ -30,7 +30,8 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 - Bass, treble and dialogue per profile, automatic Movies/Music profile, VLC sync value to copy, rattle test
 - Cinema reference level: calibrated with the mic, the volume reads like a Dolby fader (7.0 = 85 dB)
 - Measured score after saving, score history, previous versions, saved target curves, room advice and speaker positions
-- Guided calibration with measurements at up to 17 listening positions
+- Guided calibration with measurements at up to 25 listening positions
+- **Cinema mode**: enter the real auditorium (length, width, rows, seats per row, stepped rows) and RoomCurve spreads the measurement points over the whole seating area, with the reference seat 2/3 of the way back
   (one or more mics, e.g. UMIK-1 with its calibration file)
 - Draggable target curves, including the cinema X-curve (SMPTE ST 202)
 - Correction with parametric EQ, minimum-phase FIR or mixed-phase FIR (also fixes bass timing)
@@ -110,7 +111,8 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Bassi, alti e dialoghi per profilo, profilo automatico Film/Musica, sincronia per VLC da copiare, test delle vibrazioni
 - Volume di riferimento come al cinema: tarato con il microfono, il volume si legge come la manopola Dolby (7.0 = 85 dB)
 - Voto misurato dopo il salvataggio, storico dei voti, versioni precedenti, curve salvate, consigli per la stanza e posizione delle casse
-- Calibrazione guidata, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
+- Calibrazione guidata, fino a 25 punti di misura, uno o più microfoni con file di calibrazione
+- **Modalità cinema**: inserisci le misure vere della sala (lunghezza, larghezza, file, posti per fila, gradini) e i punti di misura vengono distribuiti su tutti i posti, con il posto di riferimento a 2/3 della sala
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti
 - Analizzatore RTA a 1/3 d'ottava come sui processori cinema, vista 3D dei punti, 4 preset

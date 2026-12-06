@@ -267,7 +267,9 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.1.1':['<b>Senza subwoofer</b>: in DSP togli la spunta «Ho un subwoofer» e i bassi del canale LFE vanno a tutte le casse, surround compresi.',
+const NEWS={'3.2.0':['<b>Cinema</b>: in Calibra › Misure scegli «Cinema» e inserisci le misure vere della sala (lunghezza, larghezza, file, posti per fila, gradini). Il programma disegna la sala con lo schermo e distribuisce 9, 15 o 25 punti di misura su tutta la zona dei posti, con il posto di riferimento a 2/3 della sala come nella taratura dei cinema.',
+ '<b>Interfaccia in inglese</b>: corretti alcuni pulsanti tradotti male (per esempio «Mi of ra» al posto di «Measure»).'],
+ '3.1.1':['<b>Senza subwoofer</b>: in DSP togli la spunta «Ho un subwoofer» e i bassi del canale LFE vanno a tutte le casse, surround compresi.',
  '<b>Letto</b>: disegni nuovi con la schiena appoggiata alla testiera e punti di misura intorno alla testa, non più verso i piedi.'],
  '3.1.0':['<b>Bassi, alti e dialoghi</b> per ogni profilo, e profilo <b>automatico</b>: Film con l\'audio multicanale, Musica con quello stereo.',
  '<b>Verifica con il microfono</b> dopo il salvataggio: il voto misurato, e lo <b>storico</b> dei voti nel tempo.',

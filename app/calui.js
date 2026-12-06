@@ -17,6 +17,7 @@ const ARR={
  // a letto la testa sta contro la testiera: i punti girano intorno alla testa (lati, un po' avanti, sopra e sotto), niente punti verso i piedi
  bed1:{name:'Letto singolo · una persona',seat:'bed1',pts:[[0,0,0],[-.3,0,0],[.3,0,0],[0,-.25,0],[0,0,.15],[0,0,-.15],[-.25,-.2,0],[.25,-.2,0],[0,-.15,-.25]]},
  bed:{name:'Letto · due persone',seat:'bed',pts:[[0,0,0],[-.4,0,0],[.4,0,0],[-.7,0,0],[.7,0,0],[0,-.25,0],[-.4,-.25,0],[.4,-.25,0],[0,0,.15],[-.4,0,-.2],[.4,0,-.2]]},
+ cinema:{name:'Cinema · la sala vera, file e posti a misura',seat:'cinema',get pts(){return cineGeo(C().cine).pts}},
  room:{name:'Sala · più file, 17 punti',seat:'rows',pts:[[0,0,0],[-.5,0,0],[.5,0,0],[-1,0,0],[1,0,0],[0,-.9,0],[-.5,-.9,0],[.5,-.9,0],[-1,-.9,0],[1,-.9,0],[0,.9,0],[-.5,.9,0],[.5,.9,0],[-1,.9,0],[1,.9,0],[0,0,.15],[0,-.9,-.1]]}};
 const MODES={peq:'EQ parametrica (fino a 12 filtri per canale)',fir:'FIR a fase minima (correzione precisa della risposta)',mix:'FIR a fase mista (corregge anche la risposta all\'impulso dei bassi)'};
 let M=null,R=null,busy=false,cancel=false,msg='',selG='fr',view={spread:true,meas:true,target:true,pred:true,curtain:true,snap:true,time:false},snap=null,progress=0;
@@ -38,11 +39,30 @@ const liveCG=()=>curveGroups().filter(g=>g.ch.some(k=>chans().includes(k)));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const errMsg=e=>{const x=A.explain(e);return x.t+(x.f?' '+x.f:'')};
 
+/* ---------- cinema: sala vera con file a gradoni ---------- */
+// misure in metri: len = dallo schermo alla parete di fondo, first = dallo schermo alla prima fila, pitch = tra una fila e l'altra, rise = gradino per fila
+const CINE_DEF={len:14,wid:9,rows:10,seats:14,first:4,pitch:1,rise:0.15,seatW:0.55,dens:15};
+function cineFix(q){q={...CINE_DEF,...(q||{})};const n=(v,a,b,d)=>Number.isFinite(+v)?Math.min(b,Math.max(a,+v)):d;
+ q.len=n(q.len,4,60,14);q.wid=n(q.wid,3,40,9);q.first=n(q.first,1,q.len-1,4);q.pitch=n(q.pitch,0.7,2,1);q.rise=n(q.rise,0,0.6,0.15);q.seatW=n(q.seatW,0.45,0.8,0.55);
+ q.rows=Math.round(n(q.rows,1,Math.max(1,Math.floor((q.len-q.first-0.3)/q.pitch)+1),10));q.seats=Math.round(n(q.seats,1,Math.max(1,Math.floor((q.wid-0.8)/q.seatW)),14));q.dens=[9,15,25].includes(+q.dens)?+q.dens:15;return q}
+function pickEven(lo,hi,n,must){if(hi<lo)hi=lo;const out=new Set();for(let i=0;i<n;i++)out.add(Math.round(n===1?(lo+hi)/2:lo+(hi-lo)*i/(n-1)));
+ const a=[...out].sort((x,y)=>x-y);if(must!=null&&!a.includes(must)){let bi=0;a.forEach((v,i)=>{if(Math.abs(v-must)<Math.abs(a[bi]-must))bi=i});a[bi]=must}return [...new Set(a)].sort((x,y)=>x-y)}
+function cineGeo(q0){const q=cineFix(q0),rowY=r=>q.first+r*q.pitch,seatX=j=>(j-(q.seats-1)/2)*q.seatW;
+ // posto di riferimento: centro della fila a circa 2/3 della sala dallo schermo, come nella taratura dei cinema
+ const m=Math.max(0,Math.min(q.rows-1,Math.round((q.len*2/3-q.first)/q.pitch))),jc=Math.floor(q.seats/2);
+ const [nR,nC]={9:[3,3],15:[3,5],25:[5,5]}[q.dens];
+ const r0=q.rows>3?1:0,c0=q.seats>4?1:0,R=pickEven(r0,q.rows-1,Math.min(nR,q.rows),m),Cs=pickEven(c0,q.seats-1-c0,Math.min(nC,q.seats),jc);
+ const P=[];for(const r of R)for(const j of Cs)P.push([+(seatX(j)-seatX(jc)).toFixed(3),+(rowY(r)-rowY(m)).toFixed(3),+((r-m)*q.rise).toFixed(3),{r:r+1,s:j+1}]);
+ P.sort((a,b)=>(a[3].r===m+1&&a[3].s===jc+1?-1:0)-(b[3].r===m+1&&b[3].s===jc+1?-1:0)||a[3].r-b[3].r||a[3].s-b[3].s);
+ return{q,pts:P,m,jc,rowY,seatX}}
+function arrKey(){const c=C();return c.arr==='cinema'?'cinema:'+JSON.stringify(cineFix(c.cine)):c.arr}
+const arrBase=k=>String(k||'').split(':')[0];
+
 /* ---------- configurazione (con i valori mancanti) ---------- */
 function ensure(){const c=C();
  if(!c.mics){c.mics=c.mic?[{...c.mic,orient:'90'}]:[{deviceId:'',label:'',orient:'90'}]}
  if(!c.mics.length)c.mics=[{deviceId:'',label:'',orient:'90'}];
- c.step=STEPS.some(s=>s[0]===c.step)?c.step:'imp';c.arr=ARR[c.arr]?c.arr:'chair';
+ c.step=STEPS.some(s=>s[0]===c.step)?c.step:'imp';c.arr=ARR[c.arr]?c.arr:'chair';c.cine=cineFix(c.cine);
  if(c.level==null||c.level>-3)c.level=-15;c.chGain=c.chGain||{};c.volRead=c.volRead||{};c.excl=c.excl||[];
  if(!MODES[c.mode])c.mode='fir';if(c.maxBoost==null)c.maxBoost=3;if(c.maxCut==null)c.maxCut=12;if(c.subOffset==null)c.subOffset=0;if(!c.firstWeight)c.firstWeight=2;
  c.fMix=c.fMix||350;c.pre=c.pre||1024;c.slots=c.slots||[null,null,null,null];c.cur=c.cur||0;
@@ -195,7 +215,7 @@ async function measure(pi){
   const outs=recs.map(r=>r.stop());progress=0;
   if(cancel){msg='Misura annullata';return}
   msg='Calcolo…';paintMeas();await sleep(30);
-  if(!M||M.fs!==fs||M.layout!==A.D.dsp.layout||M.arr!==c.arr)M={v:2,fs,layout:A.D.dsp.layout,arr:c.arr,positions:[]};
+  if(!M||M.fs!==fs||M.layout!==A.D.dsp.layout||M.arr!==arrKey())M={v:2,fs,layout:A.D.dsp.layout,arr:arrKey(),positions:[]};
   const warn=[];
   outs.forEach(({data,first},mi)=>{
    const p=pi+mi;if(p>=pts.length)return;const cal=c.mics[mi].pts;
@@ -403,7 +423,7 @@ function scheduleCalc(chs){clearTimeout(recalcT);recalcT=setTimeout(async()=>{ms
 /* ---------- misure importate da REW ---------- */
 function resample(x,fi,fo){if(fi===fo)return x;const n=Math.floor(x.length*fo/fi),y=new Float32Array(n),r=fi/fo;for(let i=0;i<n;i++){const t=i*r,j=Math.floor(t),f=t-j;y[i]=(x[j]||0)*(1-f)+(x[j+1]||0)*f}return y}
 async function importIrs(items,opt){const c=C(),fs=items[0].fs;const cal=opt.cal?c.mics[0].pts:null;
- M={v:2,fs,layout:A.D.dsp.layout,arr:c.arr,positions:[],src:'REW'};
+ M={v:2,fs,layout:A.D.dsp.layout,arr:arrKey(),positions:[],src:'REW'};
  const byPt={};for(const it of items)(byPt[it.pt]=byPt[it.pt]||[]).push({...it,ir:resample(it.ir,it.fs,fs),t0:it.t0||0});
  for(const [pt,list] of Object.entries(byPt)){const pos={ch:{},mic:0,date:new Date().toISOString(),src:'REW'};
   const on=list.map(it=>({it,o:CAL.onset(it.ir,fs)}));
@@ -452,7 +472,7 @@ function useSlot(n){const s=C().slots[n];if(!s||!A.D.dsp.presets.some(p=>p.id===
 
 /* ---------- disegni ---------- */
 const V3={mode:'3d',yaw:145,pitch:24};let dragMoved=false;
-function seatInner(sel){const c=C(),o={cur:c.step==='mis'?c.cur:null,nm:c.mics.length,done:M&&M.arr===c.arr?measured():[],sel,yaw:V3.yaw,pitch:V3.pitch};
+function seatInner(sel){const c=C(),o={cur:c.step==='mis'?c.cur:null,nm:c.mics.length,done:M&&M.arr===arrKey()?measured():[],sel,yaw:V3.yaw,pitch:V3.pitch,geo:c.arr==='cinema'?cineGeo(c.cine):null};
  return V3.mode==='3d'?window.RCArt.seat3d(ARR[c.arr].seat,ARR[c.arr].pts,o):window.RCArt.seat(ARR[c.arr].seat,ARR[c.arr].pts,o)}
 function seatSvg(sel){const b=(k,l,y,p)=>`<button class="sm${(k==='art'?V3.mode==='art':V3.mode==='3d'&&V3.yaw===y&&V3.pitch===p)?' act':''}" data-c="v3" data-m="${k}"${y!=null?` data-y="${y}" data-p="${p}"`:''}>${l}</button>`;
  return`<div class="svb">${b('3d','3D',145,24)}${b('3d','Da dietro',180,55)}${b('3d','Dallo schermo',0,8)}${b('3d','Di lato',-90,8)}${b('3d','Dall\'alto',180,90)}${b('art','Disegno')}<span class="note" style="margin:0">${V3.mode==='3d'?'trascina per ruotare':''}</span></div><div id="seatBox" data-sel="${sel??''}">${seatInner(sel)}</div>`}
@@ -462,7 +482,9 @@ function bindSeat(){const box=$('#seatBox');if(!box)return;let st=null,raf=0;
   V3.yaw=Math.round(st.yaw-dx*0.5);V3.pitch=clamp(Math.round(st.pitch-dy*0.4),0,90);dragMoved=true;
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;const s2=box.dataset.sel;box.innerHTML=seatInner(s2===''?null:+s2)})};
  box.onpointerup=box.onpointercancel=()=>{if(st&&st.m){document.querySelectorAll('.svb [data-c="v3"]').forEach(x=>x.classList.remove('act'))}st=null;setTimeout(()=>{dragMoved=false},50)}}
-function ptText(i){const [x,y,z]=ARR[C().arr].pts[i]||[0,0,0];if(i===0)return'Punto principale: la testa di chi guarda, all\'altezza delle orecchie.';
+function ptText(i){const [x,y,z,meta]=ARR[C().arr].pts[i]||[0,0,0];
+ if(meta)return(i===0?'Posto di riferimento: ':'')+`Fila ${meta.r}, posto ${meta.s}`+' (file contate dallo schermo, posti da sinistra guardando lo schermo). Microfono su asta, all\'altezza delle orecchie di chi è seduto lì.';
+ if(i===0)return'Punto principale: la testa di chi guarda, all\'altezza delle orecchie.';
  const cm=v=>Math.round(Math.abs(v)*100)+' cm',p=[];if(x)p.push(cm(x)+(x<0?' a sinistra':' a destra'));if(y)p.push(cm(y)+(y<0?' più avanti (verso lo schermo)':' più indietro'));p.push(z?cm(z)+(z>0?' più in alto':' più in basso'):'stessa altezza');
  return'Rispetto al punto 1: '+p.join(', ')+'.'+(x?' Destra e sinistra come le vedi seduto, guardando lo schermo.':'')}
 
@@ -601,13 +623,18 @@ function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spk
   <p class="note" id="cMsg">${esc(msg)}</p>
   <p class="note">Premi ▶ su ogni cassa: il microfono deve leggere tra <b>−45 e −18 dBFS</b> (zona tra le due linee). Se è sotto alza il cursore Generale (fino a 0 dBFS) o il volume dell'amplificatore, se diventa rosso abbassalo. Non serve alzare il guadagno del microfono: lo sweep tira fuori bene il segnale anche a livelli bassi. Servono solo per misurare bene: i livelli finali li calcola la calibrazione.</p></div>`}
 
+function cineForm(){const c=C(),q=cineFix(c.cine),g=cineGeo(q),f=(k,l,st,u)=>`<label class="cnf"><span>${l}</span><input type="number" step="${st}" data-cn="${k}" value="${k==='rise'?Math.round(q[k]*100):q[k]}"><small>${u}</small></label>`;
+ return`<div class="cine"><h4>La sala</h4><div class="cng">${f('len','Lunghezza (schermo → parete di fondo)',0.1,'m')}${f('wid','Larghezza',0.1,'m')}${f('first','Dallo schermo alla prima fila',0.1,'m')}${f('rows','File di posti',1,'')}${f('seats','Posti per fila',1,'')}${f('pitch','Distanza tra le file',0.05,'m')}${f('rise','Gradino per fila',1,'cm')}${f('seatW','Larghezza di un posto',0.01,'m')}</div>
+  <label class="lbl">Punti di misura</label><div class="row" style="margin:0">${[[9,'9 · zona centrale'],[15,'15 · consigliato'],[25,'25 · tutta la sala']].map(([v,l])=>`<button class="sm${q.dens===v?' act':''}" data-c="cdens" data-v="${v}">${l}</button>`).join('')}</div>
+  <p class="note">${q.rows*q.seats} posti · posto di riferimento: <b>fila ${g.m+1}, posto ${g.jc+1}</b>, a ${(q.first+g.m*q.pitch).toFixed(1)} m dallo schermo (circa 2/3 della sala, come nella taratura dei cinema). I punti coprono tutta la zona dei posti, lasciando fuori la prima fila e i posti contro le pareti, che non rappresentano la sala. In un cinema conviene mettere il peso del punto principale a 1: tutti i posti contano uguale. Con più microfoni (Calibra › Microfoni) la misura va molto più veloce. Per la taratura di riferimento usa la curva X e il livello 85 dB in Analizzatore.</p></div>`}
 function vDis(){const c=C();
  return`<div class="disg"><div class="panel"><h3>Dove ti siedi</h3>
   <div class="arrs">${Object.entries(ARR).map(([k,a])=>`<button data-c="arr" data-v="${k}" class="${c.arr===k?'act':''}">${esc(a.name)} <small>${a.pts.length} punti</small></button>`).join('')}</div>
   <p class="note">Il punto 1 è il posto principale e pesa di più nel calcolo (peso <b id="cwN">${c.firstWeight}</b>). Gli altri punti coprono la zona intorno alla testa: più ampia è la disposizione, più la correzione vale per tutti i posti, ma è meno precisa su quello principale.</p>
   <div class="adv"><label class="lbl">Peso del punto principale</label><div class="row" style="margin:0"><input type="range" min="1" max="4" step="0.5" value="${c.firstWeight}" data-v="w"><output class="tc" id="cwO">${c.firstWeight}</output></div>
   <p class="note">1 = tutti i punti contano uguale (bene per due persone) · 2 = consigliato · 4 = quasi solo il posto principale.</p></div>
-  ${M&&M.arr&&M.arr!==c.arr&&measured().length?'<p class="note bad">Attenzione: le misure fatte sono per un\'altra disposizione e verranno cancellate alla prossima misura.</p>':''}</div>
+  ${c.arr==='cinema'?cineForm():''}
+  ${M&&M.arr&&M.arr!==arrKey()&&measured().length?'<p class="note bad">Attenzione: le misure fatte sono per un\'altra disposizione e verranno cancellate alla prossima misura.</p>':''}</div>
  <div class="panel"><h3>Punti di misura</h3>${seatSvg()}<p class="note">Passa sopra un punto per il suo nome. I punti dietro sono disegnati più in alto e più piccoli. Il microfono va su un'asta, all'altezza delle orecchie di chi è seduto, mai in mano.</p></div></div>`}
 
 function vMis(){const c=C(),pts=ARR[c.arr].pts,done=measured(),nm=c.mics.length;
@@ -748,7 +775,7 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="row"><button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Ascolta senza correzione':'Correzione spenta · riaccendi'}</button></div></div>
  <div class="panel adv"><h3>Progetto</h3><p class="note" style="margin-top:0">Il progetto contiene misure, curve, tende e impostazioni: puoi riaprirlo e rifare i filtri senza rimisurare.</p>
   <div class="row"><button data-c="psave">Salva progetto</button><button data-c="pload">Apri progetto</button></div>
-  <p class="note">${measured().length} punti misurati · ${esc(ARR[M.arr||c.arr]?.name||'')} · ${M.date?new Date(M.date).toLocaleString('it-IT'):''}</p>
+  <p class="note">${measured().length} punti misurati · ${esc(ARR[arrBase(M.arr||c.arr)]?.name||'')} · ${M.date?new Date(M.date).toLocaleString('it-IT'):''}</p>
   <p class="note">Dopo il salvataggio lo slot diventa un preset nella pagina DSP: lì puoi ritoccare livelli, ritardi ed EQ a mano.</p></div>
  ${histPanel()}${bkPanel()}
  <div class="panel adv"><h3>Filtri per altri programmi</h3><p class="note" style="margin-top:0">Esporta la calibrazione per usarla senza il motore di RoomCurve: FIR in WAV (JRiver, Roon, HQPlayer, convoluzione), Equalizer APO, CamillaDSP, filtri PEQ nel formato di REW, biquad per miniDSP e la tabella di livelli e ritardi.</p>
@@ -834,7 +861,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'stop':cancel=true;stopLevel();return;
   case'autovol':autoVolume();return;
   case'cancel':cancel=true;return;
-  case'arr':if(M&&measured().length&&M.arr&&M.arr!==t.dataset.v&&!confirmed(t))return;c.arr=t.dataset.v;c.cur=0;A.save();break;
+  case'cdens':c.cine={...c.cine,dens:+t.dataset.v};c.cur=0;A.save();break;
+  case'arr':if(M&&measured().length&&M.arr&&arrBase(M.arr)!==t.dataset.v&&!confirmed(t))return;c.arr=t.dataset.v;c.cur=0;if(c.arr==='cinema'&&c.firstWeight===2)c.firstWeight=1;A.save();break;
   case'v3':V3.mode=t.dataset.m;if(t.dataset.y!=null){V3.yaw=+t.dataset.y;V3.pitch=+t.dataset.p}break;
   case'pt':{if(busy||dragMoved)return;const i=+t.dataset.i;if(c.step==='dis'){c.step='mis';c.cur=i;selPt=null}else if(M&&M.positions[i]){selPt=selPt===i?null:i}else{c.cur=i;selPt=null}A.save();break}
   case'remeas':if(selPt!=null){c.cur=selPt;measure(selPt);return}break;
@@ -893,6 +921,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#calView')
  else if(v==='ch'){const k=+t.dataset.k;c.chGain[k]=+t.value;const o=$(`[data-o="${k}"]`);if(o)o.textContent=(c.chGain[k]>0?'+':'')+c.chGain[k]+' dB';if(levelTest&&levelTest.ch===k)levelTest.g.gain.value=outGain(k);A.save()}
  else if(v==='w'){c.firstWeight=+t.value;$('#cwO').textContent=c.firstWeight;$('#cwN').textContent=c.firstWeight;R=null;A.save()}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
+ if(t.dataset.cn){const k=t.dataset.cn;c.cine={...c.cine,[k]:k==='rise'?(+t.value||0)/100:+t.value};c.cine=cineFix(c.cine);c.cur=0;A.save();render();return}
  if(t.dataset.mic!=null){const m=c.mics[+t.dataset.mic];m[t.dataset.k]=t.value;if(t.dataset.k==='deviceId')m.label=t.options[t.selectedIndex].text;closeMics();A.save();render();return}
  if(t.dataset.bmx!=null){c.bmx=c.bmx||{};c.bmx[t.dataset.bmx]=t.value==='g'?null:t.value==='large'?'large':+t.value;A.save();R=null;msg='Ricalcolo…';render();return}
  if(t.dataset.ex!=null){const k=+t.dataset.ex;c.excl=t.checked?c.excl.filter(x=>x!==k):[...c.excl,k];R=null;A.save();return}

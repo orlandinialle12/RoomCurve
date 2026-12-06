@@ -125,3 +125,9 @@ input.vert{writing-mode:vertical-lr;direction:rtl;width:30px;height:100%;flex:0 
 .rewrow{display:grid;grid-template-columns:1fr 210px 260px;gap:8px;align-items:center}
 .rewrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rewbox .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+/* cinema: misure della sala e pianta */
+.cine{margin-top:12px;padding-top:10px;border-top:1px solid #2c333c}.cine h4{margin:0 0 8px}
+.cng{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 12px;margin-bottom:8px}
+.cnf{display:grid;grid-template-columns:1fr 78px 24px;align-items:center;gap:6px;font-size:13px}.cnf input{width:100%}.cnf small{opacity:.7}
+.cplan .room{fill:#1c2127;stroke:#3a434e;stroke-width:2}.cplan .cs{fill:#3b434e}.cplan .cs.ref{fill:#8a6d1f}
+.cplan .scr{fill:#d6dce3}.cplan .sl,.cplan .rl{fill:#8a96a3;font:600 12px "IBM Plex Sans",sans-serif;text-anchor:middle}.cplan .rl{text-anchor:start;font-size:11px}
