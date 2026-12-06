@@ -64,6 +64,7 @@
     return [0.9, 0, -0.9].map(y => { const k = 1 - y * 0.15, o = -y * 0.42, dx = y * 0.38, op = y < 0 ? ' style="opacity:.45"' : ''; return `<g${op}>` + r(-1.25 * k + dx, 1.25 * k + dx, 0.2 + o, 0.6 + o, 'fb', 0.06) + r(-1.25 * k + dx, 1.25 * k + dx, 0.6 + o, 0.78 + o, 'fs', 0.05) + '</g>' }).join('');
   }
   function ptName(p) {
+    if (!p) return '';
     const [x, y, z, meta] = p, a = [];
     if (meta) return window.RC_LANG === 'en' ? `Row ${meta.r} · seat ${meta.s}` : `Fila ${meta.r} · posto ${meta.s}`;
     if (window.RC_LANG === 'en') { if (!x && !y && !z) return 'Centre (main seat)'; const b = [y < 0 ? 'Front' : y > 0 ? 'Back' : 'Centre']; if (z) b.push(z > 0 ? 'high' : 'low'); if (x) b.push((Math.abs(x) >= 0.75 ? 'far ' : '') + (x < 0 ? 'left' : 'right')); return b.join(' '); }
@@ -87,7 +88,7 @@
     const sw2 = q.wid * 0.8, scr = `<rect x="${X(-sw2 / 2)}" y="${Y(0.15)}" width="${X(sw2)}" height="${Math.max(4, S * 0.12)}" class="scr"/><text class="sl" x="0" y="${Y(0.15) + Math.max(4, S * 0.12) + 16}">${window.RC_LANG === 'en' ? 'SCREEN' : 'SCHERMO'}</text>`;
     const x0 = X(-q.wid / 2) - 10, w = X(q.wid) + 20, h = Y(q.len) + 20;
     return `<svg viewBox="${x0} -10 ${w} ${h}" class="seat3d cplan" role="img" aria-label="Pianta della sala vista dall'alto con i punti di misura">
-      <rect x="${X(-q.wid / 2)}" y="0" width="${X(q.wid)}" height="${Y(q.len)}" class="room"/>${scr}${seats}${rowsLab}${dots}</svg>`;
+      <rect x="${X(-q.wid / 2)}" y="0" width="${X(q.wid)}" height="${Y(q.len)}" class="room"/>${scr}<line x1="0" y1="${Y(0.6)}" x2="0" y2="${Y(q.len)}" class="cl"/><rect x="${X(-g.xMax)}" y="${Y(g.yMin - 0.3)}" width="${X(2 * g.xMax)}" height="${Y(g.yMax - g.yMin + 0.6)}" class="zone"/>${seats}${rowsLab}${dots}</svg>`;
   }
   function seat(kind, pts, o = {}) {
     if (kind === 'cinema' && o.geo) return cinemaPlan(pts, o);
