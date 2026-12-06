@@ -267,12 +267,16 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.1.0':['<b>Bassi, alti e dialoghi</b> per ogni profilo, e profilo <b>automatico</b>: Film con l\'audio multicanale, Musica con quello stereo.',
+const NEWS={'3.1.1':['<b>Senza subwoofer</b>: in DSP togli la spunta «Ho un subwoofer» e i bassi del canale LFE vanno a tutte le casse, surround compresi.',
+ '<b>Letto</b>: disegni nuovi con la schiena appoggiata alla testiera e punti di misura intorno alla testa, non più verso i piedi.'],
+ '3.1.0':['<b>Bassi, alti e dialoghi</b> per ogni profilo, e profilo <b>automatico</b>: Film con l\'audio multicanale, Musica con quello stereo.',
  '<b>Verifica con il microfono</b> dopo il salvataggio: il voto misurato, e lo <b>storico</b> dei voti nel tempo.',
  '<b>Consigli per la stanza</b> (rimbombi, buchi, dove spostare il sub) e <b>posizione delle casse</b> dal controllo dei collegamenti.',
  '<b>Volume di riferimento come al cinema</b>: con il microfono il 7.0 della manopola diventa 85 dB.',
  '<b>Test delle vibrazioni</b>, <b>sincronia per VLC</b> da copiare, <b>curve salvate</b> con il tuo nome, <b>backup</b> delle calibrazioni e pacchetto per chiedere aiuto.']};
-function news(ver){const L=NEWS[ver];if(!L)return;const m=$('#modal');m.classList.add('welcome');
+const vcmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(A[i]||0)-(B[i]||0);if(d)return d}return 0};
+// mostra le novità di tutte le versioni uscite dopo quella che si usava prima
+function news(ver,from){const ks=Object.keys(NEWS).filter(k=>vcmp(k,ver)<=0&&(!from||vcmp(k,from)>0)).sort((a,b)=>vcmp(b,a));const L=[].concat(...ks.map(k=>NEWS[k]));if(!L.length)return;const m=$('#modal');m.classList.add('welcome');
  $('#mbox').innerHTML=`<h3>Novità di RoomCurve ${esc(ver)}</h3><ul class="newsl">${L.map(x=>`<li>${x}</li>`).join('')}</ul><div class="row" style="justify-content:flex-end;margin-bottom:0"><button class="big" data-a="news-ok">Ho capito</button></div>`;m.hidden=false}
 /* ---------- pacchetto per chiedere aiuto: impostazioni, misure e registro in un solo file ---------- */
 async function helpPack(){try{const i=await X.appInfo(),logs=X.readLogs?await X.readLogs(3):[];let mis=null;try{mis=JSON.parse(await X.loadBlob('misure.json')||'null')}catch(e){}
@@ -422,7 +426,7 @@ window.__app={explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,vi
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash)location.hash='motore';
  let ver='';try{ver=(await X.appInfo()).version}catch(e){}
- if(!raw||!raw.ui)welcome();else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver.replace(/^(\d+\.\d+)\.\d+$/,'$1.0'));else if(ver&&!D.seenVer&&raw)news(ver.replace(/^(\d+\.\d+)\.\d+$/,'$1.0'));
+ if(!raw||!raw.ui)welcome();else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver,D.seenVer);else if(ver&&!D.seenVer&&raw)news(ver,'3.0.9');
  if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
  try{const i=await X.appInfo();PLAT=i.platform||'win32'}catch(e){}
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();

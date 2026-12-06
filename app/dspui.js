@@ -74,14 +74,17 @@ function render(){
 
  <div class="ovg2" style="margin-top:14px">
  <div class="panel"><h3>Gestione dei bassi</h3>
- <label class="chk" for="bmOn" style="margin-top:0"><input type="checkbox" id="bmOn"${p.bm.on?' checked':''}>Taglia i bassi dei canali principali e mandali al subwoofer</label>
+ ${A.chList().includes(3)?`<label class="chk" for="hasSub" style="margin-top:0"><input type="checkbox" id="hasSub"${p.noSub?'':' checked'}>Ho un subwoofer</label>`:''}
+ ${p.noSub&&A.chList().includes(3)?'<p class="note good">Senza subwoofer i bassi del canale LFE vanno a tutte le casse (frontali, centrale e surround) e tutte suonano a gamma intera.</p>':''}
+ <label class="chk" for="bmOn"${A.chList().includes(3)?'':' style="margin-top:0"'}><input type="checkbox" id="bmOn"${p.bm.on&&!p.noSub?' checked':''}${p.noSub?' disabled':''}>Taglia i bassi dei canali principali e mandali al subwoofer</label>
+ <p class="note">Senza la spunta tutte le casse, surround compresi, suonano a gamma intera con i loro bassi; il sub riceve solo il canale LFE.</p>
  <div class="f3"><div><label class="lbl" for="bmX">Incrocio (Hz)</label><input id="bmX" type="number" min="40" max="200" step="5" value="${p.bm.xover}"></div>
  <div><label class="lbl" for="bmG">Livello bassi al sub (dB)</label><input id="bmG" type="number" min="-20" max="10" step="0.5" value="${p.bm.subGain}"></div>
  <div><label class="lbl" for="bmL">Filtro LFE (Hz)</label><input id="bmL" type="number" min="60" max="200" step="5" value="${p.bm.lfeLpf}"></div></div>
  <p class="note">Il processore cinema alza il canale LFE di 10 dB: per questo i bassi spostati sul sub partono da −10 dB. Filtri Linkwitz-Riley a 24 dB/ottava. Ogni cassa può avere il suo incrocio nella tabella Canali (colonna Incrocio): per esempio 60 Hz per i frontali grandi, 100 Hz per i surround piccoli, oppure "Grande" per non tagliare nulla.</p></div>
 ${subsPanel(p)}
  <div class="panel"><h3>Ascolto in casa</h3>
- <label class="chk" for="hmN" style="margin-top:0"><input type="checkbox" id="hmN"${p.night?' checked':''}>Modalità notte (riduce i picchi, alza i dialoghi bassi)</label>
+ <p class="note" style="margin-top:0">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p>
  <div class="f3"><div><label class="lbl" for="hmD">Dialoghi più chiari (dB sul centrale)</label><input id="hmD" type="number" min="0" max="9" step="0.5" value="${p.dialog||0}"></div>
  <div><label class="lbl" for="hmU">Stereo su ${A.D.dsp.layout}</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
@@ -136,7 +139,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#dspView'
  else if(t.dataset.q!=null){const fl=p.ch[sel].peq[+t.dataset.q],f=t.dataset.f;
   if(f==='on')fl.on=t.checked;else if(f==='type'){const wasDb=['highpass','lowpass'].includes(fl.type);fl.type=v;const isDb=['highpass','lowpass'].includes(v);if(isDb&&!wasDb)fl.q=DSP.BW_DB;if(!isDb&&wasDb)fl.q=0.707}
   else if(f==='q')fl.q=['highpass','lowpass'].includes(fl.type)?20*Math.log10(clamp(+v||0.707,0.1,20)):clamp(+v||1,0.1,20);else fl[f]=+v;commit()}
- else if(t.id==='bmOn'){p.bm.on=t.checked;commit()}else if(t.id==='bmX'){p.bm.xover=clamp(+v||80,40,200);commit()}else if(t.id==='bmG'){p.bm.subGain=clamp(+v,-20,10);commit()}else if(t.id==='bmL'){p.bm.lfeLpf=clamp(+v||120,60,200);commit()}
+ else if(t.id==='bmOn'){p.bm.on=t.checked;commit()}else if(t.id==='hasSub'){p.noSub=!t.checked;if(p.noSub)p.bm.on=false;commit();render()}else if(t.id==='bmX'){p.bm.xover=clamp(+v||80,40,200);commit()}else if(t.id==='bmG'){p.bm.subGain=clamp(+v,-20,10);commit()}else if(t.id==='bmL'){p.bm.lfeLpf=clamp(+v||120,60,200);commit()}
  else if(t.id==='hmN'){p.night=t.checked;commit()}else if(t.id==='hmD'){p.dialog=clamp(+v||0,0,9);commit()}else if(t.id==='hmU'){p.upmix=v;commit()}
  else if(t.id==='lmOn'){p.limiter.on=t.checked;commit()}else if(t.id==='lmC'){p.limiter.ceil=clamp(+v,-12,0);commit()}
  else if(t.dataset.sx){const L=t.dataset.sx==='sub'?p.subs.list:p.bassSup,o=L[+t.dataset.i],f=t.dataset.f;if(!o)return;o[f]=f==='inv'?t.checked:f==='gainDb'?clamp(+v||0,-30,12):clamp(+v||0,0,100);commit()}

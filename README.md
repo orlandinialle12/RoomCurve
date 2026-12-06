@@ -66,8 +66,8 @@ A multichannel sound card connected to your amp or processor and a USB measureme
 - **macOS:** [BlackHole 16ch](https://existential.audio/blackhole/) (free) and CamillaDSP 4 (`camilladsp-macos-…`).
 
 ## Install
-From [Releases](../../releases): `RoomCurve Setup x.y.z.exe` (Windows, then follow `LEGGIMI.txt`),
-`RoomCurve-x.y.z-x86_64.AppImage` or `.deb` (Linux), `RoomCurve-x.y.z-mac-arm64.dmg` / `-x64.dmg` (macOS).
+From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage` or `RoomCurve-Linux.deb` (Linux),
+`RoomCurve-Mac-AppleSilicon.dmg` / `RoomCurve-Mac-Intel.dmg` (macOS).
 On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Correction),
 pick the real sound card as output and press *Start the correction*.
 The Mac build has no paid Apple signature: the first time, right-click the app > Open (or System Settings > Privacy & Security > Open Anyway). If macOS still says it is damaged, run once in Terminal: `xattr -cr /Applications/RoomCurve.app`.

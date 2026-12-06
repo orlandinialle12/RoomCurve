@@ -181,5 +181,20 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   ok(Math.abs(CAL.splOf(-30, -0.7) - 64.7) < 1e-9, 'livello SPL dal Sens Factor del microfono');
 }
 
+// senza subwoofer: LFE su tutte le casse, sub muto, niente gestione dei bassi; con la spunta tolta le casse restano a gamma intera
+{
+  const DSP = require('../app/dsp.js');
+  const p = DSP.defPreset('x'); p.noSub = true; p.bm.on = true;
+  const c = DSP.engineConfig(p, { layout: '5.1' }), M = [0, 1, 2, 4, 5];
+  const g = c.MatPass[0][3], exp = Math.pow(10, (10 - 20 * Math.log10(5)) / 20);
+  ok(M.every(k => Math.abs(c.MatPass[k][3] - exp) < 1e-9) && c.MatPass[3].every(v => v === 0) && c.Ch[3].Gain === 0 && !c.BmOn, 'senza sub: LFE a tutte e 5 le casse (' + (20 * Math.log10(g)).toFixed(1) + ' dB ciascuna), sub muto, bassi non tagliati');
+  const c7 = DSP.engineConfig(p, { layout: '7.1' });
+  ok([0, 1, 2, 4, 5, 6, 7].every(k => c7.MatPass[k][3] > 0), 'senza sub in 7.1: anche le posteriori ricevono l\'LFE');
+  const q = DSP.defPreset('y'); q.bm.on = false; const d = DSP.engineConfig(q, { layout: '5.1' });
+  ok(!d.BmOn && d.MatPass[3][3] === 1 && d.Ch[3].Gain !== 0, 'con il sub e la spunta tolta: casse a gamma intera, LFE al sub');
+  const d2 = DSP.engineConfig(DSP.defPreset('z'), { layout: '5.1' });
+  ok(d2.MatPass[0][3] === 0, 'con il sub: l\'LFE non va alle casse');
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

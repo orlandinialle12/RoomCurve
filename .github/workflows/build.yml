@@ -54,15 +54,14 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          files=(installer/*/*.AppImage installer/*/*.deb installer/*/*.dmg installer/*/*Setup*.exe)
-          if [ "$RUNNER_OS" = "Windows" ]; then files+=(docs/*.pdf); fi
-          # copie con nome fisso, per i link di download diretto (releases/latest/download/...)
+          # solo file con nome fisso: niente doppioni con il numero di versione (gli aggiornamenti automatici e i link diretti usano questi nomi)
           mkdir -p fisso
           for f in installer/*/*Setup*.exe; do cp "$f" fisso/RoomCurve-Windows.exe; done
           for f in installer/*/*.AppImage; do cp "$f" fisso/RoomCurve-Linux.AppImage; done
           for f in installer/*/*.deb; do cp "$f" fisso/RoomCurve-Linux.deb; done
           for f in installer/*/*-mac-arm64.dmg; do cp "$f" fisso/RoomCurve-Mac-AppleSilicon.dmg; done
           for f in installer/*/*-mac-x64.dmg; do cp "$f" fisso/RoomCurve-Mac-Intel.dmg; done
-          files+=(fisso/*)
+          if [ "$RUNNER_OS" = "Windows" ]; then cp "docs/Manuale RoomCurve.pdf" fisso/Manuale-RoomCurve.pdf; cp "docs/RoomCurve Manual.pdf" fisso/RoomCurve-Manual.pdf; fi
+          files=(fisso/*)
           ls -la "${files[@]}"
           gh release upload "$TAG" "${files[@]}" --clobber

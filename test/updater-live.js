@@ -2,7 +2,7 @@
 const { download, newer } = require('../updater.js'), fs = require('fs'), os = require('os'), path = require('path');
 (async () => {
   const dest = path.join(os.tmpdir(), 'rc-manual-test.pdf'); try { fs.unlinkSync(dest); } catch (e) {}
-  let last = 0; await download('https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve.Manual.pdf', dest, p => { last = p; });
+  let last = 0; await download('https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Manual.pdf', dest, p => { last = p; });
   const b = fs.readFileSync(dest);
   if (b.length < 100000 || b.slice(0, 4).toString() !== '%PDF') throw new Error('file scaricato non valido (' + b.length + ' byte)');
   if (!newer('v9.0.0', '2.6.1') || newer('2.6.1', '2.6.1')) throw new Error('confronto versioni sbagliato');

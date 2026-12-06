@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoomCurve · correzione acustica della stanza, gratis</title>
+<meta name="description" content="RoomCurve: free room correction for home cinemas from 2.0 to 7.1, with up to 6 subwoofers. Windows, macOS and Linux. Correzione acustica gratuita per home theater.">
+<meta property="og:title" content="RoomCurve · free room correction">
+<meta property="og:description" content="Measure your room with a microphone and correct every speaker. Free, for Windows, macOS and Linux, 2.0 to 7.1.">
+<meta property="og:image" content="https://orlandinialle12.github.io/RoomCurve/img/poster.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--p:#171b21;--p2:#20262e;--ln:#2b323c;--ink:#e8ecf1;--mu:#98a2ae;--cue:#d9a441;--blue:#4c9be8;--ok:#3fcf8e}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:#9ccaf5}
+img,video{max-width:100%;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+header.top{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--ln)}
+header.top .wrap{display:flex;align-items:center;gap:18px;height:62px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--ink);text-decoration:none}
+.brand img{width:30px;height:30px;border-radius:7px}
+nav.links{display:flex;gap:18px;margin-left:auto;font-size:15px}
+nav.links a{color:var(--mu);text-decoration:none}nav.links a:hover{color:var(--ink)}
+.lang{display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.lang button{background:none;border:0;color:var(--mu);font:inherit;font-size:14px;padding:6px 10px;cursor:pointer;min-height:36px}
+.lang button.on{background:var(--p2);color:var(--ink)}
+@media(max-width:760px){nav.links{display:none}.lang{margin-left:auto}}
+.hero{padding-top:72px;padding-bottom:40px;display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:40px}}
+.shot img{cursor:zoom-in}
+.hero h1{font-size:clamp(34px,5vw,54px);line-height:1.08;margin:0 0 16px;letter-spacing:-.5px}
+.hero h1 .hi{color:var(--cue)}
+.hero p.lead{font-size:19px;color:#c7cfd8;margin:0 0 26px;max-width:36em}
+.dl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;border-radius:10px;background:var(--cue);color:#1a1205;font-weight:700;text-decoration:none;font-size:17px;border:0;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:var(--p2);color:var(--ink);font-weight:600;border:1px solid var(--ln)}
+.btn small{font-weight:500;opacity:.8;font-size:13px}
+.other{margin-top:14px;font-size:14px;color:var(--mu)}
+.other a{margin-right:12px;white-space:nowrap}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.badges span{font-size:13px;padding:5px 10px;border-radius:20px;background:var(--p);border:1px solid var(--ln);color:#c7cfd8}
+.vid{border-radius:14px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 20px 60px rgba(0,0,0,.45);background:#000;aspect-ratio:16/9}
+.vid video{width:100%;height:100%}
+section{padding:56px 0;border-top:1px solid #1c2129}
+section h2{font-size:clamp(26px,3.4vw,34px);margin:0 0 10px;letter-spacing:-.3px}
+section p.sub{color:var(--mu);margin:0 0 30px;max-width:44em}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:s}
+@media(max-width:900px){.steps{grid-template-columns:1fr 1fr}}@media(max-width:520px){.steps{grid-template-columns:1fr}}
+.step{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:18px}
+.step::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--cue);color:#1a1205;font-weight:700;margin-bottom:10px}
+.step h3{margin:0 0 6px;font-size:18px}.step p{margin:0;color:#c7cfd8;font-size:15px}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;margin:0 0 54px}
+.feat:nth-child(even) .ftxt{order:2}
+@media(max-width:860px){.feat{grid-template-columns:1fr}.feat:nth-child(even) .ftxt{order:0}}
+.feat h3{font-size:24px;margin:0 0 10px}.feat p{color:#c7cfd8;margin:0 0 10px}
+.feat ul{margin:0;padding-left:20px;color:#c7cfd8}.feat li{margin:4px 0}
+.shot{border-radius:12px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:860px){.grid3{grid-template-columns:1fr}}
+.card{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:18px}
+.card h3{margin:0 0 8px;font-size:18px}.card p,.card li{color:#c7cfd8;font-size:15px}.card ul{padding-left:18px;margin:0}
+details{background:var(--p);border:1px solid var(--ln);border-radius:10px;padding:0 16px;margin:0 0 10px}
+summary{cursor:pointer;padding:14px 0;font-weight:600;list-style:none}summary::after{content:'+';float:right;color:var(--mu)}
+details[open] summary::after{content:'–'}
+details p{margin:0 0 14px;color:#c7cfd8}
+footer{padding:34px 0 50px;border-top:1px solid #1c2129;color:var(--mu);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.cta{text-align:center}.cta .dl{justify-content:center}
+[data-l]{display:none}html[lang=it] [data-l=it],html[lang=en] [data-l=en]{display:revert}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#"><img src="img/icon.png" alt="">RoomCurve</a>
+  <nav class="links">
+    <a href="#come"><span data-l="it">Come funziona</span><span data-l="en">How it works</span></a>
+    <a href="#funzioni"><span data-l="it">Funzioni</span><span data-l="en">Features</span></a>
+    <a href="#requisiti"><span data-l="it">Cosa serve</span><span data-l="en">What you need</span></a>
+    <a href="#domande"><span data-l="it">Domande</span><span data-l="en">FAQ</span></a>
+    <a href="https://github.com/orlandinialle12/RoomCurve">GitHub</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Lingua / Language"><button data-set="it">IT</button><button data-set="en">EN</button></div>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <div>
+    <h1><span data-l="it">La tua stanza cambia il suono.<br><span class="hi">RoomCurve lo corregge.</span></span><span data-l="en">Your room changes the sound.<br><span class="hi">RoomCurve fixes it.</span></span></h1>
+    <p class="lead"><span data-l="it">Correzione acustica della stanza per home theater e stereo, dal 2.0 al 7.1 con fino a 6 subwoofer. Misuri con un microfono, RoomCurve corregge ogni cassa: livelli, ritardi, bassi ed equalizzazione. Gratis, per Windows, Mac e Linux.</span><span data-l="en">Room correction for home cinema and stereo, from 2.0 to 7.1 with up to 6 subwoofers. You measure with a microphone, RoomCurve corrects every speaker: levels, delays, bass and EQ. Free, for Windows, Mac and Linux.</span></p>
+    <div class="dl">
+      <a class="btn" id="dlMain" href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe"><span id="dlTxt">Scarica per Windows</span></a>
+      <a class="btn sec" id="manual" href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/Manuale%20RoomCurve.pdf"><span data-l="it">Manuale (PDF)</span><span data-l="en">Manual (PDF)</span></a>
+    </div>
+    <div class="other"><span data-l="it">Altri sistemi:</span><span data-l="en">Other systems:</span>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe">Windows</a>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-AppleSilicon.dmg">Mac Apple Silicon (M1–M4)</a>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-Intel.dmg">Mac Intel</a>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.AppImage">Linux AppImage</a>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.deb">Linux .deb</a></div>
+    <div class="badges"><span data-l="it">Gratis e open source</span><span data-l="en">Free and open source</span><span>2.0 · 2.1 · 5.1 · 7.1</span><span data-l="it">Fino a 6 subwoofer</span><span data-l="en">Up to 6 subwoofers</span><span data-l="it">Italiano e inglese</span><span data-l="en">English and Italian</span></div>
+  </div>
+  <div class="vid"><video controls preload="metadata" poster="img/poster.jpg" playsinline><source src="video/roomcurve-intro.mp4" type="video/mp4"></video></div>
+</div>
+
+<section id="come"><div class="wrap">
+  <h2><span data-l="it">Come funziona</span><span data-l="en">How it works</span></h2>
+  <p class="sub"><span data-l="it">Tutto l'audio del PC (VLC, YouTube, Netflix, giochi) passa da RoomCurve e arriva corretto alle casse. Una guida ti accompagna passo passo: circa 20 minuti la prima volta.</span><span data-l="en">All the audio of your PC (VLC, YouTube, Netflix, games) goes through RoomCurve and reaches your speakers corrected. A guide takes you step by step: about 20 minutes the first time.</span></p>
+  <div class="steps">
+    <div class="step"><h3><span data-l="it">Collega</span><span data-l="en">Connect</span></h3><p><span data-l="it">Scegli la scheda audio collegata all'impianto. Su Windows RoomCurve sceglie da solo ASIO o WASAPI esclusivo.</span><span data-l="en">Choose the sound card connected to your system. On Windows RoomCurve picks ASIO or WASAPI exclusive by itself.</span></p></div>
+    <div class="step"><h3><span data-l="it">Controlla i cavi</span><span data-l="en">Check the cables</span></h3><p><span data-l="it">Due misure brevi trovano casse che non suonano, centrale e sub scambiati, sinistra e destra invertiti.</span><span data-l="en">Two short measurements find silent speakers, centre and sub swapped, left and right reversed.</span></p></div>
+    <div class="step"><h3><span data-l="it">Misura</span><span data-l="en">Measure</span></h3><p><span data-l="it">Con un microfono di misura (per esempio UMIK-1) in più punti intorno al tuo posto, come Dirac e Audyssey.</span><span data-l="en">With a measurement microphone (for example a UMIK-1) at several points around your seat, like Dirac and Audyssey.</span></p></div>
+    <div class="step"><h3><span data-l="it">Ascolta</span><span data-l="en">Listen</span></h3><p><span data-l="it">RoomCurve ti dà un voto prima e dopo. Con Prima/Dopo confronti allo stesso volume.</span><span data-l="en">RoomCurve gives you a score before and after. With Before/After you compare at the same loudness.</span></p></div>
+  </div>
+</div></section>
+
+<section id="funzioni"><div class="wrap">
+  <h2><span data-l="it">Funzioni</span><span data-l="en">Features</span></h2>
+  <p class="sub"><span data-l="it">Quello che fanno i sistemi a pagamento, più qualcosa.</span><span data-l="en">What paid systems do, and a bit more.</span></p>
+
+  <div class="feat"><div class="ftxt"><h3><span data-l="it">Il risultato in parole semplici</span><span data-l="en">The result in plain words</span></h3>
+    <p><span data-l="it">Un voto da 0 a 100 prima e dopo la correzione, e poche righe: precisione, picchi e buchi dei bassi, differenza tra i posti, rimbombo, voce. Dopo il salvataggio lo verifichi con il microfono.</span><span data-l="en">A score from 0 to 100 before and after the correction, and a few lines: accuracy, bass peaks and dips, difference between seats, boom, voice. After saving you check it with the microphone.</span></p></div>
+    <div class="shot"><img loading="lazy" data-src="voto" alt=""></div></div>
+
+  <div class="feat"><div class="ftxt"><h3><span data-l="it">Bassi uguali in tutti i posti</span><span data-l="en">Even bass at every seat</span></h3>
+    <p><span data-l="it">Misure in più punti, allineamento automatico del sub, fino a 6 subwoofer ottimizzati insieme e bassi attivi che accorciano il rimbombo della stanza.</span><span data-l="en">Multi-point measurements, automatic sub alignment, up to 6 subwoofers optimised together and active bass that shortens the room boom.</span></p>
+    <ul><li><span data-l="it">Filtri FIR a fase minima o mista</span><span data-l="en">Minimum or mixed phase FIR filters</span></li><li><span data-l="it">Curva X dei cinema, home theater, piatta o la tua</span><span data-l="en">Cinema X-curve, home theater, flat or your own</span></li></ul></div>
+    <div class="shot"><img loading="lazy" data-src="curve" alt=""></div></div>
+
+  <div class="feat"><div class="ftxt"><h3><span data-l="it">Controllo dei collegamenti</span><span data-l="en">Connection check</span></h3>
+    <p><span data-l="it">Prima di misurare RoomCurve controlla i cavi e ti dice dove sono le casse rispetto alle posizioni consigliate per il 5.1 e il 7.1.</span><span data-l="en">Before measuring RoomCurve checks the cables and tells you where your speakers are compared with the recommended 5.1 and 7.1 positions.</span></p></div>
+    <div class="shot"><img loading="lazy" data-src="collegamenti" alt=""></div></div>
+
+  <div class="feat"><div class="ftxt"><h3><span data-l="it">Consigli per la stanza</span><span data-l="en">Room advice</span></h3>
+    <p><span data-l="it">Dalle misure RoomCurve spiega i problemi che l'elettronica non può risolvere: onde stazionarie, buchi nei bassi, rimbombo, riflessioni. E ti dice cosa spostare.</span><span data-l="en">From the measurements RoomCurve explains the problems electronics cannot fix: standing waves, bass dips, boom, reflections. And it tells you what to move.</span></p></div>
+    <div class="shot"><img loading="lazy" data-src="stanza" alt=""></div></div>
+
+  <div class="feat"><div class="ftxt"><h3><span data-l="it">Ascolto di tutti i giorni</span><span data-l="en">Everyday listening</span></h3>
+    <p><span data-l="it">Profili Film, Musica e Notte con bassi, alti e dialoghi a gusto, scelti anche da soli in base all'audio. Volume di riferimento come al cinema: 7.0 = 85 dB.</span><span data-l="en">Movies, Music and Night profiles with your own bass, treble and dialogue, also chosen automatically from the audio. Cinema reference level: 7.0 = 85 dB.</span></p></div>
+    <div class="shot"><img loading="lazy" data-src="ascolto" alt=""></div></div>
+
+  <div class="grid3">
+    <div class="card"><h3><span data-l="it">Guida passo passo</span><span data-l="en">Step-by-step guide</span></h3><p><span data-l="it">Modalità Semplice per chi inizia, Esperto con tutte le regolazioni.</span><span data-l="en">Simple mode for beginners, Expert mode with every setting.</span></p></div>
+    <div class="card"><h3><span data-l="it">Con REW e altri programmi</span><span data-l="en">Works with REW and others</span></h3><p><span data-l="it">Importa misure e filtri di REW, esporta i filtri per Equalizer APO, CamillaDSP e altri.</span><span data-l="en">Imports REW measurements and filters, exports filters for Equalizer APO, CamillaDSP and more.</span></p></div>
+    <div class="card"><h3><span data-l="it">Analizzatore e rumore rosa</span><span data-l="en">Analyser and pink noise</span></h3><p><span data-l="it">RTA a terzi d'ottava e taratura con rumore rosa, come sui processori cinema.</span><span data-l="en">1/3-octave RTA and pink noise calibration, as on cinema processors.</span></p></div>
+  </div>
+</div></section>
+
+<section id="requisiti"><div class="wrap">
+  <h2><span data-l="it">Cosa serve</span><span data-l="en">What you need</span></h2>
+  <div class="grid3">
+    <div class="card"><h3>Windows 10 / 11</h3><ul><li><span data-l="it">Scheda audio multicanale o uscita HDMI verso il sintoamplificatore</span><span data-l="en">Multichannel sound card or HDMI out to the receiver</span></li><li><span data-l="it">VB-CABLE (gratis): il setup la installa se manca</span><span data-l="en">VB-CABLE (free): the installer adds it if missing</span></li></ul></div>
+    <div class="card"><h3>macOS</h3><ul><li><span data-l="it">BlackHole 16ch (gratis)</span><span data-l="en">BlackHole 16ch (free)</span></li><li>CamillaDSP 4</li><li><span data-l="it">Mac Apple Silicon o Intel</span><span data-l="en">Apple Silicon or Intel Mac</span></li></ul></div>
+    <div class="card"><h3>Linux</h3><ul><li>PulseAudio / PipeWire</li><li>CamillaDSP 4</li><li>AppImage <span data-l="it">o</span><span data-l="en">or</span> .deb</li></ul></div>
+  </div>
+  <p class="sub" style="margin-top:18px"><span data-l="it">E un microfono di misura con il suo file di calibrazione, per esempio miniDSP UMIK-1. Con un microfono comune il risultato non è affidabile.</span><span data-l="en">And a measurement microphone with its calibration file, for example a miniDSP UMIK-1. With an ordinary microphone the result is not reliable.</span></p>
+</div></section>
+
+<section id="domande"><div class="wrap">
+  <h2><span data-l="it">Domande</span><span data-l="en">FAQ</span></h2>
+  <details><summary><span data-l="it">È davvero gratis?</span><span data-l="en">Is it really free?</span></summary><p><span data-l="it">Sì, gratis e open source (licenza MIT), senza pubblicità né abbonamenti.</span><span data-l="en">Yes, free and open source (MIT licence), with no ads and no subscriptions.</span></p></details>
+  <details><summary><span data-l="it">Windows dice "PC protetto da Windows"</span><span data-l="en">Windows says "Windows protected your PC"</span></summary><p><span data-l="it">Il programma non è firmato a pagamento: premi "Ulteriori informazioni" e poi "Esegui comunque".</span><span data-l="en">The program has no paid signature: click "More info" and then "Run anyway".</span></p></details>
+  <details><summary><span data-l="it">Il Mac dice che non può verificare lo sviluppatore</span><span data-l="en">The Mac says it cannot verify the developer</span></summary><p><span data-l="it">La prima volta fai clic destro su RoomCurve e scegli Apri, oppure Impostazioni di Sistema › Privacy e sicurezza › Apri comunque.</span><span data-l="en">The first time right-click RoomCurve and choose Open, or System Settings › Privacy &amp; Security › Open Anyway.</span></p></details>
+  <details><summary><span data-l="it">Funziona con VLC, Netflix, YouTube?</span><span data-l="en">Does it work with VLC, Netflix, YouTube?</span></summary><p><span data-l="it">Sì: tutto l'audio del PC passa da RoomCurve. Per VLC RoomCurve ti dà anche il ritardo da impostare per avere audio e video a tempo.</span><span data-l="en">Yes: all the PC audio goes through RoomCurve. For VLC, RoomCurve also gives you the delay to set to keep audio and picture in sync.</span></p></details>
+  <details><summary><span data-l="it">Devo rifare la calibrazione dopo un aggiornamento?</span><span data-l="en">Do I need to recalibrate after an update?</span></summary><p><span data-l="it">No. RoomCurve si aggiorna da solo e le calibrazioni restano.</span><span data-l="en">No. RoomCurve updates itself and your calibrations stay.</span></p></details>
+  <details><summary><span data-l="it">Qualcosa non va: a chi chiedo?</span><span data-l="en">Something is wrong: who do I ask?</span></summary><p><span data-l="it">Apri una segnalazione su <a href="https://github.com/orlandinialle12/RoomCurve/issues">GitHub</a> e allega il pacchetto per l'aiuto (Opzioni › Prepara il pacchetto per l'aiuto).</span><span data-l="en">Open an issue on <a href="https://github.com/orlandinialle12/RoomCurve/issues">GitHub</a> and attach the help package (Options › Make the help package).</span></p></details>
+</div></section>
+
+<section class="cta"><div class="wrap">
+  <h2><span data-l="it">Prova RoomCurve</span><span data-l="en">Try RoomCurve</span></h2>
+  <p class="sub" style="margin:0 auto 22px"><span data-l="it">Gratis, in italiano e in inglese.</span><span data-l="en">Free, in English and Italian.</span></p>
+  <div class="dl"><a class="btn" id="dlMain2" href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe"><span id="dlTxt2">Scarica per Windows</span></a><a class="btn sec" href="https://github.com/orlandinialle12/RoomCurve/releases/latest"><span data-l="it">Tutte le versioni</span><span data-l="en">All downloads</span></a></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>RoomCurve · MIT</span>
+  <a href="https://github.com/orlandinialle12/RoomCurve">GitHub</a>
+  <a href="https://github.com/orlandinialle12/RoomCurve/issues"><span data-l="it">Segnalazioni</span><span data-l="en">Issues</span></a>
+  <a href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/Manuale%20RoomCurve.pdf">Manuale</a>
+  <a href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/RoomCurve%20Manual.pdf">Manual</a>
+</div></footer>
+
+<script>
+(function(){
+  const R='https://github.com/orlandinialle12/RoomCurve/releases/latest/download/';
+  const ua=navigator.userAgent,pl=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';
+  const os=/Win/i.test(pl+ua)?'win':/Mac|iPhone|iPad/i.test(pl+ua)?'mac':/Linux|X11/i.test(pl+ua)&&!/Android/i.test(ua)?'linux':'win';
+  const T={it:{win:'Scarica per Windows',mac:'Scarica per Mac (Apple Silicon)',linux:'Scarica per Linux (AppImage)'},en:{win:'Download for Windows',mac:'Download for Mac (Apple Silicon)',linux:'Download for Linux (AppImage)'}};
+  const F={win:'RoomCurve-Windows.exe',mac:'RoomCurve-Mac-AppleSilicon.dmg',linux:'RoomCurve-Linux.AppImage'};
+  function set(l){
+    document.documentElement.lang=l;try{localStorage.setItem('rc-site-lang',l)}catch(e){}
+    document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.set===l));
+    ['dlTxt','dlTxt2'].forEach(id=>{document.getElementById(id).textContent=T[l][os]});
+    ['dlMain','dlMain2'].forEach(id=>{document.getElementById(id).href=R+F[os]});
+    document.getElementById('manual').href='https://github.com/orlandinialle12/RoomCurve/raw/main/docs/'+(l==='it'?'Manuale%20RoomCurve.pdf':'RoomCurve%20Manual.pdf');
+    document.querySelectorAll('img[data-src]').forEach(i=>{i.src='img/'+l+'-'+i.dataset.src+'.jpg'});
+    document.title=l==='it'?'RoomCurve · correzione acustica della stanza, gratis':'RoomCurve · free room correction';
+  }
+  let l='en';try{l=localStorage.getItem('rc-site-lang')||((navigator.language||'').startsWith('it')?'it':'en')}catch(e){}
+  document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.set)));
+  set(l);
+  // le immagini si aprono grandi con un clic
+  document.querySelectorAll('.shot img').forEach(i=>i.addEventListener('click',()=>window.open(i.src,'_blank')));
+})();
+</script>
+</body>
+</html>
