@@ -137,7 +137,7 @@ nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
 Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma e installazione in italiano e inglese.
 
 ## License / Licenza
-MIT, see `LICENSE.txt`. Third-party components in `THIRD-PARTY.txt`.
+GPL-3.0 (from version 3.6.2; earlier versions were MIT), see `LICENSE.txt`. You can use, change and share RoomCurve; anyone who distributes a modified version must publish its source code under the same licence. / Puoi usare, modificare e condividere RoomCurve; chi distribuisce una versione modificata deve pubblicarne il codice con la stessa licenza. Third-party components in `THIRD-PARTY.txt`.
 VB-CABLE is not included: it is a product of VB-Audio Software.
 RoomCurve is not affiliated with Dirac or Dolby.
 

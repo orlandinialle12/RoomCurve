@@ -71,7 +71,7 @@ Creare il programma dai sorgenti
   installer\<versione>.
 
 Licenza
-  RoomCurve è software libero con licenza MIT (vedi LICENSE.txt).
+  RoomCurve è software libero con licenza GPL-3.0 (vedi LICENSE.txt).
   Componenti di terze parti: vedi THIRD-PARTY.txt.
   Il programma è fornito "così com'è", senza garanzie: usa volumi prudenti
   durante prove e misure.
@@ -122,5 +122,5 @@ Lip sync
   negative.
 
 Dolby Atmos is not supported: Atmos leaves the PC as a bitstream and is decoded
-by the AVR. RoomCurve is free software under the MIT licence (see LICENSE.txt),
+by the AVR. RoomCurve is free software under the GPL-3.0 licence (see LICENSE.txt),
 provided "as is", without warranty: use careful volumes during tests.

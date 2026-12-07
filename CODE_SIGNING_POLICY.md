@@ -18,7 +18,7 @@ Once the application is approved, Windows releases will use:
 
 - Signed files are built only by GitHub Actions (`.github/workflows/build.yml`) on GitHub-hosted runners, from a tagged commit of the public `orlandinialle12/RoomCurve` repository.
 - No locally built binary is ever signed.
-- The project contains no proprietary code. License: MIT.
+- The project contains no proprietary code. License: GPL-3.0.
 
 ## Team and roles
 
