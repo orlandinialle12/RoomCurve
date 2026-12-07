@@ -169,3 +169,6 @@ button.way:hover{border-color:var(--blue)}
 .gmodes{display:flex;flex-wrap:wrap;gap:6px}
 .f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .decsel select{width:auto;min-width:120px}
+
+.ptchips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 6px}.ptchips button{min-width:40px}.ptchips button.done{border-color:#2f6f52;color:#9fe3c2}.ptchips button.cur{border-color:var(--cue);color:#f3d79a}.ptchips button.act{background:var(--blue);border-color:var(--blue);color:#fff}
+.selpt{margin:2px 0 8px;font-size:14px;color:#c2cad3}.selpt small{color:var(--mu)}
