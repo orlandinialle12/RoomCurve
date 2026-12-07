@@ -56,7 +56,7 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe") { throw "non disinstallato" } else { "disinstallato" }
   mac:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Scarica, controlla la firma, installa
@@ -68,7 +68,8 @@ jobs:
             m=$(hdiutil attach -nobrowse "$f" | grep -o '/Volumes/.*' | head -1)
             codesign --verify --deep --strict "$m/RoomCurve.app" && echo "firma valida: $f"
             codesign -dv "$m/RoomCurve.app" 2>&1 | grep -E 'Format|flags'
-            if [ "$f" = "RoomCurve-Mac-AppleSilicon.dmg" ]; then cp -R "$m/RoomCurve.app" /Applications/; fi
+            want=RoomCurve-Mac-AppleSilicon.dmg; [ "$(uname -m)" = "x86_64" ] && want=RoomCurve-Mac-Intel.dmg
+            if [ "$f" = "$want" ]; then cp -R "$m/RoomCurve.app" /Applications/; fi
             hdiutil detach "$m" -quiet
           done
           # come se fosse scaricato da internet: con la firma ad-hoc il Mac non deve dire "danneggiata"

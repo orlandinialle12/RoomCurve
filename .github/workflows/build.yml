@@ -20,7 +20,8 @@ jobs:
             args: --win nsis
           - os: ubuntu-latest
             args: --linux AppImage deb --x64
-          - os: macos-latest
+          # i Mac Intel di GitHub sono quasi sempre liberi; quelli Apple Silicon a volte restano in coda e il lavoro viene annullato
+          - os: macos-15-intel
             args: --mac dmg --arm64 --x64
     runs-on: ${{ matrix.os }}
     steps:
