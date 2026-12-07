@@ -278,6 +278,35 @@ ipcMain.handle('pulse-virtual', async (e, makeDefault) => {
   return { ok: true };
 });
 
+/* ---------- telecomando dal telefono: una pagina web sulla rete di casa (solo con il codice segreto) ---------- */
+const http = require('http'), os = require('os');
+let remSrv = null, remKey = '', remPort = 8780, remState = {};
+const lanIps = () => Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
+function remoteStop() { if (remSrv) { try { remSrv.close(); } catch (e) {} remSrv = null; } }
+function remoteStart(port, key) {
+  remoteStop(); remKey = String(key || ''); remPort = port;
+  if (remKey.length < 6) return Promise.resolve({ ok: false, msg: 'codice troppo corto' });
+  const page = fs.readFileSync(path.join(__dirname, 'app', 'remote.html'));
+  const srv = http.createServer((q, r) => {
+    let u; try { u = new URL(q.url, 'http://x'); } catch (e) { r.writeHead(400); return r.end(); }
+    if (u.searchParams.get('k') !== remKey) { r.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return r.end('RoomCurve: codice sbagliato / wrong code'); }
+    const hdr = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+    if (u.pathname === '/') { r.writeHead(200, { ...hdr, 'Content-Type': 'text/html; charset=utf-8' }); return r.end(page); }
+    if (u.pathname === '/api') {
+      const c = u.searchParams.get('c');
+      if (c && ['vol', 'volset', 'mute', 'ab', 'prof', 'preset', 'loud'].includes(c)) send('remote', { c, v: String(u.searchParams.get('v') || '').slice(0, 40) });
+      return setTimeout(() => { r.writeHead(200, { ...hdr, 'Content-Type': 'application/json' }); r.end(JSON.stringify(remState)); }, c ? 300 : 0);
+    }
+    r.writeHead(404); r.end();
+  });
+  return new Promise(res => {
+    srv.once('error', e => { log('[telecomando] ' + e.message); res({ ok: false, msg: e.code === 'EADDRINUSE' ? 'porta ' + port + ' già in uso' : e.message }); });
+    srv.listen(port, '0.0.0.0', () => { remSrv = srv; log('[telecomando] attivo sulla porta ' + port); res({ ok: true, ips: lanIps(), port }); });
+  });
+}
+ipcMain.handle('remote-set', (e, o) => o && o.on ? remoteStart(+o.port || 8780, o.key) : (remoteStop(), { ok: true, off: true }));
+ipcMain.on('remote-state', (e, st) => { if (st && typeof st === 'object') remState = st; });
+
 /* ---------- aggiornamenti: scarica la nuova versione da GitHub e la installa ----------
    Windows: installazione silenziosa e riavvio del programma; Linux (AppImage): sostituisce il file e riparte;
    Mac e .deb: apre il file scaricato (va trascinato/installato a mano). Con "da solo" si installa al prossimo avvio. */

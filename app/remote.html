@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14161c"><title>RoomCurve</title>
+<style>
+:root{color-scheme:dark;--bg:#14161c;--card:#1d2029;--line:#2c303c;--tx:#e8eaf0;--mut:#9aa0ae;--acc:#e3b341}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);padding:16px 16px 28px;max-width:520px;margin:auto}
+h1{font-size:18px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:center}h1 small{font-size:13px;color:var(--mut);font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.lbl{font-size:13px;color:var(--mut);margin-bottom:8px}
+.vol{display:grid;grid-template-columns:64px 1fr 64px;gap:10px;align-items:center}
+.vol b{font-size:34px;text-align:center;font-variant-numeric:tabular-nums}
+button{font:inherit;color:var(--tx);background:#262a35;border:1px solid var(--line);border-radius:12px;padding:14px 10px;min-height:52px;width:100%}
+button.big{font-size:28px;padding:6px}button.on{background:var(--acc);color:#1a1a1a;border-color:var(--acc);font-weight:600}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+input[type=range]{width:100%;accent-color:var(--acc);height:34px}
+.err{color:#ff8a80;font-size:14px;min-height:18px}
+</style></head><body>
+<h1>RoomCurve <small id="st">…</small></h1>
+<div class="card"><div class="lbl" id="lVol">Volume</div>
+ <div class="vol"><button class="big" data-c="vol" data-v="-1" aria-label="−">−</button><b id="vol">–</b><button class="big" data-c="vol" data-v="1" aria-label="+">+</button></div>
+ <input type="range" id="vr" min="-60" max="12" step="1" aria-label="Volume" style="margin-top:10px">
+ <div class="row" style="margin-top:8px"><button data-c="mute" id="bMute">Muto</button><button data-c="ab" id="bAB">Prima / Dopo</button></div></div>
+<div class="card"><div class="lbl" id="lProf">Profilo</div><div class="row" id="prof"></div></div>
+<div class="card"><div class="lbl" id="lPre">Preset / slot</div><div class="row" id="pre"></div></div>
+<div class="card"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="loud" style="width:22px;height:22px"> <span id="lLoud">Volume basso più pieno</span></label></div>
+<div class="err" id="err"></div>
+<script>
+const k=new URLSearchParams(location.search).get('k')||'';let S=null,busy=false,dragT=null;const $=id=>document.getElementById(id);
+const EN=/^en/i.test(navigator.language);const tx=(i,e)=>EN?e:i;
+$('lVol').textContent=tx('Volume','Volume');$('bMute').textContent=tx('Muto','Mute');$('bAB').textContent=tx('Prima / Dopo','Before / After');$('lProf').textContent=tx('Profilo','Profile');$('lPre').textContent=tx('Preset / slot','Preset / slot');$('lLoud').textContent=tx('Volume basso più pieno','Fuller sound at low volume');
+async function api(c,v){try{const r=await fetch('/api?k='+encodeURIComponent(k)+(c?'&c='+encodeURIComponent(c)+'&v='+encodeURIComponent(v??''):''),{cache:'no-store'});
+ if(!r.ok)throw new Error(r.status===403?tx('Codice sbagliato: riapri il link da RoomCurve','Wrong code: open the link from RoomCurve again'):'HTTP '+r.status);S=await r.json();$('err').textContent='';draw()}catch(e){$('err').textContent=e.message||tx('RoomCurve non risponde','RoomCurve is not responding')}}
+function draw(){if(!S||!S.v)return;$('vol').textContent=(S.vol>0?'+':'')+S.vol.toFixed(1);if(!dragT&&document.activeElement!==$('vr'))$('vr').value=S.vol;
+ $('st').textContent=S.running?(S.dspOn?tx('correzione attiva','correction on'):tx('Prima (senza EQ)','Before (no EQ)')):tx('motore fermo','engine stopped');
+ $('bMute').classList.toggle('on',!!S.mute);$('bAB').classList.toggle('on',!S.dspOn);$('loud').checked=!!S.loud;
+ $('prof').innerHTML=S.profiles.map(([id,n])=>`<button data-c="prof" data-v="${id}" class="${id===S.profile?'on':''}">${n}</button>`).join('');
+ $('pre').innerHTML=S.presets.map(([id,n])=>`<button data-c="preset" data-v="${id}" class="${id===S.preset?'on':''}">${n.replace(/[<>&]/g,'')}</button>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)api(b.dataset.c,b.dataset.v)});
+$('vr').addEventListener('input',e=>{$('vol').textContent=(+e.target.value>0?'+':'')+(+e.target.value).toFixed(1);clearTimeout(dragT);dragT=setTimeout(()=>{dragT=null;api('volset',e.target.value)},150)});
+$('loud').addEventListener('change',e=>api('loud',e.target.checked?1:0));
+api();setInterval(()=>{if(!document.hidden)api()},2000);
+</script></body></html>

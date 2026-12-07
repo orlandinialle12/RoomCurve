@@ -128,6 +128,8 @@
   /* ---------- curve obiettivo (definite da punti, modificabili trascinandoli) ---------- */
   // Curva X SMPTE ST 202 / ISO 2969: piatta fino a 2 kHz, poi -3 dB/ottava (-7 dB a 10 kHz, -9 dB a 16 kHz)
   const TARGETS = {
+    // "automatica": i punti li calcola Calibra dalle misure (vedi autoTarget in calui.js); qui solo un valore di partenza
+    auto: { name: 'Automatica (segue gli alti delle tue casse)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [5000, 0], [10000, -1], [20000, -2]] },
     music: { name: 'Musica (bassi +3 dB, alti quasi piatti)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [5000, 0], [10000, -1], [20000, -2]] },
     // curve "da casa" delle ricerche sull'ascolto in ambiente: bassi più pieni e alti in leggera discesa
     harman: { name: 'Da ascolto in casa (bassi +6 dB, alti in discesa)', pts: [[20, 6], [40, 5.8], [70, 4.8], [120, 2.8], [200, 1.2], [400, 0.4], [1000, 0], [3000, -1], [10000, -3], [20000, -5]] },

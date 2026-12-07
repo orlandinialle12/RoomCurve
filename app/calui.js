@@ -370,9 +370,18 @@ function subTop(){const c=C(),xs=chans().filter(k=>k!==3).map(xoFor).filter(v=>t
 function rangeFor(g,k,pr){const c=C(),o=c.groups[g],isSub=k===3,x=xoFor(k);
  if(o.lo!=null||o.hi!=null)return{fmin:o.lo??(isSub?15:20),fmax:o.hi??(isSub?subTop():20000),fixed:true};
  return{fmin:isSub?15:(x==='large'?20:x*0.7),fmax:isSub?subTop():20000,fixed:false}}
+// curva automatica: bassi come «Musica», alti che seguono la discesa naturale delle casse misurate (media dei punti, 1/3 d'ottava),
+// così la correzione non combatte il carattere delle casse (come le curve automatiche dei processori). Mai sopra lo 0 e mai a salire.
+function autoTarget(ks){const rows=[];for(const p of (M&&M.positions)||[])if(p)for(const k of ks)if(k!==3&&p.ch[k])rows.push(p.ch[k].mag);
+ const mus=f=>CAL.target('music',null,f);if(!rows.length)return CAL.targetPts('auto');
+ const avg=GRID.map((_,i)=>10*Math.log10(rows.reduce((t,m)=>t+Math.pow(10,m[i]/10),0)/rows.length)),sm=CAL.smooth(avg,3),ref=CAL.bandMean(sm,500,2000);
+ const pts=[[20,3],[60,3],[120,1.8],[250,0.5],[500,0],[1000,0]];let prev=0;
+ for(const f of [2000,4000,8000,12000,16000,20000]){let v=CAL.bandMean(sm,f/1.25,Math.min(20000,f*1.25))-ref;v=Math.max(mus(f)-4,Math.min(v,mus(f)+1,0,prev));prev=v;pts.push([f,Math.round(v*10)/10])}
+ return pts.map(([f,db])=>({f,db}))}
 function compute(only){
  if(!M||!measured().length)return null;const c=C(),fs=M.fs;
  const chs=chans().filter(k=>M.positions.some(p=>p&&p.ch[k]));
+ for(const [g,o] of Object.entries(c.groups||{}))if(o&&o.base==='auto'){const ks=g==='fr'&&c.same?chs.filter(k=>k!==3):chs.filter(k=>cgOf(k)===g);o.pts=g==='sub'?CAL.targetPts('auto').slice(0,6).concat([{f:20000,db:0}]):autoTarget(ks)}
  const out=R&&only?R:{ch:{},fs,date:Date.now()};
  const avg={},sm={};for(const k of chs){const L=[],W=[];M.positions.forEach((p,i)=>{if(p&&p.ch[k]){L.push(p.ch[k].mag);W.push(i===0?c.firstWeight:1)}});
   avg[k]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[k]=CAL.smooth(avg[k],3)}

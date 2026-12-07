@@ -12,7 +12,7 @@ const KEYS=VIEWS.map(v=>v[0]);
 $('#nav').innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}"${k==='dsp'||k==='rta'?' class="adv"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${l}</a>`).join('');
 
 /* ---------- dati ---------- */
-const DEF={vol:0,mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
+const DEF={vol:0,loud:false,loudRef:0,remote:{on:false,key:'',port:8780},mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
  cam:{path:'',backend:'',capture:'',playback:'',inCh:8,outCh:8,rate:48000,inOrder:'wav',outOrder:'wav',port:1234,chunk:1024,makeDefault:true},
  dsp:{on:true,layout:'5.1',cur:'',presets:[]},proc:{type:'none'},
  calib:{target:'xs',custom:[{f:20,db:3},{f:200,db:0},{f:2000,db:0},{f:20000,db:-4}],fmin:20,fmax:20000,maxBoost:3,mode:'peq',subOffset:10,positions:5,mic:null,firstWeight:2}};
@@ -59,7 +59,12 @@ function profiled(p){if(E.plain)return{...p,night:false};const f=D.profile||'fil
  // dialoghi: più volume al centrale e più "presenza" (2,5 kHz) sul centrale e sulle frontali, così si sentono anche con i film in stereo
  // (in stereo il centrale non suona: alzarlo da solo non cambierebbe niente)
  if(+T.d)q.ch=(q.ch||p.ch).map((c,k)=>[0,1,2].includes(k)?{...c,peq:[...(c.peq||[]),{type:'peaking',f:2500,q:0.9,g:+T.d*(k===2?0.5:0.6),on:true}]}:c);
+ // volume basso più pieno (loudness, come Dynamic EQ): a volume basso l'orecchio sente meno bassi e alti, quindi li alza un po'
+ const L=loudGains();if(L.b||L.t)q.ch=(q.ch||p.ch).map((c,k)=>{const add=[];if(L.b)add.push({type:'lowshelf',f:100,q:0.7,g:L.b,on:true});if(L.t&&k!==3)add.push({type:'highshelf',f:10000,q:0.7,g:L.t,on:true});return{...c,peq:[...(c.peq||[]),...add]}});
  return q}
+// sotto il volume di riferimento (0 dB = quello della calibrazione): bassi +0,35 dB e alti +0,08 dB per ogni dB in meno, al massimo +10 e +3 dB
+function loudGains(){if(!D||!D.loud)return{b:0,t:0};const a=Math.max(0,(+D.loudRef||0)-D.vol);return{b:Math.round(Math.min(10,a*0.35)*2)/2,t:Math.round(Math.min(3,a*0.08)*2)/2}}
+let loudKey='',loudT=null;
 // Prima/Dopo alla pari: senza correzione il volume scende di quanto la correzione abbassa in media le casse, così si confronta il suono e non il volume
 // "Prima" tiene livelli, ritardi, incroci e sub: toglie solo l'EQ della stanza (come Dirac sui processori), così il volume e i bassi restano alla pari
 function abOff(){return 0}
@@ -86,7 +91,7 @@ function camDefaults(){const c=D.cam,P=window.CinemaCamilla.PRESETS,pr=PLAT==='d
 let apT=null;
 function applyDSP(){return new Promise(res=>{clearTimeout(apT);apT=setTimeout(async()=>{try{const cfg=await compile();await ENG({cmd:'config',cfg})}catch(e){ev('err','config: '+e.message)}renderStatus();window.__dspChanged&&window.__dspChanged();res()},60)})}
 function setPreset(id,why){if(!D.dsp.presets.some(p=>p.id===id))return;D.dsp.cur=id;save();applyDSP();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
-function applyVol(){const c=viaVirt();ENG({cmd:'volume',db:c&&E.measuring?0:outVol(),mute:c?D.mute&&!E.measuring:D.mute||E.measuring});renderStatus()}
+function applyVol(){const lk=JSON.stringify(loudGains());if(lk!==loudKey){const first=!loudKey;loudKey=lk;if(!first){clearTimeout(loudT);loudT=setTimeout(()=>applyDSP(),300)}}const c=viaVirt();ENG({cmd:'volume',db:c&&E.measuring?0:outVol(),mute:c?D.mute&&!E.measuring:D.mute||E.measuring});renderStatus()}
 
 /* ---------- Web Audio: solo per prove e misure ---------- */
 let AC=null,TC=null,TN=null,TB=null,tCh=-1,cyc=null;
@@ -225,7 +230,7 @@ function frame(){const CL=D?chList():LAYOUTS['5.1'];
  mIn.forEach((m,i)=>m.style.height=(100-LV[i]*100)+'%');mOut.forEach((m,i)=>m.style.height=(100-(CL.includes(i)?LO[i]:0)*100)+'%');
  $$('[data-met="out"] .ch').forEach((c,i)=>c.style.opacity=CL.includes(i)?1:.3);
  requestAnimationFrame(frame)}
-function renderStatus(){if(!D)return;const p=curPreset(),r=E.running;
+function renderStatus(){if(!D)return;remotePush();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  $('#iIn').textContent=r?E.st.input.name:'—';$('#iOut').textContent=r?E.st.output.name:'—';
  const pn=(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1];
@@ -256,7 +261,7 @@ const faderTxt=()=>D.ref&&D.ref.vol!=null&&D.showFader!==false?window.CinemaCal.
 // bassi, alti e dialoghi del profilo attivo
 function renderTones(){const b=$('#tones');if(!b)return;const f=D.profile||'film',T=D.tone[f],pn=(PROFILES.find(x=>x[0]===f)||PROFILES[0])[1];$('#eAutoProf').checked=!!D.autoProf;
  const row=(k,l,mn,mx)=>`<label class="tone"><span>${l}</span><input type="range" min="${mn}" max="${mx}" step="0.5" value="${+T[k]||0}" data-tone="${k}" aria-label="${l}"><output class="tc">${(+T[k]>0?'+':'')+(+T[k]||0).toFixed(1)} dB</output></label>`;
- const h=`<div class="tonesh">Regolazioni del profilo <b>${pn}</b></div>${row('b','Bassi',-6,6)}${row('t','Alti',-6,6)}${row('d','Dialoghi',0,6)}<button class="sm" data-a="tone-reset">Azzera</button>`;
+ const h=`<div class="tonesh">Regolazioni del profilo <b>${pn}</b></div>${row('b','Bassi',-6,6)}${row('t','Alti',-6,6)}${row('d','Dialoghi',0,6)}<button class="sm" data-a="tone-reset">Azzera</button><label class="loud"><input type="checkbox" id="eLoud"${D.loud?' checked':''}> <span>Volume basso più pieno</span><small class="note">${D.loud?(()=>{const L=loudGains();return L.b||L.t?'ora: bassi +'+L.b.toFixed(1)+' dB, alti +'+L.t.toFixed(1)+' dB':'al volume della calibrazione non cambia niente'})():'alza bassi e alti quando abbassi il volume'}</small></label>`;
  if(b.__h!==h&&!b.contains(document.activeElement)){b.__h=h;b.innerHTML=h}}
 // ritardo da mettere in VLC per avere audio e video a tempo
 function vlcMs(){const m=E.m;if(!E.running||!m||m.latencyMs==null)return null;const p=curPreset();return Math.round((+m.latencyMs+(p.useFir&&p.calib&&p.calib.latencyMs||0))/5)*5}
@@ -272,7 +277,8 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.3.2':['<b>Prima/Dopo più onesto</b>: «Prima» ora toglie solo l\'EQ della stanza e tiene livelli, ritardi, incroci e subwoofer, così il confronto non cambia i bassi e il volume. <b>Curve</b>: la curva predefinita ora è «Musica»; le curve da cinema (Curva X) sono in fondo all\'elenco perché in casa spengono gli alti. <b>Aggiornamenti</b>: controllo ogni ora anche a programma aperto, e dopo l\'installazione RoomCurve si apre da solo.'],
+const NEWS={'3.4.0':['<b>Volume basso più pieno</b>: in Correzione, sotto le regolazioni del profilo. Quando abbassi il volume alza un po\' bassi e alti (come il Dynamic EQ dei sintoamplificatori), perché a volume basso l\'orecchio li sente meno. <b>Curva automatica</b>: in Calibra › Curve e filtri scegli «Automatica»: i bassi sono come «Musica» e gli alti seguono la discesa naturale delle tue casse, così la correzione non le snatura. <b>Telecomando dal telefono</b>: in Opzioni accendi il telecomando e apri il link sul telefono (stessa rete Wi-Fi): volume, muto, Prima/Dopo, profili, slot e volume basso più pieno.'],
+ '3.3.2':['<b>Prima/Dopo più onesto</b>: «Prima» ora toglie solo l\'EQ della stanza e tiene livelli, ritardi, incroci e subwoofer, così il confronto non cambia i bassi e il volume. <b>Curve</b>: la curva predefinita ora è «Musica»; le curve da cinema (Curva X) sono in fondo all\'elenco perché in casa spengono gli alti. <b>Aggiornamenti</b>: controllo ogni ora anche a programma aperto, e dopo l\'installazione RoomCurve si apre da solo.'],
  '3.3.1':['<b>Profili</b>: «Alti» ora agisce da 3,5 kHz in su (si sente di più) e «Dialoghi» alza anche la presenza della voce sulle frontali, così funziona anche con i film in stereo. Sistemata la scritta «Volume» in alto che si sovrapponeva al pulsante Prima/Dopo.'],
  '3.3.0':['<b>Calibra più corta</b>: niente più passo Collegamenti. Il controllo dei cavi si fa da solo con le prime due misure, e con il pulsante «Basta così» puoi finire anche senza misurare tutti i punti.',
  '<b>Modalità cinema tolta</b>: RoomCurve è pensato per casa, hi-fi e studi di registrazione.',
@@ -367,13 +373,14 @@ function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${
   :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio. Il programma controlla gli aggiornamenti ogni ora anche se resta aperto.':'Si apre il file da installare.'}</span>`
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':''}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
-async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
  switch(a){
   case'eng-start':E.running?stopEngine():startEngine();break;
   case'dev-ref':ENG({cmd:'devices'});break;
+  case'rem-new':D.remote={...(D.remote||{}),key:remKeyNew()};save();await remoteApply();toast('Nuovo codice: riapri il link sul telefono');break;
   case'v-up':D.vol=Math.min(12,Math.round((D.vol+1)*10)/10);applyVol();save();break;
   case'v-dn':D.vol=Math.max(-60,Math.round((D.vol-1)*10)/10);applyVol();save();break;
   case'mute':D.mute=!D.mute;applyVol();save();break;
@@ -417,6 +424,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  renderStatus()});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.tone){const f=D.profile||'film';D.tone[f][t.dataset.tone]=+t.value;const o=t.nextElementSibling;if(o)o.textContent=(+t.value>0?'+':'')+(+t.value).toFixed(1)+' dB';save();applyDSP()}});
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='sRemote'){D.remote={...(D.remote||{}),on:t.checked};save();remoteApply();return}
+ if(t.id==='eLoud'){D.loud=t.checked;save();applyDSP();t.blur();$('#tones').__h='';renderTones();toast(t.checked?'Volume basso più pieno acceso':'Volume basso più pieno spento');return}
  if(t.id==='eAutoProf'){D.autoProf=t.checked;AP.kind='';save();toast(t.checked?'Profilo automatico acceso':'Profilo automatico spento');return}
  if(t.id==='eKind'){if(E.running)stopEngine();D.eng.kind=t.value;E.running=false;E.ready=false;E.autoTried=true;if(camMode())camDefaults();save();renderEngKind();ENG({cmd:'devices'});renderStatus();return}
  if(/^c(Be|Cap|Play|OutCh|Rate|Ord|Path)$/.test(t.id)){const c=D.cam;
@@ -430,6 +439,30 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='sAutoUpd'){D.autoUpd=t.checked;save();if(t.checked)checkUpdate()}
  else if(t.id==='sGuide'){D.guide.on=t.checked;save();renderStatus();if(t.checked)guideGo(Math.max(0,GUIDE.findIndex((g,i)=>!guideDone(i))))}
  else if(t.id==='sLogin'){X.setLogin(t.checked)}});
+/* ---------- telecomando dal telefono ---------- */
+let remInfo=null;
+const remKeyNew=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
+async function remoteApply(){if(!X.remoteSet)return;const R0=D.remote||{};
+ if(!R0.on){remInfo=null;await X.remoteSet({on:false});remBox();return}
+ if(!R0.key){R0.key=remKeyNew();D.remote=R0;save()}
+ const r=await X.remoteSet({on:true,port:R0.port||8780,key:R0.key});remInfo=r;remBox();remotePush()}
+function remBox(){const b=$('#remBox');if(!b)return;const R0=D.remote||{};
+ if(!R0.on){b.innerHTML='';return}if(!remInfo){b.textContent='Avvio…';return}
+ if(!remInfo.ok){b.innerHTML='<span class="bad">Telecomando non avviato: '+esc(remInfo.msg||'')+'</span>';return}
+ const links=(remInfo.ips||[]).map(ip=>`http://${ip}:${remInfo.port}/?k=${R0.key}`);
+ b.innerHTML=(links.length?'Apri sul telefono:<br>'+links.map(l=>`<b class="mono" style="user-select:all">${esc(l)}</b>`).join('<br>'):'Nessuna rete trovata: collega il PC al Wi-Fi o al router.')+' <button class="sm" data-a="rem-new">Nuovo codice</button>'}
+function remotePush(){if(!X.remoteState||!(D.remote&&D.remote.on))return;
+ X.remoteState({v:1,vol:D.vol,mute:!!D.mute,dspOn:!!D.dsp.on,running:!!E.running,loud:!!D.loud,profile:D.profile||'film',profiles:PROFILES.map(([k,l])=>[k,(window.RC_tr||(x=>x))(l)]),
+  preset:D.dsp.cur,presets:D.dsp.presets.slice(0,8).map(p=>[p.id,p.name])})}
+X.on('remote',async m=>{if(!m||!m.c)return;const v=m.v;
+ switch(m.c){case'vol':D.vol=clamp(Math.round((D.vol+(+v>0?1:-1))*10)/10,-60,12);applyVol();break;
+  case'volset':if(isFinite(+v)){D.vol=clamp(Math.round(+v),-60,12);applyVol()}break;
+  case'mute':D.mute=!D.mute;applyVol();break;
+  case'ab':D.dsp.on=!D.dsp.on;await applyDSP();applyVol();break;
+  case'prof':if(PROFILES.some(p=>p[0]===v)){D.profile=v;AP.kind='';await applyDSP();applyVol()}break;
+  case'preset':setPreset(v,'telefono');break;
+  case'loud':D.loud=v==='1';await applyDSP();break}
+ save();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});renderStatus();remotePush()});
 X.on('tray',async v=>{if(v==='toggle-dsp'){D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();toast(D.dsp.on?'Dopo: con la correzione':'Prima: senza correzione')}
  else if(typeof v==='string'&&v.startsWith('profile:')){D.profile=v.slice(8);save();await applyDSP();applyVol()}
  X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});renderStatus()});
@@ -445,5 +478,5 @@ window.__app={explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,vi
  if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
  try{const i=await X.appInfo();PLAT=i.platform||'win32'}catch(e){}
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
- ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,3600*1000)})();
+ ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,3600*1000);remoteApply()})();
 }
