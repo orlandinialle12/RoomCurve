@@ -14,7 +14,7 @@
     return {
       id: Math.random().toString(36).slice(2, 9), name: name || 'Predefinito',
       ch: Array.from({ length: CH }, defChannel),
-      bm: { on: false, xover: 80, subGain: -10, lfeLpf: 120 },
+      bm: { on: false, xover: 80, subGain: -10, lfeLpf: 120, lfeTrim: 10 },
       limiter: { on: true, ceil: -1 },
       night: false, dialog: 0, upmix: 'off'
     };

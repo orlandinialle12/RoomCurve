@@ -332,3 +332,69 @@ h4.sub{font-size:13px;margin:12px 0 4px;color:#cfd6de}
 .tones .loud{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:10px;padding-top:10px;border-top:1px solid var(--ln);cursor:pointer}
 .tones .loud input{width:18px;height:18px;margin:0}
 .tones .loud small{flex-basis:100%;padding-left:28px}
+
+/* ===== 3.5: aspetto più ordinato (gerarchia, barra in alto, barra laterale, card, colori con un significato) =====
+   giallo = selezione attiva · verde = fatto / tutto a posto · blu = azione principale · rosso = ferma, cancella, muto, picchi */
+.panel{padding:0 18px 18px;border-radius:10px}
+.panel h3{margin:0 -18px 14px;padding:12px 18px;color:#f3f4f6;font-size:14.5px;letter-spacing:.1px}
+.note{font-size:12px;line-height:1.5;margin:8px 0 4px;color:#98a2ae}
+.lbl{color:#c2cad3}
+button.pri{background:var(--blue);border-color:var(--blue);color:#07131f;font-weight:600}
+.led.ok{background:var(--ok);box-shadow:0 0 8px color-mix(in srgb,var(--ok) 70%,transparent)}
+.ab.before{background:var(--p2);border-color:var(--ln);color:var(--ink)}.ab.before small{color:var(--mu)}
+/* barra in alto: tutti i comandi alti 40 px, centrati, con un bordo sottile */
+.top{grid-template-columns:minmax(0,1fr) auto auto auto auto auto;gap:10px 12px;padding:10px 16px}
+.top .pill,.top .prof,.top .ab,.top .slotq,.top .fader{height:40px;min-height:40px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:var(--p)}
+.top .pill{padding:0 14px;gap:10px}.top .pill b{font-size:14px;line-height:1.1}.top .pill span{font-size:11.5px;line-height:1.1}
+.top .prof button{min-height:38px;height:38px;border:0;border-radius:0}
+.top .ab{padding:0 12px}.top .ab small{font-size:10.5px}
+.top .fader{padding:0 4px 0 10px;gap:6px}.top .fader output{font-size:20px;min-width:5.2em}.top .fader button{min-height:30px;height:30px;min-width:32px;border-radius:7px}
+.top .fader #bMute{padding:0 10px}
+.slotq{display:flex;align-items:center;gap:8px;padding:0 4px 0 10px}.slotq span{font-size:11.5px;color:var(--mu)}
+.slotq select{height:30px;min-height:30px;border:0;background:var(--p2);border-radius:7px;max-width:240px;padding:0 6px}
+@media(min-width:761px) and (max-width:1260px){.top{grid-template-columns:minmax(0,1fr) auto auto auto}.info{grid-area:1/1}.pill{grid-area:1/2}.slotq{grid-area:1/3}.fader{grid-area:1/4}.prof{grid-area:2/1/3/3;justify-self:end}.ab{grid-area:2/3/3/5;justify-self:end}}
+@media(max-width:760px){.slotq{grid-column:1/-1}}
+/* barra laterale: voce attiva più evidente e interruttore Semplice / Esperto in fondo */
+.side a{padding:10px 2px;gap:4px;font-size:11.5px}
+.side a svg{width:22px;height:22px}
+.side a.cur{background:color-mix(in srgb,var(--blue) 18%,transparent);color:#fff;box-shadow:none;border-radius:10px}
+.side a:hover{color:var(--ink)}
+.uisw{display:flex;flex-direction:column;gap:3px;margin-top:6px;padding:4px;border:1px solid var(--ln);border-radius:10px}
+.uisw button{min-height:28px;height:28px;padding:0 4px;font-size:10.5px;border:0;border-radius:7px;background:transparent;color:var(--mu)}
+.uisw button.act{background:var(--cue);color:#1a1205}
+@media(max-width:760px){.uisw{flex-direction:row;margin:0 0 0 auto}.side a[href="#impostazioni"]{margin-top:0!important}}
+/* note lunghe chiuse: una riga e il "?" */
+.note.clamp{position:relative;padding-left:22px;cursor:pointer;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.note.clamp::before{content:"?";position:absolute;left:0;top:1px;width:15px;height:15px;border:1px solid #6b7480;border-radius:50%;font-size:10px;line-height:14px;text-align:center;color:#c2cad3}
+.note.clamp:hover::before{border-color:var(--blue);color:var(--blue)}
+.note.clamp.open{display:block;-webkit-line-clamp:unset}
+.note.clamp.open::before{content:"–"}
+/* distintivo del voto in Correzione */
+.scorebadge{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:10px;text-decoration:none;color:var(--ink);background:color-mix(in srgb,var(--ok) 7%,transparent)}
+.scorebadge b{font-size:22px;color:var(--ok);font-family:"IBM Plex Mono",monospace;min-width:2ch;text-align:center}
+.scorebadge span{display:flex;flex-direction:column;font-weight:600;font-size:14px}.scorebadge small{font-weight:400;color:var(--mu);font-size:12px}
+.sumline{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--mu);font-size:13px}.sumline b{color:var(--ok);font-size:16px}
+/* schede in Curve e filtri */
+.tabbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;border-bottom:1px solid var(--ln);padding-bottom:8px}
+.tabbar button{min-height:36px;border-radius:8px}
+.ftab-curve .t-room,.ftab-curve .t-check{display:none}
+.ftab-room .graphp,.ftab-room .side2>.panel:not(.t-room),.ftab-room .t-check{display:none}
+.ftab-room .filg{display:block}.ftab-room .t-room{margin-bottom:14px}
+.ftab-check .filg,.ftab-check .t-room{display:none}
+/* avvisi del microfono */
+.warnb{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--cue);color:#1a1205;font-size:11px;margin-left:4px}
+.warnline{margin:10px 0;padding:8px 12px;border:1px solid color-mix(in srgb,var(--cue) 55%,transparent);border-radius:8px;color:#ffd99a;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* telecomando: codice QR */
+.remq{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:6px}.qr{background:#fff;padding:6px;border-radius:8px;line-height:0}
+/* Guida: lista di controllo */
+.checklist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.checklist li{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--p2)}
+.checklist li i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:#323943;color:var(--mu)}
+.checklist li.ok i{background:var(--ok);color:#06170f}.checklist li.nx{border-color:var(--blue)}.checklist li.nx i{background:var(--blue);color:#07131f}
+.checklist li div{flex:1;display:flex;flex-direction:column}.checklist li small{color:var(--mu);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checklist a.btn{flex:none;text-decoration:none;color:#07131f;background:var(--blue);border-radius:8px;padding:6px 14px;font-weight:600;font-size:13px}
+details.gd{border:1px solid var(--ln);border-radius:10px;padding:8px 12px;margin-top:10px;background:var(--p2)}
+details.gd summary{cursor:pointer;font-weight:600;font-size:14px}details.gd ol{margin:8px 0 0;padding-left:20px;font-size:13.5px}
+@media(min-width:761px){.side{position:sticky;top:0;height:100vh;min-height:0;align-self:start;overflow-y:auto}}
+
+[data-ml],[data-r].rd{white-space:pre-line;line-height:1.25}

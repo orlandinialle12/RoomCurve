@@ -6,9 +6,10 @@
 <link rel="stylesheet" href="dspapp.css">
 </head><body>
 <header class="top">
-  <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Preset</dt><dd id="iDsp">—</dd></dl>
+  <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Impianto</dt><dd id="iDsp">—</dd></dl>
   <div class="pill" id="pill"><span class="led" id="onair"></span><div><b id="pSt">Spento</b><span id="pSub">Correzione non attiva</span></div></div>
   <div class="prof" id="prof" role="group" aria-label="Profilo d'ascolto"></div>
+  <label class="slotq" title="Calibrazione attiva (slot)"><span>Calibrazione</span><select id="slotSel" aria-label="Calibrazione attiva"></select></label>
   <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
   <div class="fader"><span>Volume</span><button data-a="v-dn" aria-label="Abbassa">−</button><output class="tc" id="vv">0.0 dB</output><button data-a="v-up" aria-label="Alza">+</button><button data-a="mute" id="bMute">Muto</button></div>
 </header>
@@ -73,23 +74,20 @@
 <section class="view" id="v-calibrazione"><div id="calView"></div></section>
 <section class="view" id="v-rta"><div id="rtaView"></div></section>
 
-<section class="view" id="v-guida"><div class="panel guide"><h3>Come collegare tutto (una volta sola)</h3>
-  <ol>
-    <li><b>Installa la scheda virtuale VB-CABLE</b> (gratuita) da <a href="#" data-a="url" data-u="https://vb-audio.com/Cable/">vb-audio.com/Cable</a>, poi riavvia il PC.</li>
-    <li>Apri le <a href="#" data-a="cpl">impostazioni audio classiche di Windows</a>: scheda <b>Riproduzione</b> &gt; <b>CABLE Input</b> &gt; <b>Configura</b> &gt; scegli <b>5.1 Surround</b> (o 7.1 se il tuo impianto è 7.1) &gt; Avanti fino alla fine.</li>
-    <li>Nella stessa finestra imposta anche la <b>scheda audio vera</b> in 5.1 (o 7.1) se non lo è già.</li>
-    <li>Rendi <b>CABLE Input</b> il <b>dispositivo predefinito</b> di Windows: tutti i programmi (YouTube, Netflix…) manderanno l'audio a RoomCurve.</li>
-    <li>In VLC: <b>Strumenti &gt; Preferenze &gt; Audio</b>: uscita <b>CABLE Input</b> (oppure "Predefinito"), e <b>Canali in uscita: 5.1</b> se lo chiede.</li>
-    <li>Qui in <b>Correzione</b> scegli: Sorgente = <b>CABLE Input</b>, Uscita = <b>la tua scheda audio multicanale</b>, poi <b>Avvia la correzione</b>.</li>
-    <li>Fai la <b>Calibrazione</b> con un microfono di misura (es. UMIK-1) e salva i filtri in uno slot.</li>
-  </ol>
-  <h3 class="sp">Linux e macOS</h3>
-  <p class="note">Il suono passa da CamillaDSP (gratuito, versione 4): scaricalo da github.com/HEnquist/camilladsp e mettilo nella cartella home. In Correzione scegli il motore CamillaDSP e la scheda audio vera, poi Avvia la correzione. Su Linux RoomCurve crea da solo la scheda virtuale RoomCurve; sul Mac installa BlackHole 16ch e sceglilo come uscita del Mac.</p>
-  <h3 class="sp">Sincronia labiale</h3>
-  <p class="note">Il passaggio nella correzione aggiunge un piccolo ritardo (lo vedi in Stato). In VLC compensalo una volta sola: <b>Strumenti &gt; Sincronizzazione traccia</b> &gt; "Sincronizzazione traccia audio" con lo stesso valore in secondi, in negativo (es. −0,080 s).</p>
-  <h3 class="sp">Perché la scheda virtuale</h3>
-  <p class="note">Windows non permette a un programma di modificare l'audio di un altro direttamente: i programmi suonano sulla scheda virtuale, RoomCurve la ascolta con tutti i canali, la corregge e la manda alla scheda audio vera.</p>
-</div></section>
+<section class="view" id="v-guida"><div class="ovg2">
+  <div class="panel"><h3>Cosa è già pronto</h3><ul class="checklist" id="gCheck"></ul>
+    <p class="note">La lista si aggiorna da sola: quando un punto diventa verde passa al successivo.</p></div>
+  <div class="panel guide"><h3>Come funziona</h3>
+    <p class="note" style="margin-top:0">Windows non lascia modificare l'audio di un altro programma: i programmi suonano sulla <b>scheda virtuale</b>, RoomCurve la ascolta con tutti i canali, la corregge e la manda alla <b>scheda audio vera</b>.</p>
+    <details class="gd plat-win"><summary>Windows: impostare le schede audio</summary><ol>
+      <li>Apri le <a href="#" data-a="cpl">impostazioni audio classiche di Windows</a> › <b>Riproduzione</b> › <b>CABLE Input</b> › <b>Configura</b> › <b>5.1</b> (o 7.1).</li>
+      <li>Nella stessa finestra metti anche la scheda audio vera in 5.1 (o 7.1).</li>
+      <li>Rendi <b>CABLE Input</b> il dispositivo predefinito: tutti i programmi passano da RoomCurve.</li></ol></details>
+    <details class="gd plat-mac plat-linux"><summary>Mac e Linux: CamillaDSP</summary>
+      <p class="note">Su Mac e Linux la correzione la fa CamillaDSP (gratuito): se RoomCurve non lo trova da solo, indicalo in Correzione con «Scegli…». Su Linux la scheda virtuale la crea RoomCurve; sul Mac serve BlackHole 16ch come uscita del Mac.</p></details>
+    <details class="gd"><summary>Audio e video a tempo</summary>
+      <p class="note">La correzione aggiunge un piccolo ritardo (lo vedi in Correzione › Stato). Nel lettore video (VLC, MPC, Kodi…) imposta una volta lo stesso ritardo in negativo nella sincronia audio.</p></details>
+  </div></div></section>
 
 <section class="view" id="v-impostazioni"><div class="ovg2">
   <div class="panel"><h3>Lingua / Language</h3>
@@ -132,6 +130,7 @@
 <script src="camilla.js"></script>
 <script src="camengine.js"></script>
 <script src="calmath.js"></script>
+<script src="qr.js"></script>
 <script src="app.js"></script>
 <script src="dspui.js"></script>
 <script src="art.js"></script>

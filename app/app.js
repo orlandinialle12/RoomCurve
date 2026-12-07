@@ -9,7 +9,9 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LBL=['L','R','C','LFE','Ls','Rs','Lr','Rr'];
 const VIEWS=[['motore','Correzione','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
 const KEYS=VIEWS.map(v=>v[0]);
-$('#nav').innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}"${k==='dsp'||k==='rta'?' class="adv"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${l}</a>`).join('');
+$('#nav').innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}"${k==='dsp'||k==='rta'?' class="adv"':''}${k==='impostazioni'?' style="margin-top:auto"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${l}</a>`).join('')+
+ // Semplice / Esperto sempre a portata di mano, in fondo alla barra laterale
+ `<div class="uisw" role="group" aria-label="Interfaccia"><button data-a="ui" data-v="simple" id="swS">Semplice</button><button data-a="ui" data-v="expert" id="swE">Esperto</button></div>`;
 
 /* ---------- dati ---------- */
 const DEF={vol:0,loud:false,loudRef:0,remote:{on:false,key:'',port:8780},mute:false,auto:true,ui:'',profile:'film',autoProf:true,tone:null,guide:{on:true},eng:{kind:'',in:'',out:'',inName:'',outName:'',mode:'exclusive',asio:''},
@@ -230,16 +232,18 @@ function frame(){const CL=D?chList():LAYOUTS['5.1'];
  mIn.forEach((m,i)=>m.style.height=(100-LV[i]*100)+'%');mOut.forEach((m,i)=>m.style.height=(100-(CL.includes(i)?LO[i]:0)*100)+'%');
  $$('[data-met="out"] .ch').forEach((c,i)=>c.style.opacity=CL.includes(i)?1:.3);
  requestAnimationFrame(frame)}
-function renderStatus(){if(!D)return;remotePush();const p=curPreset(),r=E.running;
+function renderStatus(){if(!D)return;remotePush();if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  $('#iIn').textContent=r?E.st.input.name:'—';$('#iOut').textContent=r?E.st.output.name:'—';
  const pn=(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1];
- $('#iDsp').textContent=(D.dsp.on?p.name:'DSP spento')+' · '+D.dsp.layout+' · '+pn;
+ $('#iDsp').textContent=D.dsp.layout+(D.dsp.on?'':' · prima (senza EQ)');
+ // calibrazione attiva: menu rapido con gli slot (e gli altri preset) nella barra in alto
+ {const sl=$('#slotSel');if(sl){const h=D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===D.dsp.cur?' selected':''}>${esc(q.name)}</option>`).join('');if(sl.__h!==h&&document.activeElement!==sl){sl.__h=h;sl.innerHTML=h}}}
  const pb=PROFILES.map(([k,l])=>`<button data-a="prof" data-v="${k}" class="${(D.profile||'film')===k?'act':''}">${l}</button>`).join('');
  if($('#prof').innerHTML!==pb)$('#prof').innerHTML=pb;if($('#profRow').innerHTML!==pb)$('#profRow').innerHTML=pb;
  const ab=$('#bAB'),ao=abOff();ab.classList.toggle('before',!D.dsp.on);
  ab.innerHTML=D.dsp.on?'Dopo<small>con la correzione</small>':'Prima<small>senza correzione'+(ao?' · '+ao.toFixed(1)+' dB':'')+'</small>';
- document.body.classList.toggle('simple',D.ui!=='expert');
+ document.body.classList.toggle('simple',D.ui!=='expert');{const a=$('#swS'),b=$('#swE');if(a){a.classList.toggle('act',D.ui!=='expert');b.classList.toggle('act',D.ui==='expert')}}
  renderSum();renderGuide();renderTones();renderVlc();window.__refBox&&window.__refBox();
  $('#onair').className='led'+(r?(D.dsp.on?' ok':''):'');
  $('#pSt').textContent=r?(E.measuring?'Misura in corso':D.dsp.on?'Correzione attiva':'Passante (DSP spento)'):'Spento';
@@ -249,7 +253,7 @@ function renderStatus(){if(!D)return;remotePush();const p=curPreset(),r=E.runnin
  $('#bEng').textContent=r?'Ferma la correzione':'Avvia la correzione';$('#bEng').classList.toggle('on',r);
  document.querySelectorAll('[data-a="lay"]').forEach(b=>b.classList.toggle('act',b.dataset.v===D.dsp.layout));
  $('#upOff').classList.toggle('act',(p.upmix||'off')==='off');$('#upAuto').classList.toggle('act',p.upmix==='auto'||p.upmix==='on');
- $('#bDsp').classList.toggle('act',D.dsp.on);$('#bDsp').textContent=D.dsp.on?'DSP attivo':'DSP spento';
+ $('#bDsp').classList.toggle('pri',D.dsp.on);$('#bDsp').textContent=D.dsp.on?'DSP attivo':'DSP spento';
  $('#eAuto').checked=!!D.auto;
  const m=E.m,st=E.st;
  $('#eInfo').innerHTML=r&&st?[
@@ -277,7 +281,8 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.4.1':['<b>Grafico Tutte le casse</b>: intorno alla linea «dopo la correzione» ora c\'è una fascia colorata con i singoli punti, così si vede quanto cambia da un posto all\'altro (la linea è la media e per questo è così liscia). Il telecomando si avvia anche aprendo Opzioni. La nota sulla Curva X compare solo con le curve da cinema.'],
+const NEWS={'3.5.0':['<b>Più ordinato</b>: barra in alto più pulita con il menu della calibrazione (slot) sempre a portata, interruttore Semplice/Esperto in fondo alla barra laterale, note lunghe chiuse in una riga (tocca il «?» per leggerle), colori con un significato (verde = a posto, blu = azione, giallo = selezione, rosso = ferma o troppo alto). <b>Guida</b>: ora è una lista che si spunta da sola. <b>Curve e filtri</b> diviso in 3 schede. <b>Volumi</b>: zona giusta del microfono segnata con due linee verdi. <b>Bassi</b>: «Livello LFE» (+10, solo per il canale LFE dei film) e «Bassi reindirizzati» (0 = stesso livello delle casse) ora sono separati e chiari. <b>Telecomando</b>: codice QR e «Copia link». Avviso se manca il file del microfono, pulsanti «Ripristina» in DSP e Curve e filtri.'],
+ '3.4.1':['<b>Grafico Tutte le casse</b>: intorno alla linea «dopo la correzione» ora c\'è una fascia colorata con i singoli punti, così si vede quanto cambia da un posto all\'altro (la linea è la media e per questo è così liscia). Il telecomando si avvia anche aprendo Opzioni. La nota sulla Curva X compare solo con le curve da cinema.'],
  '3.4.0':['<b>Volume basso più pieno</b>: in Correzione, sotto le regolazioni del profilo. Quando abbassi il volume alza un po\' bassi e alti (come il Dynamic EQ dei sintoamplificatori), perché a volume basso l\'orecchio li sente meno. <b>Curva automatica</b>: in Calibra › Curve e filtri scegli «Automatica»: i bassi sono come «Musica» e gli alti seguono la discesa naturale delle tue casse, così la correzione non le snatura. <b>Telecomando dal telefono</b>: in Opzioni accendi il telecomando e apri il link sul telefono (stessa rete Wi-Fi): volume, muto, Prima/Dopo, profili, slot e volume basso più pieno.'],
  '3.3.2':['<b>Prima/Dopo più onesto</b>: «Prima» ora toglie solo l\'EQ della stanza e tiene livelli, ritardi, incroci e subwoofer, così il confronto non cambia i bassi e il volume. <b>Curve</b>: la curva predefinita ora è «Musica»; le curve da cinema (Curva X) sono in fondo all\'elenco perché in casa spengono gli alti. <b>Aggiornamenti</b>: controllo ogni ora anche a programma aperto, e dopo l\'installazione RoomCurve si apre da solo.'],
  '3.3.1':['<b>Profili</b>: «Alti» ora agisce da 3,5 kHz in su (si sente di più) e «Dialoghi» alza anche la presenza della voce sulle frontali, così funziona anche con i film in stereo. Sistemata la scritta «Volume» in alto che si sovrapponeva al pulsante Prima/Dopo.'],
@@ -316,7 +321,9 @@ const GART=[
  `<svg viewBox="0 0 120 60"><circle cx="40" cy="16" r="8"/><path d="M40 24v18M28 56l12-14 12 14"/><path d="M52 16h18" class="dash"/><rect x="74" y="8" width="8" height="16" rx="4" class="hl"/><path d="M78 24v20M70 56l8-12 8 12"/><text x="62" y="12">orecchie</text></svg>`,
  `<svg viewBox="0 0 120 60"><rect x="38" y="26" width="44" height="22" rx="5"/><g class="pts"><circle cx="60" cy="18" r="4" class="hl"/><circle cx="44" cy="18" r="4"/><circle cx="76" cy="18" r="4"/><circle cx="60" cy="8" r="4"/><circle cx="36" cy="10" r="4"/><circle cx="84" cy="10" r="4"/></g></svg>`,
  `<svg viewBox="0 0 120 60"><path d="M6 40 Q18 10 30 34 T54 26 T78 40 T102 22 T116 32" class="dash"/><path d="M6 30H116" class="hl2"/><text x="60" y="56">prima → dopo</text></svg>`];
-function renderSum(){const b=$('#sumMain');if(!b)return;const p=curPreset(),h=p.calib&&p.calib.summary&&window.__sumHtml?window.__sumHtml(p.calib.summary,p.calib):'';if(b.__h!==h){b.__h=h;b.innerHTML=h}}
+// in Correzione solo un distintivo con il voto: i dettagli sono in Calibra › Risultato
+function renderSum(){const b=$('#sumMain');if(!b)return;const p=curPreset(),s=p.calib&&p.calib.summary,m=p.calib&&p.calib.measured;
+ const h=s?`<a class="scorebadge" href="#calibrazione" data-a="sum-open"><b>${m?m.score:s.scoreAfter}</b><span>Voto della stanza${m?' (misurato)':''}<small>da ${s.scoreBefore} a ${m?m.score:s.scoreAfter} su 100 · dettagli</small></span></a>`:'';if(b.__h!==h){b.__h=h;b.innerHTML=h}}
 /* ---------- guida passo passo: dalla scheda audio al risultato ---------- */
 const GUIDE=[['eng','Scheda audio','Scegli la scheda audio collegata all\'impianto e premi <b>Avvia la correzione</b>. RoomCurve sceglie da solo il collegamento migliore.'],
  ['imp','Impianto','Scegli il tuo impianto (da 2.0 a 7.1) e quanti subwoofer hai.'],
@@ -333,7 +340,7 @@ function guideGo(i){if(i<0||i>=GUIDE.length)return;const g=GUIDE[i][0];if(g==='e
 window.__guideOn=guideOn;window.__guideGo=d=>{const i=guideCur();guideGo(i<0?0:i+d)};
 function renderGuide(){const b=$('#gbar');if(!b)return;const i=guideCur(),on=guideOn()&&i>=0;b.hidden=!on;if(!on){b.__h='';return}
  const S=window.__calState?window.__calState():{},last=i===GUIDE.length-1,done=guideDone(i,S);
- const h=`<div class="gsteps">${GUIDE.map((g,j)=>`<button data-a="g-go" data-v="${j}" class="${j===i?'cur':''}${guideDone(j,S)?' done':''}"><span>${guideDone(j,S)?'✓':j+1}</span>${g[1]}</button>`).join('')}<button class="gx" data-a="g-off">Nascondi la guida</button></div>
+ const h=`<div class="gsteps">${GUIDE.map((g,j)=>`<button data-a="g-go" data-v="${j}" class="${j===i?'cur':''}${guideDone(j,S)?' done':''}"><span>${guideDone(j,S)?'✓':j+1}</span>${g[1]}${g[0]==='mic'&&!((D.calib.mics||[])[0]||{}).pts?' <b class="warnb" title="Manca il file di calibrazione del microfono">!</b>':''}</button>`).join('')}<button class="gx" data-a="g-off">Nascondi la guida</button></div>
   <div class="ghint"><div class="gart" aria-hidden="true">${GART[i]||''}</div><p><b>Passo ${i+1} di ${GUIDE.length} · ${GUIDE[i][1]}.</b> ${GUIDE[i][2]}</p>${i>0?'<button data-a="g-prev">← Indietro</button>':''}${last?(done?'<button class="big" data-a="g-end">Finito</button>':''):`<button class="big${done?'':' soft'}" data-a="g-next">Avanti: ${GUIDE[i+1][1]} →</button>`}</div>`;
  if(b.__h!==h){b.__h=h;b.innerHTML=h}}
 /* ---------- primo avvio: semplice o esperto ---------- */
@@ -341,10 +348,26 @@ function welcome(){const m=$('#modal'),hasCal=D.calib.slots&&D.calib.slots.some(
  $('#mbox').innerHTML=`<h3>Benvenuto in RoomCurve</h3><p class="note" style="margin:0">RoomCurve misura la tua stanza con un microfono e corregge il suono di tutte le casse. ${hasCal?'Questa versione ha una guida passo passo e un\'interfaccia più semplice.':'Una guida ti accompagna passo passo: ci vogliono circa 20 minuti.'}</p>
   <div class="opts"><button class="big" data-a="ui-first" data-v="simple"><b>Semplice</b><small>Consigliato. Solo quello che serve, con la guida passo passo.</small></button><button data-a="ui-first" data-v="expert"><b>Esperto</b><small>Tutte le regolazioni: pagina DSP, analizzatore RTA, filtri a mano.</small></button></div>
   <p class="note" style="margin:6px 0 0">Puoi cambiare quando vuoi da Opzioni.</p>`;m.hidden=false}
+/* ---------- Guida: lista di controllo che si aggiorna da sola ---------- */
+function renderChecklist(){const ul=$('#gCheck');if(!ul||!D)return;const cs=(window.__calState&&window.__calState())||{},win=PLAT==='win32';
+ const virt=E.devs.find(d=>isVirt(d.name)),need=D.dsp.layout==='7.1'?8:D.dsp.layout==='5.1'?6:2,m0=(D.calib&&D.calib.mics||[])[0]||{};
+ const it=[
+  win&&!camMode()?[!!virt,'Scheda virtuale VB-CABLE installata',virt?esc(virt.name):'Manca: installala da Correzione','motore']:[E.ready,'CamillaDSP trovato',E.ready?'pronto':'scegli il programma in Correzione','motore'],
+  win&&!camMode()?[!!virt&&virt.ch>=need,'Scheda virtuale a '+D.dsp.layout,virt?virt.ch+' canali'+(virt.ch<need?': mettila in '+D.dsp.layout+' da Windows':''):'—','guida']:null,
+  win&&!camMode()?[!!(virt&&virt.isDefault),'CABLE Input predefinito in Windows',virt&&virt.isDefault?'tutti i programmi passano da RoomCurve':'rendilo predefinito nelle impostazioni audio','guida']:null,
+  [E.running,'Correzione avviata',E.running?esc((E.st&&E.st.output&&E.st.output.name)||''):'premi Avvia la correzione','motore'],
+  [!!m0.pts,'Microfono con il suo file di calibrazione',m0.pts?esc(m0.label||m0.file||''):'carica il file in Calibra › Microfono','calibrazione'],
+  [!!cs.some,'Misure fatte',cs.some?'fatto':'Calibra › Misure','calibrazione'],
+  [!!cs.fil,'Calibrazione salvata in uno slot',cs.fil?esc(curPreset().name):'Calibra › Risultato › Salva','calibrazione'],
+  [!!D.dsp.on,'Correzione accesa (Dopo)',D.dsp.on?'stai ascoltando con la correzione':'premi Prima/Dopo in alto','motore']].filter(Boolean);
+ const next=it.findIndex(x=>!x[0]);
+ const h=it.map((x,i)=>`<li class="${x[0]?'ok':i===next?'nx':''}"><i>${x[0]?'✓':i+1}</i><div><b>${x[1]}</b><small>${x[2]}</small></div>${!x[0]&&i===next?`<a class="sm btn" href="#${x[3]}">Vai</a>`:''}</li>`).join('');
+ if(ul.__h!==h){ul.__h=h;ul.innerHTML=h}
+ document.querySelectorAll('#v-guida .gd').forEach(d=>{const pl=PLAT==='win32'?'win':PLAT==='darwin'?'mac':'linux';const cl=[...d.classList].filter(c=>c.startsWith('plat-'));d.hidden=cl.length>0&&!cl.includes('plat-'+pl)})}
 function route(){const h=location.hash.replace('#','');const v=KEYS.includes(h)?h:'motore';
  if(D&&D.ui!=='expert'&&(v==='dsp'||v==='rta')){location.hash='motore';return}
  KEYS.forEach(x=>$('#v-'+x).classList.toggle('cur',x===v));$$('#nav a').forEach(a=>a.classList.toggle('cur',a.getAttribute('href')==='#'+v));
- if(v==='impostazioni')renderSettings();window.__routed&&window.__routed(v);if(D)renderGuide()}
+ if(v==='impostazioni')renderSettings();if(v==='guida')renderChecklist();window.__routed&&window.__routed(v);if(D)renderGuide()}
 window.addEventListener('hashchange',route);
 // controlla su GitHub se c'è una versione più nuova (solo lettura, nessun dato inviato)
 const REPO='orlandinialle12/RoomCurve';let UPD=null;
@@ -381,6 +404,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  switch(a){
   case'eng-start':E.running?stopEngine():startEngine();break;
   case'dev-ref':ENG({cmd:'devices'});break;
+  case'rem-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Link copiato')}catch(e){toast(b.dataset.v)}break;
   case'rem-new':D.remote={...(D.remote||{}),key:remKeyNew()};save();await remoteApply();toast('Nuovo codice: riapri il link sul telefono');break;
   case'v-up':D.vol=Math.min(12,Math.round((D.vol+1)*10)/10);applyVol();save();break;
   case'v-dn':D.vol=Math.max(-60,Math.round((D.vol-1)*10)/10);applyVol();save();break;
@@ -391,7 +415,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'prof':D.profile=b.dataset.v;AP.kind='';save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
   case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast(D.dsp.on?'Dopo: con la correzione':'Prima: senza EQ della stanza (livelli, incroci e sub restano uguali)');break;
   case'ui':case'ui-first':D.ui=b.dataset.v;if(a==='ui-first'){$('#modal').hidden=true;$('#modal').classList.remove('welcome');D.guide.on=!(D.calib.slots&&D.calib.slots.some(Boolean));if(D.guide.on)location.hash='motore'}
-   if(D.ui!=='expert'&&/^(dsp|rta)$/.test(curView()))location.hash='motore';save();renderSettings();break;
+   if(D.ui!=='expert'&&/^(dsp|rta)$/.test(curView()))location.hash='motore';save();renderSettings();renderStatus();break;
+  case'sum-open':window.__calGo&&window.__calGo('esp');location.hash='calibrazione';break;
   case'g-go':guideGo(+b.dataset.v);break;
   case'tone-reset':{const f=D.profile||'film';D.tone[f]={b:0,t:0,d:f==='night'?3:0};$('#tones').__h='';save();applyDSP();break}
   case'vlc-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Copiato: '+b.dataset.v+' s (in VLC si scrive in secondi)')}catch(e){toast('Valore: '+b.dataset.v+' s')}break;
@@ -425,6 +450,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
  renderStatus()});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.tone){const f=D.profile||'film';D.tone[f][t.dataset.tone]=+t.value;const o=t.nextElementSibling;if(o)o.textContent=(+t.value>0?'+':'')+(+t.value).toFixed(1)+' dB';save();applyDSP()}});
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='slotSel'){setPreset(t.value,'barra in alto');renderStatus();return}
  if(t.id==='sRemote'){D.remote={...(D.remote||{}),on:t.checked};save();remoteApply();return}
  if(t.id==='eLoud'){D.loud=t.checked;save();applyDSP();t.blur();$('#tones').__h='';renderTones();toast(t.checked?'Volume basso più pieno acceso':'Volume basso più pieno spento');return}
  if(t.id==='eAutoProf'){D.autoProf=t.checked;AP.kind='';save();toast(t.checked?'Profilo automatico acceso':'Profilo automatico spento');return}
@@ -451,7 +477,8 @@ function remBox(){const b=$('#remBox');if(!b)return;const R0=D.remote||{};
  if(!R0.on){b.innerHTML='';return}if(!remInfo){b.textContent='Avvio…';return}
  if(!remInfo.ok){b.innerHTML='<span class="bad">Telecomando non avviato: '+esc(remInfo.msg||'')+'</span>';return}
  const links=(remInfo.ips||[]).map(ip=>`http://${ip}:${remInfo.port}/?k=${R0.key}`);
- b.innerHTML=(links.length?'Apri sul telefono:<br>'+links.map(l=>`<b class="mono" style="user-select:all">${esc(l)}</b>`).join('<br>'):'Nessuna rete trovata: collega il PC al Wi-Fi o al router.')+' <button class="sm" data-a="rem-new">Nuovo codice</button>'}
+ let qr='';try{qr=links.length&&window.RCQR?window.RCQR.svg(links[0],168):''}catch(e){}
+ b.innerHTML=links.length?`<div class="remq">${qr?`<div class="qr">${qr}</div>`:''}<div>Inquadra il codice con la fotocamera del telefono, oppure apri:<br>${links.map(l=>`<b class="mono" style="user-select:all">${esc(l)}</b> <button class="sm" data-a="rem-copy" data-v="${esc(l)}">Copia link</button>`).join('<br>')}<div class="row" style="margin-top:8px"><button class="sm" data-a="rem-new">Nuovo codice</button></div></div></div>`:'Nessuna rete trovata: collega il PC al Wi-Fi o al router. <button class="sm" data-a="rem-new">Nuovo codice</button>'}
 function remotePush(){if(!X.remoteState||!(D.remote&&D.remote.on))return;
  X.remoteState({v:1,vol:D.vol,mute:!!D.mute,dspOn:!!D.dsp.on,running:!!E.running,loud:!!D.loud,profile:D.profile||'film',profiles:PROFILES.map(([k,l])=>[k,(window.RC_tr||(x=>x))(l)]),
   preset:D.dsp.cur,presets:D.dsp.presets.slice(0,8).map(p=>[p.id,p.name])})}
@@ -481,3 +508,15 @@ window.__app={explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,vi
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
  ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,3600*1000);remoteApply()})();
 }
+
+/* ---------- note lunghe: si vede la prima riga, il resto con il "?" ---------- */
+(function(){let q=false;
+ function clampNotes(){q=false;document.querySelectorAll('p.note:not([data-cl])').forEach(p=>{p.dataset.cl='1';
+  if(p.id||p.classList.contains('bad')||p.classList.contains('good')||p.closest('#modal,.gbar,.sumbox,.checklist,.welcome'))return;
+  if(p.querySelector('button,input,select,textarea'))return;if((p.textContent||'').trim().length<110)return;
+  p.classList.add('clamp');p.setAttribute('role','button');p.tabIndex=0;p.setAttribute('aria-expanded','false')})}
+ new MutationObserver(()=>{if(!q){q=true;requestAnimationFrame(clampNotes)}}).observe(document.body,{childList:true,subtree:true});
+ const tog=p=>{const o=p.classList.toggle('open');p.setAttribute('aria-expanded',String(o))};
+ document.addEventListener('click',e=>{const p=e.target.closest('p.note.clamp');if(!p||e.target.closest('a,button'))return;tog(p)});
+ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('p.note.clamp')){e.preventDefault();tog(e.target)}});
+ clampNotes()})();

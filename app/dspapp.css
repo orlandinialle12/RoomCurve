@@ -134,3 +134,9 @@ input.vert{writing-mode:vertical-lr;direction:rtl;width:30px;height:100%;flex:0 
 .cplan .cl{stroke:#8a96a3;stroke-width:1.5;stroke-dasharray:6 6;opacity:.6}.cplan .zone{fill:#ffcf5c;fill-opacity:.05;stroke:#ffcf5c;stroke-opacity:.35;stroke-dasharray:4 5}
 .seat3d .pt.ref circle{fill:#ffcf5c;stroke:#121418}.seat3d .pt.ref text{fill:#121418}.seat3d .scrl{fill:#2b333d;font:700 30px "IBM Plex Sans",sans-serif;text-anchor:middle;letter-spacing:.2em}
 .cine details.why summary{cursor:pointer;color:#8fb8ff;font-size:13px;margin:4px 0}
+
+/* zona giusta del microfono (−45…−18 dBFS) segnata con due linee verdi su tutte le barre */
+.mbar s{position:absolute;pointer-events:none}
+.mbar.big s{border-left:2px solid var(--ok);border-right:2px solid var(--ok);border-top:0;border-bottom:0;opacity:.9}
+.vmeter s,.vmeter.big s{left:0;right:0;top:25.7%;height:38.6%;width:auto;border:0;border-top:2px solid var(--ok);border-bottom:2px solid var(--ok);opacity:.9}
+.tc.bad,.rd.bad{color:var(--red)}

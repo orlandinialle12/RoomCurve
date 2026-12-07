@@ -24,8 +24,8 @@ async function outCtx(){
  if(!st.ctx){st.ctx=new AudioContext({latencyHint:'playback'});await A.sinkCtx(st.ctx,A.D.eng.inName)}
  return st.ctx}
 const calMic=()=>(C().mics||[])[0]||{};
-const micId=()=>st.micId??calMic().deviceId??'';
-const calPts=()=>{const m=calMic();return m.pts&&(!st.micId||st.micId===m.deviceId)?m.pts:null};
+const micId=()=>calMic().deviceId||'';
+const calPts=()=>{const m=calMic();return m.pts||null};
 async function micOn(ctx){
  if(st.an&&st.an.context===ctx&&st.stream&&st.stream.active)return;micOff();
  const m={deviceId:micId()};
@@ -203,7 +203,7 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
   <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>${pinkPanel()}`;
  requestAnimationFrame(draw);fillMics();sigNote()}
 async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
- const cur=micId(),cm=calMic();sel.innerHTML=d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('')||'<option value="">Microfono predefinito di Windows</option>'}
+ const cur=micId(),cm=calMic();sel.innerHTML=`<option value=""${cur?'':' selected'}>Microfono predefinito di Windows</option>`+d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('')}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#rtaView'))return;const a=t.dataset.r;
  if(a==='ch'){const k=t.dataset.k==='mic'?null:+t.dataset.k;if(st.on&&st.ch===k){stop();return}start(k)}
@@ -228,7 +228,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#rtaView'
  else if(r==='scale'){st.scale=t.value;st.userScale=true;render()}
  else if(r==='tgt'){if(t.value==='custom'&&!RT().pts)RT().pts=basePts(st.tgt);st.tgt=t.value;RT().tgt=st.tgt;A.save();render()}
  else if(r==='refspl'){st.refSpl=+t.value;render()}
- else if(r==='mic'){st.micId=t.value;const was=st.on,ch=st.ch;micOff();if(was)start(ch);else render()}
+ else if(r==='mic'){st.micId=null;{const c=C();c.mics=c.mics&&c.mics.length?c.mics:[{deviceId:'',label:'',orient:'90'}];const m=c.mics[0];if(m.deviceId!==t.value){c.mics[0]={...m,deviceId:t.value,label:t.selectedOptions[0]?t.selectedOptions[0].textContent.replace(/ · calibrato$/,''):'',pts:null,file:null};}A.save()}const was=st.on,ch=st.ch;micOff();if(was)start(ch);else render()}
  else if(r==='hold'){st.hold=t.checked;st.peak=null}
  else if(r==='spl'){st.spl=+t.value||0}
  else if(r==='pklo'){PK.lo=+t.value;PK.data={};PK.pos=0;render()}

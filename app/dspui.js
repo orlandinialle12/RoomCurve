@@ -48,7 +48,7 @@ function render(){
  $('#dspView').innerHTML=`<div class="panel"><h3>Preset e stato</h3>
  <div class="row" style="margin-top:0"><select id="dsPreset" aria-label="Preset" style="flex:1 1 220px">${D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===p.id?' selected':''}>${esc(q.name)}${q.useFir?' (FIR)':''}</option>`).join('')}</select>
  <input id="dsName" value="${esc(p.name)}" aria-label="Nome del preset" style="flex:1 1 180px">
- <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button><button data-d="p-exp">Esporta</button><button data-d="p-imp">Importa</button></div>
+ <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button><button data-d="p-exp">Esporta</button>${p.calibOrig?'<button data-d="p-reset" title="Riporta livelli, ritardi, incroci ed EQ ai valori della calibrazione">Ripristina la calibrazione</button>':''}<button data-d="p-imp">Importa</button></div>
  <div class="row"><button class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
  <label class="lbl" for="dsLayout" style="margin:0 0 0 8px">Impianto</label><select id="dsLayout">${['2.0','2.1','5.1','7.1'].map(l=>`<option value="${l}"${D.dsp.layout===l?' selected':''}>${l}</option>`).join('')}</select>
  ${fir?'<span class="badge ok">correzione FIR della calibrazione attiva</span><button class="sm" data-d="fir-off">Usa solo l\'EQ parametrica</button>':''}</div></div>
@@ -77,11 +77,13 @@ function render(){
  ${A.chList().includes(3)?`<label class="chk" for="hasSub" style="margin-top:0"><input type="checkbox" id="hasSub"${p.noSub?'':' checked'}>Ho un subwoofer</label>`:''}
  ${p.noSub&&A.chList().includes(3)?'<p class="note good">Senza subwoofer i bassi del canale LFE vanno a tutte le casse (frontali, centrale e surround) e tutte suonano a gamma intera.</p>':''}
  <label class="chk" for="bmOn"${A.chList().includes(3)?'':' style="margin-top:0"'}><input type="checkbox" id="bmOn"${p.bm.on&&!p.noSub?' checked':''}${p.noSub?' disabled':''}>Taglia i bassi dei canali principali e mandali al subwoofer</label>
- <p class="note">Senza la spunta tutte le casse, surround compresi, suonano a gamma intera con i loro bassi; il sub riceve solo il canale LFE.</p>
- <div class="f3"><div><label class="lbl" for="bmX">Incrocio (Hz)</label><input id="bmX" type="number" min="40" max="200" step="5" value="${p.bm.xover}"></div>
- <div><label class="lbl" for="bmG">Livello bassi al sub (dB)</label><input id="bmG" type="number" min="-20" max="10" step="0.5" value="${p.bm.subGain}"></div>
+ <p class="note">Senza spunta, tutte le casse restano a gamma intera e il sub riceve solo il canale LFE.</p>
+ <div class="f2c"><div><label class="lbl" for="bmX">Incrocio (Hz)</label><input id="bmX" type="number" min="40" max="200" step="5" value="${p.bm.xover}"></div>
+ <div><label class="lbl" for="bmG">Bassi reindirizzati (dB)</label><input id="bmG" type="number" min="-10" max="10" step="0.5" value="${Math.round(((+p.bm.subGain||0)+(p.bm.lfeTrim??10))*10)/10}"></div></div>
+ <p class="note">0 = i bassi tolti alle casse suonano dal sub allo stesso livello. Filtri Linkwitz-Riley 24 dB/ott; incrocio diverso per ogni cassa nella tabella Canali (o «Grande» per nessun taglio).</p>
+ <div class="f2c"><div><label class="lbl" for="bmT">Livello LFE (dB)</label><input id="bmT" type="number" min="0" max="15" step="0.5" value="${p.bm.lfeTrim??10}"></div>
  <div><label class="lbl" for="bmL">Filtro LFE (Hz)</label><input id="bmL" type="number" min="60" max="200" step="5" value="${p.bm.lfeLpf}"></div></div>
- <p class="note">Il processore cinema alza il canale LFE di 10 dB: per questo i bassi spostati sul sub partono da −10 dB. Filtri Linkwitz-Riley a 24 dB/ottava. Ogni cassa può avere il suo incrocio nella tabella Canali (colonna Incrocio): per esempio 60 Hz per i frontali grandi, 100 Hz per i surround piccoli, oppure "Grande" per non tagliare nulla.</p></div>
+ <p class="note">+10 = standard dei film (il canale LFE è registrato 10 dB più basso). Vale solo per il canale LFE, non per i bassi reindirizzati.</p></div>
 ${subsPanel(p)}
  <div class="panel"><h3>Ascolto in casa</h3>
  <p class="note" style="margin-top:0">La modalità notte ora è il profilo <b>Notte</b> nella barra in alto.</p>
@@ -113,6 +115,7 @@ function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(d
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-d]');if(!t||!t.closest('#dspView'))return;const D=A.D,p=P(),a=t.dataset.d;
  if(a!=='p-del')delPreset='';
  if(a==='toggle'){D.dsp.on=!D.dsp.on;commit();A.ev('info','DSP '+(D.dsp.on?'attivo':'spento (confronto)'))}
+ else if(a==='p-reset'){const o=p.calibOrig;if(!o)return;const k=JSON.parse(JSON.stringify(o));p.ch=k.ch;p.bm=k.bm;p.subs=k.subs;p.bassSup=k.bassSup;p.noSub=k.noSub;p.useFir=k.useFir;Object.assign(p,DSP.normPreset(p));commit();render();A.toast('Valori della calibrazione ripristinati')}
  else if(a==='p-new'){const q=DSP.normPreset({name:'Nuovo preset'});D.dsp.presets.push(q);D.dsp.cur=q.id;commit()}
  else if(a==='p-dup'){const q=DSP.normPreset(JSON.parse(JSON.stringify(p)));q.id=uid();q.name=p.name+' (copia)';if(p.useFir){const f=await A.loadFir(p.id);if(f)await A.saveFir(q.id,f)}D.dsp.presets.push(q);D.dsp.cur=q.id;commit()}
  else if(a==='p-del'){if(D.dsp.presets.length<2){A.toast('Serve almeno un preset');return}if(delPreset!==p.id){delPreset=p.id;render();return}D.dsp.presets=D.dsp.presets.filter(q=>q.id!==p.id);D.dsp.cur=D.dsp.presets[0].id;delPreset='';commit()}
@@ -139,7 +142,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#dspView'
  else if(t.dataset.q!=null){const fl=p.ch[sel].peq[+t.dataset.q],f=t.dataset.f;
   if(f==='on')fl.on=t.checked;else if(f==='type'){const wasDb=['highpass','lowpass'].includes(fl.type);fl.type=v;const isDb=['highpass','lowpass'].includes(v);if(isDb&&!wasDb)fl.q=DSP.BW_DB;if(!isDb&&wasDb)fl.q=0.707}
   else if(f==='q')fl.q=['highpass','lowpass'].includes(fl.type)?20*Math.log10(clamp(+v||0.707,0.1,20)):clamp(+v||1,0.1,20);else fl[f]=+v;commit()}
- else if(t.id==='bmOn'){p.bm.on=t.checked;commit()}else if(t.id==='hasSub'){p.noSub=!t.checked;if(p.noSub)p.bm.on=false;commit();render()}else if(t.id==='bmX'){p.bm.xover=clamp(+v||80,40,200);commit()}else if(t.id==='bmG'){p.bm.subGain=clamp(+v,-20,10);commit()}else if(t.id==='bmL'){p.bm.lfeLpf=clamp(+v||120,60,200);commit()}
+ else if(t.id==='bmOn'){p.bm.on=t.checked;commit()}else if(t.id==='hasSub'){p.noSub=!t.checked;if(p.noSub)p.bm.on=false;commit();render()}else if(t.id==='bmX'){p.bm.xover=clamp(+v||80,40,200);commit()}else if(t.id==='bmG'){p.bm.subGain=clamp(+v,-10,10)-(p.bm.lfeTrim??10);commit()}else if(t.id==='bmT'){const o=p.bm.lfeTrim??10,n=clamp(+v,0,15),d=n-o;p.bm.lfeTrim=n;if(p.ch[3])p.ch[3].gain=Math.round(((+p.ch[3].gain||0)+d)*10)/10;p.bm.subGain=(+p.bm.subGain||0)-d;commit();render()}else if(t.id==='bmL'){p.bm.lfeLpf=clamp(+v||120,60,200);commit()}
  else if(t.id==='hmN'){p.night=t.checked;commit()}else if(t.id==='hmD'){p.dialog=clamp(+v||0,0,9);commit()}else if(t.id==='hmU'){p.upmix=v;commit()}
  else if(t.id==='lmOn'){p.limiter.on=t.checked;commit()}else if(t.id==='lmC'){p.limiter.ceil=clamp(+v,-12,0);commit()}
  else if(t.dataset.sx){const L=t.dataset.sx==='sub'?p.subs.list:p.bassSup,o=L[+t.dataset.i],f=t.dataset.f;if(!o)return;o[f]=f==='inv'?t.checked:f==='gainDb'?clamp(+v||0,-30,12):clamp(+v||0,0,100);commit()}
