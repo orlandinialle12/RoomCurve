@@ -413,3 +413,9 @@ details.gd summary{cursor:pointer;font-weight:600;font-size:14px}details.gd ol{m
 /* spia di saturazione sopra ogni barra */
 .met .ch{position:relative}.clip{display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 4px;background:#2b313b;cursor:pointer}
 .clip.on{background:var(--red);box-shadow:0 0 6px var(--red)}
+
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;align-items:center}.keys dd{margin:0;color:#c2cad3;font-size:13px}
+kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 8px;border:1px solid #4a525e;border-bottom-width:2px;border-radius:6px;font:600 12px "IBM Plex Mono",monospace;background:var(--p2);color:var(--ink)}
+.swapb:disabled{opacity:.4;cursor:not-allowed}
+/* note chiuse: due righe invece di una, così le frasi principali si leggono senza aprire */
+.note.clamp{-webkit-line-clamp:2}

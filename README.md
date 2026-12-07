@@ -23,16 +23,17 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 
 ## Features
 - Step-by-step guide from the sound card to the result, with a Simple and an Expert mode
-- Cable check before measuring: speakers that do not play, very different levels, centre/sub swapped, left/right swapped
+- Automatic cable and polarity check during the first two measurements: speakers that do not play, very different levels, centre/sub or left/right swapped, inverted polarity
+- No-microphone mode: draw the room, drag speakers and seat, get delays, estimated levels, ITU/Dolby angle check, room modes and crossovers by speaker type
 - Room score from 0 to 100 before and after, with the result in plain words
 - Before/After at the same loudness and Movies / Music / Night listening profiles (also from the tray icon)
 - Errors explained in plain words, with a button for the fix; ASIO chosen automatically when the card has its own driver
 - Bass, treble and dialogue per profile, automatic Movies/Music profile, VLC sync value to copy, rattle test
-- Cinema reference level: calibrated with the mic, the volume reads like a Dolby fader (7.0 = 85 dB)
 - Measured score after saving, score history, previous versions, saved target curves, room advice and speaker positions
 - Guided calibration with measurements at up to 17 listening positions
   (one or more mics, e.g. UMIK-1 with its calibration file)
-- Draggable target curves, including the cinema X-curve (SMPTE ST 202)
+- Draggable target curves: Music (default), In-home listening, Automatic (follows your speakers' treble), flat, cinema X-curve or your own; quick bass boost / treble tilt and correction range (bass only or full range)
+- Bass decay (waterfall) view, sub delay/polarity fine-tuning at the crossover, re-measure a single speaker
 - Correction with parametric EQ, minimum-phase FIR or mixed-phase FIR (also fixes bass timing)
 - Automatic levels and delays for each speaker
 - Bass management with a crossover for each speaker, plus subwoofer delay and polarity
@@ -46,7 +47,8 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 - Seating layouts: armchair, sofa, double bed, single bed, desk/studio (near field), multi-row room; 2.0 to 7.1
 - Pink noise calibration (like cinema calibration tools): 1/3-octave average over several mic positions, EQ towards the target curve on top of the sweep correction, check and refine
 - Rotatable 3D view of the measurement points
-- 4 presets you can switch instantly, limiter, night mode, stereo to 5.1 upmix
+- 4 renamable slots with instant ⇄ comparison, limiter, night mode, fuller sound at low volume, stereo to 5.1 upmix (voice to centre and/or ambience)
+- Phone remote over Wi-Fi with QR code, maximum volume limit, keyboard shortcuts, clip lights
 - Native low-latency audio engine on Windows (C#): output in WASAPI exclusive mode (default, bypasses the Windows mixer), ASIO, or WASAPI shared; on Linux and macOS the sound runs through [CamillaDSP](https://github.com/HEnquist/camilladsp), driven by RoomCurve
 - English and Italian interface; checks GitHub for new versions at startup
 - REW link: send measurements to REW, import measurements from REW (open REW or WAV files)
@@ -99,21 +101,23 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 ## Italiano
 
 Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
-guidate in più punti e la curva X SMPTE ST 202 come riferimento. **In fase di sviluppo:** pareri,
+guidate in più punti (o, senza microfono, dalla pianta della stanza). **In fase di sviluppo:** pareri,
 misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issues).
 
 - Guida passo passo dalla scheda audio al risultato, con modalità Semplice ed Esperto
-- Controllo dei cavi prima delle misure: casse che non suonano, volumi molto diversi, centrale/sub e sinistra/destra scambiati
+- Controllo automatico di cavi e fase durante le prime due misure: casse che non suonano, volumi molto diversi, centrale/sub o sinistra/destra scambiati, fase invertita
+- Modalità senza microfono: disegni la stanza, trascini casse e posto, ottieni ritardi, livelli stimati, controllo degli angoli ITU/Dolby, risonanze e incroci per tipo di cassa
 - Voto della stanza da 0 a 100 prima e dopo, con il risultato spiegato in parole semplici
 - Prima/Dopo allo stesso volume e profili Film / Musica / Notte (anche dall'icona vicino all'orologio)
 - Errori spiegati con il pulsante per risolverli; ASIO scelto da solo se la scheda ha il suo driver
 - Bassi, alti e dialoghi per profilo, profilo automatico Film/Musica, sincronia per VLC da copiare, test delle vibrazioni
-- Volume di riferimento come al cinema: tarato con il microfono, il volume si legge come la manopola Dolby (7.0 = 85 dB)
 - Voto misurato dopo il salvataggio, storico dei voti, versioni precedenti, curve salvate, consigli per la stanza e posizione delle casse
 - Calibrazione guidata, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti
-- Analizzatore RTA a 1/3 d'ottava come sui processori cinema, vista 3D dei punti, 4 preset
+- Analizzatore RTA a 1/3 d'ottava, vista 3D dei punti, 4 slot rinominabili con confronto ⇄ immediato
+- Curve Musica (predefinita), Da ascolto in casa, Automatica, piatta, curva X o la tua; decadimento dei bassi e ritocco del sub all'incrocio
+- Telecomando dal telefono con codice QR, volume massimo, tasti rapidi, spie di saturazione, volume basso più pieno
 - Fino a 6 subwoofer su uscite separate, misurati uno alla volta e ottimizzati insieme (livello, ritardo, polarità)
 - Bassi attivi (simili a Dirac ART): il segnale del sub esce anche da altre casse con livello, ritardo e polarità calcolati su tutti i punti, per bassi uguali tra i posti e un rimbombo più corto
 - Grafico dei bassi in tutti i punti misurati, prima e dopo

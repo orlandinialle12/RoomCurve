@@ -94,6 +94,9 @@ function camDefaults(){const c=D.cam,P=window.CinemaCamilla.PRESETS,pr=PLAT==='d
  D.eng.inName=c.backend==='Pulse'?'RoomCurve':c.backend==='CoreAudio'?(c.capture||'BlackHole'):c.backend==='Wasapi'?'CABLE Input':(c.capture||'');D.eng.outName=c.playback||''}
 let apT=null;
 function applyDSP(){return new Promise(res=>{clearTimeout(apT);apT=setTimeout(async()=>{try{const cfg=await compile();await ENG({cmd:'config',cfg})}catch(e){ev('err','config: '+e.message)}renderStatus();window.__dspChanged&&window.__dspChanged();res()},60)})}
+// con chi confrontare: la calibrazione usata prima, altrimenti un altro slot salvato
+function savedSlots(){return(D.calib.slots||[]).map((s,i)=>s&&D.dsp.presets.find(p=>p.id===s.id)?{i,p:D.dsp.presets.find(p=>p.id===s.id)}:null).filter(Boolean)}
+function swapTarget(){const pv=D.dsp.prev;if(pv&&pv!==D.dsp.cur&&D.dsp.presets.some(q=>q.id===pv))return pv;const o=savedSlots().find(x=>x.p.id!==D.dsp.cur);return o?o.p.id:null}
 function setPreset(id,why){if(!D.dsp.presets.some(p=>p.id===id))return;if(D.dsp.cur!==id)D.dsp.prev=D.dsp.cur;D.dsp.cur=id;save();applyDSP();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
 // volume massimo di sicurezza (Opzioni): vale per tutti i comandi, telefono e tastiera compresi
 const vmax=()=>Math.max(-40,Math.min(12,D&&D.volMax!=null?+D.volMax:12));
@@ -237,11 +240,13 @@ function frame(){const CL=D?chList():LAYOUTS['5.1'];
  $$('[data-met="out"] .ch').forEach((c,i)=>c.style.opacity=CL.includes(i)?1:.3);
  $$('[data-met="in"] .clip').forEach((c,i)=>c.classList.toggle('on',!!CLIP.in[i]));$$('[data-met="out"] .clip').forEach((c,i)=>c.classList.toggle('on',!!CLIP.out[i]));
  requestAnimationFrame(frame)}
-function renderStatus(){if(!D)return;remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
+// nome breve della scheda: «CABLE Input (VB-Audio Virtual Cable)» → «CABLE Input», «Altoparlanti (DIYINHK USB Audio)» → «DIYINHK USB Audio»
+function shortDev(n){n=String(n||'');const m=n.match(/^(.*?)\s*\((.+)\)\s*$/);if(!m)return n;return/^(altoparlanti|speakers?|cuffie|headphones|uscita digitale|digital output|line|linea|realtek.*|output)$/i.test(m[1].trim())?m[2].replace(/\s+(high definition )?audio$/i,'').trim()||m[2]:m[1]}
+function renderStatus(){if(!D)return;remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
- $('#iIn').textContent=r?E.st.input.name:'—';$('#iOut').textContent=r?E.st.output.name:'—';
+ {const a=r?E.st.input.name:'—',o=r?E.st.output.name:'—';$('#iIn').textContent=shortDev(a);$('#iIn').title=a;$('#iOut').textContent=shortDev(o);$('#iOut').title=o}
  const pn=(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1];
- $('#iDsp').textContent=D.dsp.layout+(D.dsp.on?'':' · prima (senza EQ)');
+ $('#iDsp').textContent=D.dsp.layout+(D.dsp.on?'':' · prima (senza EQ)');{const sw=$('.swapb');if(sw){const t=swapTarget();sw.disabled=!t;sw.title=t?'Passa a: '+(D.dsp.presets.find(p=>p.id===t)||{}).name:'Salva almeno 2 slot per confrontarli'}}
  // calibrazione attiva: menu rapido con gli slot (e gli altri preset) nella barra in alto
  {const sl=$('#slotSel');if(sl){const h=D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===D.dsp.cur?' selected':''}>${esc(q.name)}</option>`).join('');if(sl.__h!==h&&document.activeElement!==sl){sl.__h=h;sl.innerHTML=h}}}
  const pb=PROFILES.map(([k,l])=>`<button data-a="prof" data-v="${k}" class="${(D.profile||'film')===k?'act':''}">${l}</button>`).join('');
@@ -345,6 +350,12 @@ function guideGo(i){if(i<0||i>=GUIDE.length)return;const g=GUIDE[i][0];if(g==='e
  const S=window.__calState?window.__calState():{};window.__calGo&&window.__calGo(g==='mis'?(S.some?'mis':'dis'):g)}
 window.__guideOn=guideOn;window.__guideGo=d=>{const i=guideCur();guideGo(i<0?0:i+d)};
 function renderGuide(){const b=$('#gbar');if(!b)return;const i=guideCur(),on=guideOn()&&i>=0;b.hidden=!on;if(!on){b.__h='';return}
+ // percorso senza microfono: solo 3 passi, niente Microfono / Volumi / Misure
+ if(curView()==='calibrazione'&&D.calib.step==='geo'){const geoSaved=(D.calib.slots||[]).some(s=>s&&s.geo&&D.dsp.presets.some(p=>p.id===s.id));
+  const G3=[['eng','Scheda audio',!!E.running],['geo','Stanza senza microfono',true],['save','Salva e ascolta',geoSaved&&curPreset().geo]];
+  const h=`<div class="gsteps">${G3.map((g,j)=>`<button ${j===0?'data-a="g-go" data-v="0"':''} class="${j===1?'cur':''}${g[2]&&j!==1?' done':''}"${j===2?' disabled':''}><span>${g[2]&&j!==1?'✓':j+1}</span>${g[1]}</button>`).join('')}<button class="gx" data-a="g-off">Nascondi la guida</button></div>
+  <div class="ghint"><div class="gart" aria-hidden="true">${GART[1]||''}</div><p><b>Passo 2 di 3 · Stanza senza microfono.</b> Metti le misure della stanza, trascina casse e posto d'ascolto, poi salva: ritardi, livelli stimati e incroci partono subito.</p><button data-a="geo-back">← Con il microfono</button><button class="big" data-a="geo-save">Salva e attiva →</button></div>`;
+  if(b.__h!==h){b.__h=h;b.innerHTML=h}return}
  const S=window.__calState?window.__calState():{},last=i===GUIDE.length-1,done=guideDone(i,S);
  const h=`<div class="gsteps">${GUIDE.map((g,j)=>`<button data-a="g-go" data-v="${j}" class="${j===i?'cur':''}${guideDone(j,S)?' done':''}"><span>${guideDone(j,S)?'✓':j+1}</span>${g[1]}${g[0]==='mic'&&!((D.calib.mics||[])[0]||{}).pts?' <b class="warnb" title="Manca il file di calibrazione del microfono">!</b>':''}</button>`).join('')}<button class="gx" data-a="g-off">Nascondi la guida</button></div>
   <div class="ghint"><div class="gart" aria-hidden="true">${GART[i]||''}</div><p><b>Passo ${i+1} di ${GUIDE.length} · ${GUIDE[i][1]}.</b> ${GUIDE[i][2]}</p>${i>0?'<button data-a="g-prev">← Indietro</button>':''}${last?(done?'<button class="big" data-a="g-end">Finito</button>':''):`<button class="big${done?'':' soft'}" data-a="g-next">Avanti: ${GUIDE[i+1][1]} →</button>`}</div>`;
@@ -403,7 +414,7 @@ function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${
   :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio. Il programma controlla gli aggiornamenti ogni ora anche se resta aperto.':'Si apre il file da installare.'}</span>`
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':''}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
-async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -412,8 +423,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'dev-ref':ENG({cmd:'devices'});break;
   case'rem-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Link copiato')}catch(e){toast(b.dataset.v)}break;
   case'rem-new':D.remote={...(D.remote||{}),key:remKeyNew()};save();await remoteApply();toast('Nuovo codice: riapri il link sul telefono');break;
+  case'geo-save':{const q=document.querySelector('[data-c="geosave"]');if(q)q.click();setTimeout(renderGuide,300);break}
+  case'geo-back':window.__calGo&&window.__calGo('imp');break;
   case'clip-reset':CLIP.in.fill(0);CLIP.out.fill(0);break;
-  case'swap':{const pv=D.dsp.prev;if(!pv||!D.dsp.presets.some(q=>q.id===pv)){toast('Scegli prima un\'altra calibrazione: poi questo tasto passa tra le ultime due');break}setPreset(pv,'confronto');renderStatus();toast('Ora: '+curPreset().name);break}
+  case'swap':{const pv=swapTarget();if(!pv){toast('Salva almeno 2 slot per confrontarli');break}setPreset(pv,'confronto');renderStatus();toast('Ora: '+curPreset().name);break}
   case'v-up':D.vol=Math.min(12,Math.round((D.vol+1)*10)/10);applyVol();save();break;
   case'v-dn':D.vol=Math.max(-60,Math.round((D.vol-1)*10)/10);applyVol();save();break;
   case'mute':D.mute=!D.mute;applyVol();save();break;
@@ -491,8 +504,8 @@ function remBox(){const b=$('#remBox');if(!b)return;const R0=D.remote||{};
  let qr='';try{qr=links.length&&window.RCQR?window.RCQR.svg(links[0],168):''}catch(e){}
  b.innerHTML=links.length?`<div class="remq">${qr?`<div class="qr">${qr}</div>`:''}<div>Inquadra il codice con la fotocamera del telefono, oppure apri:<br>${links.map(l=>`<b class="mono" style="user-select:all">${esc(l)}</b> <button class="sm" data-a="rem-copy" data-v="${esc(l)}">Copia link</button>`).join('<br>')}<div class="row" style="margin-top:8px"><button class="sm" data-a="rem-new">Nuovo codice</button></div></div></div>`:'Nessuna rete trovata: collega il PC al Wi-Fi o al router. <button class="sm" data-a="rem-new">Nuovo codice</button>'}
 function remotePush(){if(!X.remoteState||!(D.remote&&D.remote.on))return;
- X.remoteState({v:1,vol:D.vol,volMax:vmax(),canSwap:!!(D.dsp.prev&&D.dsp.presets.some(q=>q.id===D.dsp.prev)),mute:!!D.mute,dspOn:!!D.dsp.on,running:!!E.running,loud:!!D.loud,profile:D.profile||'film',profiles:PROFILES.map(([k,l])=>[k,(window.RC_tr||(x=>x))(l)]),
-  preset:D.dsp.cur,presets:D.dsp.presets.slice(0,8).map(p=>[p.id,p.name])})}
+ X.remoteState({v:1,vol:D.vol,volMax:vmax(),canSwap:!!swapTarget(),mute:!!D.mute,dspOn:!!D.dsp.on,running:!!E.running,loud:!!D.loud,profile:D.profile||'film',profiles:PROFILES.map(([k,l])=>[k,(window.RC_tr||(x=>x))(l)]),
+  preset:D.dsp.cur,presets:(()=>{const L=savedSlots().map(x=>[x.p.id,x.p.name]);if(!L.some(x=>x[0]===D.dsp.cur))L.unshift([D.dsp.cur,curPreset().name]);return L})()})}
 X.on('remote',async m=>{if(!m||!m.c)return;const v=m.v;
  switch(m.c){case'vol':D.vol=clamp(Math.round((D.vol+(+v>0?1:-1))*10)/10,-60,12);applyVol();break;
   case'volset':if(isFinite(+v)){D.vol=clamp(Math.round(+v),-60,12);applyVol()}break;
@@ -501,11 +514,19 @@ X.on('remote',async m=>{if(!m||!m.c)return;const v=m.v;
   case'prof':if(PROFILES.some(p=>p[0]===v)){D.profile=v;AP.kind='';await applyDSP();applyVol()}break;
   case'preset':setPreset(v,'telefono');break;
   case'loud':D.loud=v==='1';await applyDSP();break;
-  case'swap':{const pv=D.dsp.prev;if(pv&&D.dsp.presets.some(q=>q.id===pv))setPreset(pv,'telefono')}break}
+  case'swap':{const pv=swapTarget();if(pv)setPreset(pv,'telefono')}break}
  save();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});renderStatus();remotePush()});
 X.on('tray',async v=>{if(v==='toggle-dsp'){D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();toast(D.dsp.on?'Dopo: con la correzione':'Prima: senza correzione')}
  else if(typeof v==='string'&&v.startsWith('profile:')){D.profile=v.slice(8);save();await applyDSP();applyVol()}
  X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});renderStatus()});
+
+
+/* ---------- tasti rapidi (non quando stai scrivendo in un campo) ---------- */
+const HOTKEYS=[['M','Muto'],['B','Prima / Dopo'],['+ / −','Volume su / giù (1 dB)'],['S','Confronta slot (⇄)'],['1 · 2 · 3','Profilo Film · Musica · Notte']];
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;if(!D||!$('#modal').hidden)return;
+ const k=e.key,cl=sel=>{const b=document.querySelector(sel);if(b&&!b.disabled){b.click();e.preventDefault()}};
+ if(k==='m'||k==='M')cl('[data-a="mute"]');else if(k==='b'||k==='B')cl('#bAB');else if(k==='+'||k==='=')cl('[data-a="v-up"]');else if(k==='-'||k==='_')cl('[data-a="v-dn"]');
+ else if(k==='s'||k==='S')cl('.swapb');else if(k==='1'||k==='2'||k==='3')cl(`.top [data-a="prof"][data-v="${['film','music','night'][+k-1]}"]`)});
 
 window.__app={explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
