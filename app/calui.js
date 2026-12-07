@@ -344,9 +344,12 @@ function advText(x){const md=x.mode;switch(x.code){
  case'boom':return`Il rimbombo dei bassi dura ${x.v} ms${x.after!=null?` (${x.after} ms con i bassi attivi)`:''}: sopra i 300 ms la stanza trattiene molto i bassi. Aiutano trappole per i bassi negli angoli, tende pesanti, tappeti e mobili imbottiti.`;
  case'lr-treble':return`Sinistro e destro hanno alti diversi (${x.v} dB, più alti sul ${x.louder===0?'sinistro':'destro'}): di solito una parete o un vetro vicino a una sola cassa, casse girate in modo diverso, oppure un tweeter che non funziona bene. Orientale tutte e due verso il posto principale e controlla il tweeter della più debole.`;
  case'seat':return`Con la stanza lunga ${x.L} m evita di sederti esattamente a metà: intorno al 38% della lunghezza dalla parete dello schermo (circa ${x.v} m) i bassi di solito sono più regolari.`;
+ case'peaks':{const T=window.RC_tr||(z=>z);return`Rimbombi rilevati: ${x.list.map(q=>`${q.f} Hz (+${q.db} dB, ${q.mode?T(DIMN[q.mode.key])+' '+q.mode.L+' m':'≈ '+q.dist+' m'})`).join(' · ')}. Sono onde stazionarie tra due superfici distanti quanto indicato (o un multiplo). La correzione li abbassa; per accorciarli nel tempo aiutano trappole per i bassi negli angoli e più subwoofer.`}
+ case'dips':{const T=window.RC_tr||(z=>z);return`Buchi che la correzione non può riempire: ${x.list.map(q=>`${q.f} Hz (−${q.db} dB${q.mode?', '+T(DIMN[q.mode.key]):''})`).join(' · ')}. Lì le onde si annullano e alzare il volume non serve. Prova a spostare il subwoofer di 30–50 cm, verso un angolo o a un quarto della parete, oppure il posto d'ascolto di 20–40 cm, poi rimisura.`}
  case'fine':return'Nelle misure non ci sono problemi importanti della stanza.';
  default:return x.code}}
-function roomPanel(){if(!R)return'';const c=C(),d=c.room||{},adv=CAL.roomAdvice(R,d.l||d.w||d.h?d:null);
+function groupAdv(adv){const out=[];for(const [code,grp] of [['peak','peaks'],['dip','dips']]){const L=adv.filter(x=>x.code===code);if(L.length<2)continue;const i=adv.indexOf(L[0]);L.sort((p,q)=>p.f-q.f);adv=adv.filter(x=>x.code!==code);adv.splice(Math.min(i,adv.length),0,{code:grp,sev:L.some(x=>x.sev==='warn')?'warn':L[0].sev,list:L})}return adv}
+function roomPanel(){if(!R)return'';const c=C(),d=c.room||{};let adv=groupAdv(CAL.roomAdvice(R,d.l||d.w||d.h?d:null));
  if(d.l>2)adv.push({sev:'info',code:'seat',L:d.l,v:Math.round(d.l*0.38*10)/10});
  const inp=(k,l)=>`<label class="dim">${l} <input type="number" min="1" max="30" step="0.1" value="${d[k]||''}" data-v="room${k}" placeholder="m"></label>`;
  return`<div class="panel roomp"><h3>Consigli per la stanza</h3><div class="ovg2"><div>
