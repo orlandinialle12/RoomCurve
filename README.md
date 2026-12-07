@@ -136,3 +136,7 @@ Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). 
 MIT, see `LICENSE.txt`. Third-party components in `THIRD-PARTY.txt`.
 VB-CABLE is not included: it is a product of VB-Audio Software.
 RoomCurve is not affiliated with Dirac or Dolby.
+
+## Code signing
+
+Windows releases are being prepared for free code signing by SignPath Foundation. See the [code signing policy](CODE_SIGNING_POLICY.md).
