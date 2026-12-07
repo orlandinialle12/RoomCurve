@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RoomCurve · correzione acustica della stanza, gratis</title>
+<title>RoomCurve · correzione acustica della stanza, gratis e open source</title>
 <meta name="description" content="RoomCurve: free room correction for home theaters, hi-fi and studios from 2.0 to 7.1, with up to 6 subwoofers. Windows, macOS and Linux. Correzione acustica gratuita per home theater.">
 <meta property="og:title" content="RoomCurve · free room correction">
 <meta property="og:description" content="Measure your room with a microphone and correct every speaker. Free, for Windows, macOS and Linux, 2.0 to 7.1.">
@@ -28,10 +28,10 @@ nav.links a{color:var(--mu);text-decoration:none}nav.links a:hover{color:var(--i
 .lang button{background:none;border:0;color:var(--mu);font:inherit;font-size:14px;padding:6px 10px;cursor:pointer;min-height:36px}
 .lang button.on{background:var(--p2);color:var(--ink)}
 @media(max-width:760px){nav.links{display:none}.lang{margin-left:auto}}
-.hero{padding-top:72px;padding-bottom:40px;display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+.hero{padding-top:56px;padding-bottom:40px;display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:center}
 @media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:40px}}
 .shot img{cursor:zoom-in}
-.hero h1{font-size:clamp(34px,5vw,54px);line-height:1.08;margin:0 0 16px;letter-spacing:-.5px}
+.hero h1{font-size:clamp(30px,3.9vw,46px);line-height:1.08;margin:0 0 16px;letter-spacing:-.5px}
 .hero h1 .hi{color:var(--cue)}
 .hero p.lead{font-size:19px;color:#c7cfd8;margin:0 0 26px;max-width:36em}
 .dl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -70,6 +70,33 @@ details p{margin:0 0 14px;color:#c7cfd8}
 footer{padding:34px 0 50px;border-top:1px solid #1c2129;color:var(--mu);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 .cta{text-align:center}.cta .dl{justify-content:center}
+.ver{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:#c7cfd8;background:var(--p);border:1px solid var(--ln);border-radius:20px;padding:5px 12px;margin:0 0 16px}
+.ver b{color:var(--ok)}
+.car{position:relative;min-width:0}
+.car .track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;border-radius:14px;border:1px solid var(--ln);background:#0b0d10;box-shadow:0 20px 60px rgba(0,0,0,.45);scrollbar-width:none}
+.car .track::-webkit-scrollbar{display:none}
+.car figure{flex:0 0 100%;margin:0;scroll-snap-align:start;display:flex;flex-direction:column}
+.car .frame{aspect-ratio:16/10;display:grid;place-items:center;overflow:hidden;background:#0b0d10}
+.car .frame img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+.car figcaption{font-size:14px;color:#c7cfd8;padding:10px 14px;border-top:1px solid var(--ln);background:var(--p)}
+.car .nav{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}
+.car .nav button{background:var(--p2);border:1px solid var(--ln);color:var(--ink);border-radius:8px;min-width:40px;min-height:40px;font-size:18px;cursor:pointer}
+.car .dots{display:flex;gap:6px}.car .dots i{width:8px;height:8px;border-radius:50%;background:#3a424d;display:block}.car .dots i.on{background:var(--cue)}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:980px){.keys{grid-template-columns:1fr 1fr}}@media(max-width:560px){.keys{grid-template-columns:1fr}}
+.keys .card h3{display:flex;gap:8px;align-items:center}.keys .card h3 i{font-style:normal;color:var(--cue)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px}
+.flow span{font-size:14px;background:var(--p2);border:1px solid var(--ln);border-radius:8px;padding:5px 9px}
+.flow b{color:var(--mu);font-weight:400}
+.flow span.k{border-color:var(--cue);color:#f3d79a}
+.mic3 .card h3 small{display:block;font-weight:500;font-size:13px;color:var(--mu);margin-top:2px}
+.ok{color:var(--ok)}.no{color:#e88b6b}
+ul.lim{color:#c7cfd8;padding-left:20px;margin:18px 0 0}ul.lim li{margin:6px 0}
+.links2{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:860px){.links2{grid-template-columns:1fr}}
+.links2 a{display:block;margin:6px 0}
+.vidw{max-width:820px;margin:30px auto 0}
+@media(max-width:560px){body{font-size:16px}.wrap{padding:0 16px}section{padding:42px 0}.btn{width:100%;justify-content:center}.hero p.lead{font-size:17px}.feat h3{font-size:21px}}
 [data-l]{display:none}html[lang=it] [data-l=it],html[lang=en] [data-l=en]{display:revert}
 </style>
 </head>
@@ -77,9 +104,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><img src="img/icon.png" alt="">RoomCurve</a>
   <nav class="links">
-    <a href="#come"><span data-l="it">Come funziona</span><span data-l="en">How it works</span></a>
+    <a href="#punti"><span data-l="it">In breve</span><span data-l="en">At a glance</span></a>
+    <a href="#audio"><span data-l="it">Come passa l'audio</span><span data-l="en">Audio path</span></a>
     <a href="#funzioni"><span data-l="it">Funzioni</span><span data-l="en">Features</span></a>
-    <a href="#requisiti"><span data-l="it">Cosa serve</span><span data-l="en">What you need</span></a>
+    <a href="#microfoni"><span data-l="it">Microfoni e limiti</span><span data-l="en">Mics and limits</span></a>
     <a href="#domande"><span data-l="it">Domande</span><span data-l="en">FAQ</span></a>
     <a href="https://github.com/orlandinialle12/RoomCurve">GitHub</a>
   </nav>
@@ -89,32 +117,73 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
 <main>
 <div class="wrap hero">
   <div>
-    <h1><span data-l="it">La tua stanza cambia il suono.<br><span class="hi">RoomCurve lo corregge.</span></span><span data-l="en">Your room changes the sound.<br><span class="hi">RoomCurve fixes it.</span></span></h1>
-    <p class="lead"><span data-l="it">Correzione acustica della stanza per home theater e stereo, dal 2.0 al 7.1 con fino a 6 subwoofer. Misuri con un microfono, RoomCurve corregge ogni cassa: livelli, ritardi, bassi ed equalizzazione. Gratis, per Windows, Mac e Linux.</span><span data-l="en">Room correction for home cinema and stereo, from 2.0 to 7.1 with up to 6 subwoofers. You measure with a microphone, RoomCurve corrects every speaker: levels, delays, bass and EQ. Free, for Windows, Mac and Linux.</span></p>
+    <div class="ver"><b>●</b> <span data-l="it">Versione</span><span data-l="en">Version</span> <span id="ver">3.6.2</span> · Windows · macOS · Linux</div>
+    <h1><span data-l="it">Correzione acustica della stanza, per il PC.<br><span class="hi">Gratis e open source.</span></span><span data-l="en">Room correction for your PC.<br><span class="hi">Free and open source.</span></span></h1>
+    <p class="lead"><span data-l="it">Misuri la stanza con un microfono e RoomCurve corregge ogni cassa, dal 2.0 al 7.1 con fino a 6 subwoofer: livelli, ritardi, bassi ed equalizzazione, per tutto l'audio del PC (film, musica, YouTube, giochi).</span><span data-l="en">Measure your room with a microphone and RoomCurve corrects every speaker, from 2.0 to 7.1 with up to 6 subwoofers: levels, delays, bass and EQ, for all the audio of your PC (films, music, YouTube, games).</span></p>
     <div class="dl">
       <a class="btn" id="dlMain" href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe"><span id="dlTxt">Scarica per Windows</span></a>
-      <a class="btn sec" id="manual" href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/Manuale%20RoomCurve.pdf"><span data-l="it">Manuale (PDF)</span><span data-l="en">Manual (PDF)</span></a>
+      <a class="btn sec" href="https://github.com/orlandinialle12/RoomCurve"><span data-l="it">Codice su GitHub</span><span data-l="en">Source on GitHub</span></a>
     </div>
     <div class="other"><span data-l="it">Altri sistemi:</span><span data-l="en">Other systems:</span>
-      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe">Windows</a>
-      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-AppleSilicon.dmg">Mac Apple Silicon (M1–M4)</a>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe">Windows 10/11</a>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-AppleSilicon.dmg">Mac Apple Silicon</a>
       <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-Intel.dmg">Mac Intel</a>
       <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.AppImage">Linux AppImage</a>
-      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.deb">Linux .deb</a></div>
-    <div class="badges"><span data-l="it">Gratis e open source</span><span data-l="en">Free and open source</span><span>2.0 · 2.1 · 5.1 · 7.1</span><span data-l="it">Fino a 6 subwoofer</span><span data-l="en">Up to 6 subwoofers</span><span data-l="it">Italiano e inglese</span><span data-l="en">English and Italian</span></div>
+      <a href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.deb">Linux .deb</a>
+      <a id="manual" href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/Manuale%20RoomCurve.pdf"><span data-l="it">Manuale PDF</span><span data-l="en">PDF manual</span></a></div>
+    <div class="badges"><span><span data-l="it">Gratis · licenza GPL-3.0</span><span data-l="en">Free · GPL-3.0 licence</span></span><span><span data-l="it">Niente pubblicità né account</span><span data-l="en">No ads, no account</span></span><span>2.0 – 7.1</span><span><span data-l="it">Italiano e inglese</span><span data-l="en">English and Italian</span></span></div>
   </div>
-  <div class="vid"><video controls preload="metadata" poster="img/poster.jpg" playsinline><source src="video/roomcurve-intro.mp4" type="video/mp4"></video></div>
+  <div class="car" aria-roledescription="carousel"><div class="track" id="track"><figure><div class="frame"><img data-src="semplice" alt=""></div><figcaption><span data-l="it">Modalità Semplice: una pagina, pochi comandi</span><span data-l="en">Simple mode: one page, few controls</span></figcaption></figure><figure><div class="frame"><img loading="lazy" data-src="ascolto" alt=""></div><figcaption><span data-l="it">Modalità Esperto: scheda, collegamento ASIO / WASAPI esclusivo, profili</span><span data-l="en">Expert mode: sound card, ASIO / WASAPI exclusive link, profiles</span></figcaption></figure><figure><div class="frame"><img loading="lazy" data-src="voto" alt=""></div><figcaption><span data-l="it">Risultato: voto della stanza prima e dopo, livelli e ritardi</span><span data-l="en">Result: room score before and after, levels and delays</span></figcaption></figure><figure><div class="frame"><img loading="lazy" data-src="curve" alt=""></div><figcaption><span data-l="it">Curve e filtri: curva obiettivo e risposta prima/dopo di ogni cassa</span><span data-l="en">Curves and filters: target curve and before/after response of every speaker</span></figcaption></figure><figure><div class="frame"><img loading="lazy" data-src="decadimento" alt=""></div><figcaption><span data-l="it">Decadimento dei bassi (waterfall) misurato</span><span data-l="en">Measured bass decay (waterfall)</span></figcaption></figure><figure><div class="frame"><img loading="lazy" data-src="geometria" alt=""></div><figcaption><span data-l="it">Senza microfono: pianta della stanza, ritardi e angoli ITU/Dolby</span><span data-l="en">No microphone: room plan, delays and ITU/Dolby angles</span></figcaption></figure><figure><div class="frame"><img loading="lazy" data-src="stanza" alt=""></div><figcaption><span data-l="it">Consigli per la stanza: onde stazionarie e posizione delle casse</span><span data-l="en">Room advice: standing waves and speaker positions</span></figcaption></figure><figure><div class="frame"><img loading="lazy" data-src="telefono" alt=""></div><figcaption><span data-l="it">Telecomando dal telefono (stessa Wi-Fi, codice QR)</span><span data-l="en">Phone remote (same Wi-Fi, QR code)</span></figcaption></figure></div><div class="nav"><button id="prev" aria-label="Indietro / Back">‹</button><div class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><button id="next" aria-label="Avanti / Next">›</button></div></div>
 </div>
+
+<section id="punti"><div class="wrap">
+  <h2><span data-l="it">In breve</span><span data-l="en">At a glance</span></h2>
+  <div class="keys">
+    <div class="card"><h3><i>①</i><span data-l="it">Misura multipunto</span><span data-l="en">Multi-point measurement</span></h3><ul>
+      <li><span data-l="it">Fino a 17 punti intorno al posto, uno o più microfoni</span><span data-l="en">Up to 17 points around the seat, one or more mics</span></li>
+      <li><span data-l="it">Il punto principale pesa di più (regolabile)</span><span data-l="en">The main seat weighs more (adjustable)</span></li>
+      <li><span data-l="it">Controllo automatico di cavi e polarità nelle prime misure</span><span data-l="en">Automatic cable and polarity check in the first measurements</span></li></ul></div>
+    <div class="card"><h3><i>②</i><span data-l="it">Correzione</span><span data-l="en">Correction</span></h3><ul>
+      <li><span data-l="it">PEQ fino a 12 filtri per canale, oppure FIR a fase minima o mista (corregge anche il tempo dei bassi)</span><span data-l="en">PEQ up to 12 filters per channel, or minimum / mixed-phase FIR (also fixes bass timing)</span></li>
+      <li><span data-l="it">Aumenti limitati (+3 dB predefinito): i buchi profondi non si riempiono</span><span data-l="en">Limited boosts (+3 dB by default): deep dips are left alone</span></li>
+      <li><span data-l="it">Curve Musica, Da ascolto in casa, Automatica, piatta, curva X o la tua</span><span data-l="en">Music, In-home, Automatic, flat, X-curve or your own target</span></li></ul></div>
+    <div class="card"><h3><i>③</i><span data-l="it">Bassi e casse</span><span data-l="en">Bass and speakers</span></h3><ul>
+      <li><span data-l="it">Fino a 6 sub ottimizzati insieme; bassi MIMO (anche le altre casse aiutano il sub)</span><span data-l="en">Up to 6 subs optimised together; MIMO bass (other speakers help the sub)</span></li>
+      <li><span data-l="it">Ritardi, livelli e incroci per ogni cassa, allineamento del sub su tutti i punti</span><span data-l="en">Delays, levels and crossovers per speaker, sub alignment over all points</span></li>
+      <li><span data-l="it">Modalità senza microfono dalla pianta della stanza</span><span data-l="en">No-microphone mode from the room plan</span></li></ul></div>
+    <div class="card"><h3><i>④</i><span data-l="it">Verifica e uso</span><span data-l="en">Check and use</span></h3><ul>
+      <li><span data-l="it">Misura di verifica attraverso la correzione, dopo il salvataggio</span><span data-l="en">Verification measurement through the correction, after saving</span></li>
+      <li><span data-l="it">Prima/Dopo allo stesso volume, 4 slot con confronto ⇄</span><span data-l="en">Level-matched Before/After, 4 slots with ⇄ comparison</span></li>
+      <li><span data-l="it">Telecomando dal telefono, profili Film/Musica/Notte</span><span data-l="en">Phone remote, Movies/Music/Night profiles</span></li></ul></div>
+  </div>
+</div></section>
+
+<section id="audio"><div class="wrap">
+  <h2><span data-l="it">Come passa l'audio</span><span data-l="en">How the audio flows</span></h2>
+  <p class="sub"><span data-l="it">I programmi suonano su una scheda audio virtuale; RoomCurve prende quel suono, lo corregge e lo manda alla scheda vera collegata alle casse. L'audio non passa mai da internet.</span><span data-l="en">Your programs play to a virtual sound card; RoomCurve takes that sound, corrects it and sends it to the real sound card connected to the speakers. The audio never goes through the internet.</span></p>
+  <div class="grid3">
+    <div class="card"><h3>Windows 10 / 11</h3>
+      <div class="flow"><span><span data-l="it">Programmi</span><span data-l="en">Apps</span></span><b>→</b><span>VB-CABLE</span><b>→</b><span class="k"><span data-l="it">Motore RoomCurve (C#)</span><span data-l="en">RoomCurve engine (C#)</span></span><b>→</b><span><span data-l="it">ASIO o WASAPI esclusivo</span><span data-l="en">ASIO or WASAPI exclusive</span></span><b>→</b><span><span data-l="it">Scheda / HDMI</span><span data-l="en">Card / HDMI</span></span></div>
+      <p><span data-l="it">VB-CABLE è una scheda virtuale gratuita: il setup la installa se manca. ASIO o WASAPI esclusivo vengono scelti da soli e saltano il mixer di Windows.</span><span data-l="en">VB-CABLE is a free virtual card: the installer adds it if missing. ASIO or WASAPI exclusive is picked automatically and skips the Windows mixer.</span></p></div>
+    <div class="card"><h3>macOS · Linux</h3>
+      <div class="flow"><span><span data-l="it">Programmi</span><span data-l="en">Apps</span></span><b>→</b><span><span data-l="it">BlackHole (Mac) / PipeWire (Linux)</span><span data-l="en">BlackHole (Mac) / PipeWire (Linux)</span></span><b>→</b><span class="k">CamillaDSP</span><b>→</b><span><span data-l="it">Scheda</span><span data-l="en">Card</span></span></div>
+      <p><span data-l="it">Qui il suono passa da <a href="https://github.com/HEnquist/camilladsp">CamillaDSP</a> (gratis, open source); RoomCurve lo comanda e gli carica i filtri. Serve CamillaDSP 4 installato.</span><span data-l="en">Here the sound goes through <a href="https://github.com/HEnquist/camilladsp">CamillaDSP</a> (free, open source); RoomCurve drives it and loads the filters. CamillaDSP 4 must be installed.</span></p></div>
+    <div class="card"><h3><span data-l="it">Oppure solo i filtri</span><span data-l="en">Or just the filters</span></h3>
+      <div class="flow"><span>RoomCurve</span><b>→</b><span class="k"><span data-l="it">Esporta</span><span data-l="en">Export</span></span></div>
+      <p><span data-l="it">Misuri e calcoli con RoomCurve, poi usi i filtri dove vuoi: Equalizer APO, CamillaDSP, REW (PEQ), miniDSP (biquad), FIR WAV per Roon, JRiver e HQPlayer.</span><span data-l="en">Measure and calculate with RoomCurve, then use the filters wherever you like: Equalizer APO, CamillaDSP, REW (PEQ), miniDSP (biquads), FIR WAV for Roon, JRiver and HQPlayer.</span></p></div>
+  </div>
+</div></section>
 
 <section id="come"><div class="wrap">
   <h2><span data-l="it">Come funziona</span><span data-l="en">How it works</span></h2>
-  <p class="sub"><span data-l="it">Tutto l'audio del PC (VLC, YouTube, Netflix, giochi) passa da RoomCurve e arriva corretto alle casse. Una guida ti accompagna passo passo: circa 20 minuti la prima volta.</span><span data-l="en">All the audio of your PC (VLC, YouTube, Netflix, games) goes through RoomCurve and reaches your speakers corrected. A guide takes you step by step: about 20 minutes the first time.</span></p>
+  <p class="sub"><span data-l="it">Una guida ti accompagna passo passo: circa 20 minuti la prima volta.</span><span data-l="en">A guide takes you step by step: about 20 minutes the first time.</span></p>
   <div class="steps">
-    <div class="step"><h3><span data-l="it">Collega</span><span data-l="en">Connect</span></h3><p><span data-l="it">Scegli la scheda audio collegata all'impianto. Su Windows RoomCurve sceglie da solo ASIO o WASAPI esclusivo.</span><span data-l="en">Choose the sound card connected to your system. On Windows RoomCurve picks ASIO or WASAPI exclusive by itself.</span></p></div>
-    <div class="step"><h3><span data-l="it">Controlla i cavi</span><span data-l="en">Check the cables</span></h3><p><span data-l="it">Due misure brevi trovano casse che non suonano, centrale e sub scambiati, sinistra e destra invertiti.</span><span data-l="en">Two short measurements find silent speakers, centre and sub swapped, left and right reversed.</span></p></div>
-    <div class="step"><h3><span data-l="it">Misura</span><span data-l="en">Measure</span></h3><p><span data-l="it">Con un microfono di misura (per esempio UMIK-1) in più punti intorno al tuo posto, come Dirac e Audyssey.</span><span data-l="en">With a measurement microphone (for example a UMIK-1) at several points around your seat, like Dirac and Audyssey.</span></p></div>
-    <div class="step"><h3><span data-l="it">Ascolta</span><span data-l="en">Listen</span></h3><p><span data-l="it">RoomCurve ti dà un voto prima e dopo. Con Prima/Dopo confronti allo stesso volume.</span><span data-l="en">RoomCurve gives you a score before and after. With Before/After you compare at the same loudness.</span></p></div>
+    <div class="step"><h3><span data-l="it">Collega</span><span data-l="en">Connect</span></h3><p><span data-l="it">Scegli la scheda audio collegata all'impianto. RoomCurve sceglie da solo il collegamento migliore.</span><span data-l="en">Choose the sound card connected to your system. RoomCurve picks the best connection by itself.</span></p></div>
+    <div class="step"><h3><span data-l="it">Misura</span><span data-l="en">Measure</span></h3><p><span data-l="it">Con un microfono di misura in più punti intorno al tuo posto. Nelle prime due misure controlla anche cavi e polarità.</span><span data-l="en">With a measurement microphone at several points around your seat. The first two measurements also check cables and polarity.</span></p></div>
+    <div class="step"><h3><span data-l="it">Scegli la curva</span><span data-l="en">Pick the curve</span></h3><p><span data-l="it">RoomCurve calcola i filtri e ti mostra il risultato previsto. Lo salvi in uno dei 4 slot.</span><span data-l="en">RoomCurve calculates the filters and shows the predicted result. You save it in one of 4 slots.</span></p></div>
+    <div class="step"><h3><span data-l="it">Verifica e ascolta</span><span data-l="en">Check and listen</span></h3><p><span data-l="it">Una misura attraverso la correzione mostra il risultato vero. Poi Prima/Dopo allo stesso volume.</span><span data-l="en">A measurement through the correction shows the real result. Then Before/After at the same loudness.</span></p></div>
   </div>
+  <div class="vidw"><div class="vid"><video controls preload="none" poster="img/poster.jpg" playsinline><source src="video/roomcurve-intro.mp4" type="video/mp4"></video></div></div>
 </div></section>
 
 <section id="funzioni"><div class="wrap">
@@ -131,7 +200,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
     <div class="shot"><img loading="lazy" data-src="curve" alt=""></div></div>
 
   <div class="feat"><div class="ftxt"><h3><span data-l="it">Anche senza microfono</span><span data-l="en">Even without a microphone</span></h3>
-    <p><span data-l="it">Disegna la stanza e trascina casse e posto d'ascolto: RoomCurve calcola ritardi, livelli stimati, incroci per tipo di cassa e le risonanze della stanza, e controlla gli angoli consigliati ITU/Dolby. Con il microfono, invece, controlla da solo cavi e fase durante le prime misure.</span><span data-l="en">Draw the room and drag the speakers and the seat: RoomCurve works out delays, estimated levels, crossovers by speaker type and the room resonances, and checks the recommended ITU/Dolby angles. With a microphone it checks cables and polarity by itself during the first measurements.</span></p></div>
+    <p><span data-l="it">Disegna la stanza e trascina casse e posto d'ascolto: RoomCurve calcola ritardi, livelli stimati, incroci per tipo di cassa e le risonanze della stanza, e controlla gli angoli consigliati ITU/Dolby. È una stima, senza equalizzazione.</span><span data-l="en">Draw the room and drag the speakers and the seat: RoomCurve works out delays, estimated levels, crossovers by speaker type and the room resonances, and checks the recommended ITU/Dolby angles. It is an estimate, with no EQ.</span></p></div>
     <div class="shot"><img loading="lazy" data-src="geometria" alt=""></div></div>
 
   <div class="feat"><div class="ftxt"><h3><span data-l="it">Consigli per la stanza</span><span data-l="en">Room advice</span></h3>
@@ -149,35 +218,67 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
   </div>
 </div></section>
 
+
+<section id="microfoni"><div class="wrap">
+  <h2><span data-l="it">Microfoni e limiti, detti chiari</span><span data-l="en">Microphones and limits, plainly</span></h2>
+  <p class="sub"><span data-l="it">Cosa ottieni a seconda di come misuri, e cosa RoomCurve non fa.</span><span data-l="en">What you get depending on how you measure, and what RoomCurve does not do.</span></p>
+  <div class="grid3 mic3">
+    <div class="card"><h3><span data-l="it">Microfono di misura calibrato</span><span data-l="en">Calibrated measurement mic</span><small><span data-l="it">es. miniDSP UMIK-1 con il suo file</span><span data-l="en">e.g. miniDSP UMIK-1 with its file</span></small></h3><ul>
+      <li class="ok"><span data-l="it">Correzione completa: EQ su tutta la gamma, livelli, ritardi, bassi</span><span data-l="en">Full correction: full-range EQ, levels, delays, bass</span></li>
+      <li class="ok"><span data-l="it">Voto e verifica affidabili</span><span data-l="en">Reliable score and verification</span></li></ul></div>
+    <div class="card"><h3><span data-l="it">Microfono non calibrato</span><span data-l="en">Uncalibrated mic</span><small><span data-l="it">microfono comune, cuffie, telefono</span><span data-l="en">ordinary mic, headset, phone</span></small></h3><ul>
+      <li class="ok"><span data-l="it">Livelli, ritardi e allineamento del sub restano utili</span><span data-l="en">Levels, delays and sub alignment are still useful</span></li>
+      <li class="no"><span data-l="it">EQ degli alti non affidabile: meglio correggere solo i bassi (≤300 Hz)</span><span data-l="en">Treble EQ is not reliable: better to correct bass only (≤300 Hz)</span></li></ul></div>
+    <div class="card"><h3><span data-l="it">Senza microfono</span><span data-l="en">No microphone</span><small><span data-l="it">stima dalla pianta della stanza</span><span data-l="en">estimate from the room plan</span></small></h3><ul>
+      <li class="ok"><span data-l="it">Ritardi dalle distanze, livelli stimati, incroci per tipo di cassa, risonanze della stanza</span><span data-l="en">Delays from distances, estimated levels, crossovers by speaker type, room resonances</span></li>
+      <li class="no"><span data-l="it">Nessuna equalizzazione: è una stima, non una misura</span><span data-l="en">No EQ: it is an estimate, not a measurement</span></li></ul></div>
+  </div>
+  <ul class="lim">
+    <li><span data-l="it">L'equalizzazione non toglie riflessioni e rimbombo nei medi e negli alti, e non riempie i buchi profondi dei bassi: lì servono posizione delle casse, più sub o trattamento acustico. RoomCurve te lo dice nei consigli per la stanza.</span><span data-l="en">EQ cannot remove reflections and mid/treble reverberation, nor fill deep bass dips: those need speaker placement, more subs or acoustic treatment. RoomCurve tells you so in the room advice.</span></li>
+    <li><span data-l="it">Dolby Atmos non è supportato: esce dal PC come bitstream e lo decodifica l'amplificatore. Le schede virtuali di Windows portano al massimo 8 canali (7.1).</span><span data-l="en">Dolby Atmos is not supported: it leaves the PC as a bitstream and is decoded by the receiver. Windows virtual cards carry at most 8 channels (7.1).</span></li>
+    <li><span data-l="it">I filtri FIR aggiungono qualche millisecondo di ritardo: RoomCurve ti dice quanto, da mettere nel lettore (es. VLC) per il labiale.</span><span data-l="en">FIR filters add a few milliseconds of latency: RoomCurve tells you how much, to set in the player (e.g. VLC) for lip-sync.</span></li>
+    <li><span data-l="it">È un progetto giovane, fatto da una persona: segnalazioni e misure su GitHub aiutano molto.</span><span data-l="en">It is a young project made by one person: reports and measurements on GitHub help a lot.</span></li>
+  </ul>
+</div></section>
+
 <section id="requisiti"><div class="wrap">
   <h2><span data-l="it">Cosa serve</span><span data-l="en">What you need</span></h2>
   <div class="grid3">
-    <div class="card"><h3>Windows 10 / 11</h3><ul><li><span data-l="it">Scheda audio multicanale o uscita HDMI verso il sintoamplificatore</span><span data-l="en">Multichannel sound card or HDMI out to the receiver</span></li><li><span data-l="it">VB-CABLE (gratis): il setup la installa se manca</span><span data-l="en">VB-CABLE (free): the installer adds it if missing</span></li></ul></div>
+    <div class="card"><h3>Windows 10 / 11</h3><ul><li><span data-l="it">Scheda audio multicanale o uscita HDMI verso l'amplificatore</span><span data-l="en">Multichannel sound card or HDMI out to the receiver</span></li><li><span data-l="it">VB-CABLE (gratis): il setup la installa se manca</span><span data-l="en">VB-CABLE (free): the installer adds it if missing</span></li></ul></div>
     <div class="card"><h3>macOS</h3><ul><li><span data-l="it">BlackHole 16ch (gratis)</span><span data-l="en">BlackHole 16ch (free)</span></li><li>CamillaDSP 4</li><li><span data-l="it">Mac Apple Silicon o Intel</span><span data-l="en">Apple Silicon or Intel Mac</span></li></ul></div>
-    <div class="card"><h3>Linux</h3><ul><li>PulseAudio / PipeWire</li><li>CamillaDSP 4</li><li>AppImage <span data-l="it">o</span><span data-l="en">or</span> .deb</li></ul></div>
+    <div class="card"><h3>Linux</h3><ul><li>PipeWire / PulseAudio</li><li>CamillaDSP 4</li><li>AppImage <span data-l="it">o</span><span data-l="en">or</span> .deb</li></ul></div>
   </div>
-  <p class="sub" style="margin-top:18px"><span data-l="it">E un microfono di misura con il suo file di calibrazione, per esempio miniDSP UMIK-1. Con un microfono comune il risultato non è affidabile.</span><span data-l="en">And a measurement microphone with its calibration file, for example a miniDSP UMIK-1. With an ordinary microphone the result is not reliable.</span></p>
 </div></section>
 
 <section id="domande"><div class="wrap">
   <h2><span data-l="it">Domande</span><span data-l="en">FAQ</span></h2>
-  <details><summary><span data-l="it">È davvero gratis?</span><span data-l="en">Is it really free?</span></summary><p><span data-l="it">Sì, gratis e open source (licenza GPL-3.0: chi lo modifica deve lasciarlo aperto), senza pubblicità né abbonamenti.</span><span data-l="en">Yes, free and open source (GPL-3.0 licence: modified versions must stay open), with no ads and no subscriptions.</span></p></details>
-  <details><summary><span data-l="it">Windows dice "PC protetto da Windows"</span><span data-l="en">Windows says "Windows protected your PC"</span></summary><p><span data-l="it">Il programma non è firmato a pagamento: premi "Ulteriori informazioni" e poi "Esegui comunque".</span><span data-l="en">The program has no paid signature: click "More info" and then "Run anyway".</span></p></details>
+  <details><summary><span data-l="it">È davvero gratis?</span><span data-l="en">Is it really free?</span></summary><p><span data-l="it">Sì, gratis e open source con licenza GPL-3.0: puoi usarlo, modificarlo e condividerlo, e chi ne distribuisce una versione modificata deve lasciarla aperta. Niente pubblicità, abbonamenti o account. RoomCurve non invia dati a nessuno: controlla solo GitHub per gli aggiornamenti (si può spegnere).</span><span data-l="en">Yes, free and open source under the GPL-3.0 licence: you can use, change and share it, and anyone distributing a modified version must keep it open. No ads, subscriptions or accounts. RoomCurve sends no data to anyone: it only checks GitHub for updates (can be turned off).</span></p></details>
+  <details><summary><span data-l="it">Windows dice "PC protetto da Windows" (SmartScreen)</span><span data-l="en">Windows says "Windows protected your PC" (SmartScreen)</span></summary><p><span data-l="it">L'installer non ha ancora una firma digitale: la richiesta per la firma gratuita per progetti open source (SignPath Foundation) è in corso. Fino ad allora premi "Ulteriori informazioni" e poi "Esegui comunque". L'installer viene creato solo da GitHub Actions dal codice pubblico: <a href="https://github.com/orlandinialle12/RoomCurve/blob/main/CODE_SIGNING_POLICY.md">regole della firma</a>.</span><span data-l="en">The installer has no digital signature yet: the application for free open-source signing (SignPath Foundation) is in progress. Until then click "More info" and then "Run anyway". The installer is built only by GitHub Actions from the public code: <a href="https://github.com/orlandinialle12/RoomCurve/blob/main/CODE_SIGNING_POLICY.md">code signing policy</a>.</span></p></details>
   <details><summary><span data-l="it">Il Mac dice che non può verificare lo sviluppatore</span><span data-l="en">The Mac says it cannot verify the developer</span></summary><p><span data-l="it">La prima volta fai clic destro su RoomCurve e scegli Apri, oppure Impostazioni di Sistema › Privacy e sicurezza › Apri comunque.</span><span data-l="en">The first time right-click RoomCurve and choose Open, or System Settings › Privacy &amp; Security › Open Anyway.</span></p></details>
-  <details><summary><span data-l="it">Funziona con VLC, Netflix, YouTube?</span><span data-l="en">Does it work with VLC, Netflix, YouTube?</span></summary><p><span data-l="it">Sì: tutto l'audio del PC passa da RoomCurve. Per VLC RoomCurve ti dà anche il ritardo da impostare per avere audio e video a tempo.</span><span data-l="en">Yes: all the PC audio goes through RoomCurve. For VLC, RoomCurve also gives you the delay to set to keep audio and picture in sync.</span></p></details>
+  <details><summary><span data-l="it">Funziona con VLC, Netflix, YouTube, Kodi?</span><span data-l="en">Does it work with VLC, Netflix, YouTube, Kodi?</span></summary><p><span data-l="it">Sì: tutto l'audio del PC passa da RoomCurve. Per il labiale ti dice il ritardo da impostare nel lettore.</span><span data-l="en">Yes: all the PC audio goes through RoomCurve. For lip-sync it tells you the delay to set in the player.</span></p></details>
+  <details><summary><span data-l="it">Va bene anche per uno studio o uno stereo sulla scrivania?</span><span data-l="en">Is it fine for a studio or a desk stereo?</span></summary><p><span data-l="it">Sì: c'è una disposizione "scrivania/studio" a campo vicino e puoi correggere solo i bassi.</span><span data-l="en">Yes: there is a near-field "desk/studio" layout and you can correct the bass only.</span></p></details>
   <details><summary><span data-l="it">Devo rifare la calibrazione dopo un aggiornamento?</span><span data-l="en">Do I need to recalibrate after an update?</span></summary><p><span data-l="it">No. RoomCurve si aggiorna da solo e le calibrazioni restano.</span><span data-l="en">No. RoomCurve updates itself and your calibrations stay.</span></p></details>
   <details><summary><span data-l="it">Qualcosa non va: a chi chiedo?</span><span data-l="en">Something is wrong: who do I ask?</span></summary><p><span data-l="it">Apri una segnalazione su <a href="https://github.com/orlandinialle12/RoomCurve/issues">GitHub</a> e allega il pacchetto per l'aiuto (Opzioni › Prepara il pacchetto per l'aiuto).</span><span data-l="en">Open an issue on <a href="https://github.com/orlandinialle12/RoomCurve/issues">GitHub</a> and attach the help package (Options › Make the help package).</span></p></details>
 </div></section>
 
+<section id="link"><div class="wrap">
+  <h2><span data-l="it">Link utili</span><span data-l="en">Useful links</span></h2>
+  <div class="links2">
+    <div class="card"><h3>GitHub</h3><a href="https://github.com/orlandinialle12/RoomCurve"><span data-l="it">Codice sorgente</span><span data-l="en">Source code</span></a><a href="https://github.com/orlandinialle12/RoomCurve/releases"><span data-l="it">Versioni e download</span><span data-l="en">Releases and downloads</span></a><a href="https://github.com/orlandinialle12/RoomCurve/issues"><span data-l="it">Segnalazioni e richieste</span><span data-l="en">Issues and requests</span></a><a href="https://github.com/orlandinialle12/RoomCurve/blob/main/LICENSE.txt"><span data-l="it">Licenza GPL-3.0</span><span data-l="en">GPL-3.0 licence</span></a></div>
+    <div class="card"><h3><span data-l="it">Guide</span><span data-l="en">Guides</span></h3><a href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/Manuale%20RoomCurve.pdf">Manuale (italiano, PDF)</a><a href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/RoomCurve%20Manual.pdf">Manual (English, PDF)</a><a href="#domande"><span data-l="it">Domande frequenti</span><span data-l="en">FAQ</span></a><a href="https://github.com/orlandinialle12/RoomCurve/blob/main/CODE_SIGNING_POLICY.md"><span data-l="it">Firma e privacy</span><span data-l="en">Signing and privacy</span></a></div>
+    <div class="card"><h3><span data-l="it">Discussioni e pareri</span><span data-l="en">Discussion and feedback</span></h3><a href="https://www.audiosciencereview.com/forum/index.php?threads/roomcurve-free-open-source-multi-point-room-correction-peq-fir-mixed-phase-mimo-bass-feedback-welcome.74870/">Audio Science Review</a><a href="https://www.diyaudio.com/community/threads/roomcurve-free-open-source-room-correction-for-windows-fir-peq-multi-point-up-to-7-1-testers-wanted.446683/">diyAudio</a><a href="https://www.avsforum.com/threads/roomcurve-free-multi-point-room-correction-for-pc-home-theaters-2-0-to-7-1-x-curve-fir-mimo-bass.3358959/">AVS Forum</a><a href="https://www.avmagazine.it/forum/threads/roomcurve-correzione-acustica-gratuita-per-home-theater-su-pc-multipunto-curva-x-fir-anche-per-studi-di-registrazione.345203/">AV Magazine (italiano)</a></div>
+  </div>
+</div></section>
+
 <section class="cta"><div class="wrap">
   <h2><span data-l="it">Prova RoomCurve</span><span data-l="en">Try RoomCurve</span></h2>
-  <p class="sub" style="margin:0 auto 22px"><span data-l="it">Gratis, in italiano e in inglese.</span><span data-l="en">Free, in English and Italian.</span></p>
+  <p class="sub" style="margin:0 auto 22px"><span data-l="it">Gratis e open source, per Windows, macOS e Linux, in italiano e in inglese.</span><span data-l="en">Free and open source, for Windows, macOS and Linux, in English and Italian.</span></p>
   <div class="dl"><a class="btn" id="dlMain2" href="https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe"><span id="dlTxt2">Scarica per Windows</span></a><a class="btn sec" href="https://github.com/orlandinialle12/RoomCurve/releases/latest"><span data-l="it">Tutte le versioni</span><span data-l="en">All downloads</span></a></div>
 </div></section>
 </main>
 
 <footer><div class="wrap">
-  <span>RoomCurve · GPL-3.0</span>
+  <span>RoomCurve <span id="ver2">3.6.2</span> · GPL-3.0</span>
   <a href="https://github.com/orlandinialle12/RoomCurve">GitHub</a>
   <a href="https://github.com/orlandinialle12/RoomCurve/issues"><span data-l="it">Segnalazioni</span><span data-l="en">Issues</span></a>
   <a href="https://github.com/orlandinialle12/RoomCurve/raw/main/docs/Manuale%20RoomCurve.pdf">Manuale</a>
@@ -203,8 +304,18 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
   let l='en';try{l=localStorage.getItem('rc-site-lang')||((navigator.language||'').startsWith('it')?'it':'en')}catch(e){}
   document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>set(b.dataset.set)));
   set(l);
+  // versione attuale da GitHub
+  fetch('https://api.github.com/repos/orlandinialle12/RoomCurve/releases/latest').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tag_name){const v=j.tag_name.replace(/^v/,'');['ver','ver2'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=v})}}).catch(()=>{});
+  // carosello
+  const tr=document.getElementById('track'),dots=[...document.querySelectorAll('#dots i')],n=dots.length;
+  const idx=()=>Math.round(tr.scrollLeft/tr.clientWidth);
+  const mark=()=>{const i=idx();dots.forEach((d,j)=>d.classList.toggle('on',j===i))};
+  const go=i=>tr.scrollTo({left:((i+n)%n)*tr.clientWidth});
+  tr.addEventListener('scroll',()=>requestAnimationFrame(mark),{passive:true});
+  document.getElementById('prev').onclick=()=>go(idx()-1);document.getElementById('next').onclick=()=>go(idx()+1);
+  dots.forEach((d,i)=>d.addEventListener('click',()=>go(i)));mark();
   // le immagini si aprono grandi con un clic
-  document.querySelectorAll('.shot img').forEach(i=>i.addEventListener('click',()=>window.open(i.src,'_blank')));
+  document.querySelectorAll('.shot img,.car img').forEach(i=>i.addEventListener('click',()=>window.open(i.src,'_blank')));
 })();
 </script>
 </body>
