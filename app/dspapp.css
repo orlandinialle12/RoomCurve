@@ -53,7 +53,7 @@ button.ok-b{border-color:color-mix(in srgb,var(--ok) 60%,transparent);color:var(
 .grpb.cur{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 16%,var(--p2))}
 .leg .sw{vertical-align:middle;margin-right:4px}
 .slots{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-.slotrow{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
+.slotrow{display:grid;grid-template-columns:max-content minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
 .slotrow span{overflow:hidden;text-overflow:ellipsis}.slotrow small{display:block;color:var(--mu)}
 .slotrow.cur b{color:var(--ok)}
 .next{font-size:clamp(17px,1.8vw,22px)}.next small{margin-top:6px}

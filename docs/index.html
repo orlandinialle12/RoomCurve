@@ -39,18 +39,19 @@ nav.links a{color:var(--mu);text-decoration:none}nav.links a:hover{color:var(--i
 .btn:hover{filter:brightness(1.08)}
 .btn.sec{background:var(--p2);color:var(--ink);font-weight:600;border:1px solid var(--ln)}
 .btn small{font-weight:500;opacity:.8;font-size:13px}
-.other{margin-top:14px;font-size:14px;color:var(--mu)}
-.other a{margin-right:12px;white-space:nowrap}
+.other{margin-top:16px;font-size:14px;color:var(--mu);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.other a{white-space:nowrap;text-decoration:none;background:var(--p);border:1px solid var(--ln);border-radius:8px;padding:6px 10px;color:#c7cfd8}.other a:hover{border-color:var(--blue);color:var(--ink)}
+.other>span{flex-basis:100%}
 .badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .badges span{font-size:13px;padding:5px 10px;border-radius:20px;background:var(--p);border:1px solid var(--ln);color:#c7cfd8}
 .vid{border-radius:14px;overflow:hidden;border:1px solid var(--ln);box-shadow:0 20px 60px rgba(0,0,0,.45);background:#000;aspect-ratio:16/9}
-.vid video{width:100%;height:100%}
+.vid{position:relative}.vid video{width:100%;height:100%}.vid .play{position:absolute;inset:0;display:grid;place-items:end;padding:14px;background:transparent;border:0;cursor:pointer}.vid .play span{width:58px;height:58px;border-radius:50%;background:rgba(217,164,65,.95);display:grid;place-items:center;font-size:30px;color:#1a1205;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 section{padding:56px 0;border-top:1px solid #1c2129}
 section h2{font-size:clamp(26px,3.4vw,34px);margin:0 0 10px;letter-spacing:-.3px}
 section p.sub{color:var(--mu);margin:0 0 30px;max-width:44em}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;counter-reset:s}
 @media(max-width:900px){.steps{grid-template-columns:1fr 1fr}}@media(max-width:520px){.steps{grid-template-columns:1fr}}
-.step{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:18px}
+.step{display:flex;flex-direction:column;height:100%;background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:18px}
 .step::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--cue);color:#1a1205;font-weight:700;margin-bottom:10px}
 .step h3{margin:0 0 6px;font-size:18px}.step p{margin:0;color:#c7cfd8;font-size:15px}
 .feat{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:center;margin:0 0 54px}
@@ -183,7 +184,7 @@ ul.lim{color:#c7cfd8;padding-left:20px;margin:18px 0 0}ul.lim li{margin:6px 0}
     <div class="step"><h3><span data-l="it">Scegli la curva</span><span data-l="en">Pick the curve</span></h3><p><span data-l="it">RoomCurve calcola i filtri e ti mostra il risultato previsto. Lo salvi in uno dei 4 slot.</span><span data-l="en">RoomCurve calculates the filters and shows the predicted result. You save it in one of 4 slots.</span></p></div>
     <div class="step"><h3><span data-l="it">Verifica e ascolta</span><span data-l="en">Check and listen</span></h3><p><span data-l="it">Una misura attraverso la correzione mostra il risultato vero. Poi Prima/Dopo allo stesso volume.</span><span data-l="en">A measurement through the correction shows the real result. Then Before/After at the same loudness.</span></p></div>
   </div>
-  <div class="vidw"><div class="vid"><video controls preload="none" poster="img/poster.jpg" playsinline><source src="video/roomcurve-intro.mp4" type="video/mp4"></video></div></div>
+  <div class="vidw"><div class="vid"><video id="vid" preload="none" poster="img/poster.jpg" playsinline><source src="video/roomcurve-intro.mp4" type="video/mp4"></video><button class="play" id="play" aria-label="Play"><span>▶</span></button></div></div>
 </div></section>
 
 <section id="funzioni"><div class="wrap">
@@ -248,11 +249,14 @@ ul.lim{color:#c7cfd8;padding-left:20px;margin:18px 0 0}ul.lim li{margin:6px 0}
     <div class="card"><h3>macOS</h3><ul><li><span data-l="it">BlackHole 16ch (gratis)</span><span data-l="en">BlackHole 16ch (free)</span></li><li>CamillaDSP 4</li><li><span data-l="it">Mac Apple Silicon o Intel</span><span data-l="en">Apple Silicon or Intel Mac</span></li></ul></div>
     <div class="card"><h3>Linux</h3><ul><li>PipeWire / PulseAudio</li><li>CamillaDSP 4</li><li>AppImage <span data-l="it">o</span><span data-l="en">or</span> .deb</li></ul></div>
   </div>
+  <p class="sub" style="margin-top:18px"><span data-l="it"><b>Microfono:</b> meglio un microfono di misura con il suo file di calibrazione (per esempio miniDSP UMIK-1). Si può usare anche un microfono senza file, con cautela: livelli, ritardi e bassi restano utili, gli alti no. Senza microfono c'è la modalità che stima ritardi e incroci dalla pianta della stanza. <a href="#microfoni">Dettagli</a>.</span><span data-l="en"><b>Microphone:</b> a measurement mic with its calibration file is best (for example a miniDSP UMIK-1). A mic without a file can be used with care: levels, delays and bass are still useful, treble is not. Without a microphone there is a mode that estimates delays and crossovers from the room plan. <a href="#microfoni">Details</a>.</span></p>
 </div></section>
 
 <section id="domande"><div class="wrap">
   <h2><span data-l="it">Domande</span><span data-l="en">FAQ</span></h2>
   <details><summary><span data-l="it">È davvero gratis?</span><span data-l="en">Is it really free?</span></summary><p><span data-l="it">Sì, gratis e open source con licenza GPL-3.0: puoi usarlo, modificarlo e condividerlo, e chi ne distribuisce una versione modificata deve lasciarla aperta. Niente pubblicità, abbonamenti o account. RoomCurve non invia dati a nessuno: controlla solo GitHub per gli aggiornamenti (si può spegnere).</span><span data-l="en">Yes, free and open source under the GPL-3.0 licence: you can use, change and share it, and anyone distributing a modified version must keep it open. No ads, subscriptions or accounts. RoomCurve sends no data to anyone: it only checks GitHub for updates (can be turned off).</span></p></details>
+  <details><summary><span data-l="it">Serve per forza un microfono?</span><span data-l="en">Do I need a microphone?</span></summary><p><span data-l="it">No, ma con il microfono il risultato è molto migliore. Senza microfono RoomCurve imposta ritardi, livelli stimati e incroci dalla pianta della stanza, senza equalizzazione. Con un microfono senza file di calibrazione conviene correggere solo i bassi.</span><span data-l="en">No, but with a microphone the result is much better. Without one RoomCurve sets delays, estimated levels and crossovers from the room plan, with no EQ. With a mic that has no calibration file, correct the bass only.</span></p></details>
+  <details><summary><span data-l="it">Che versione è quella attuale?</span><span data-l="en">Which version is current?</span></summary><p><span data-l="it">Quella scritta in alto nella pagina, letta direttamente da GitHub. Il programma si aggiorna da solo; tutte le novità sono nelle <a href="https://github.com/orlandinialle12/RoomCurve/releases">note di versione</a>.</span><span data-l="en">The one shown at the top of this page, read directly from GitHub. The program updates itself; all changes are in the <a href="https://github.com/orlandinialle12/RoomCurve/releases">release notes</a>.</span></p></details>
   <details><summary><span data-l="it">Windows dice "PC protetto da Windows" (SmartScreen)</span><span data-l="en">Windows says "Windows protected your PC" (SmartScreen)</span></summary><p><span data-l="it">L'installer non ha ancora una firma digitale: la richiesta per la firma gratuita per progetti open source (SignPath Foundation) è in corso. Fino ad allora premi "Ulteriori informazioni" e poi "Esegui comunque". L'installer viene creato solo da GitHub Actions dal codice pubblico: <a href="https://github.com/orlandinialle12/RoomCurve/blob/main/CODE_SIGNING_POLICY.md">regole della firma</a>.</span><span data-l="en">The installer has no digital signature yet: the application for free open-source signing (SignPath Foundation) is in progress. Until then click "More info" and then "Run anyway". The installer is built only by GitHub Actions from the public code: <a href="https://github.com/orlandinialle12/RoomCurve/blob/main/CODE_SIGNING_POLICY.md">code signing policy</a>.</span></p></details>
   <details><summary><span data-l="it">Il Mac dice che non può verificare lo sviluppatore</span><span data-l="en">The Mac says it cannot verify the developer</span></summary><p><span data-l="it">La prima volta fai clic destro su RoomCurve e scegli Apri, oppure Impostazioni di Sistema › Privacy e sicurezza › Apri comunque.</span><span data-l="en">The first time right-click RoomCurve and choose Open, or System Settings › Privacy &amp; Security › Open Anyway.</span></p></details>
   <details><summary><span data-l="it">Funziona con VLC, Netflix, YouTube, Kodi?</span><span data-l="en">Does it work with VLC, Netflix, YouTube, Kodi?</span></summary><p><span data-l="it">Sì: tutto l'audio del PC passa da RoomCurve. Per il labiale ti dice il ritardo da impostare nel lettore.</span><span data-l="en">Yes: all the PC audio goes through RoomCurve. For lip-sync it tells you the delay to set in the player.</span></p></details>
@@ -306,6 +310,7 @@ ul.lim{color:#c7cfd8;padding-left:20px;margin:18px 0 0}ul.lim li{margin:6px 0}
   set(l);
   // versione attuale da GitHub
   fetch('https://api.github.com/repos/orlandinialle12/RoomCurve/releases/latest').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tag_name){const v=j.tag_name.replace(/^v/,'');['ver','ver2'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=v})}}).catch(()=>{});
+  const pb=document.getElementById('play'),vd=document.getElementById('vid');if(pb)pb.onclick=()=>{pb.remove();vd.controls=true;vd.play()};
   // carosello
   const tr=document.getElementById('track'),dots=[...document.querySelectorAll('#dots i')],n=dots.length;
   const idx=()=>Math.round(tr.scrollLeft/tr.clientWidth);

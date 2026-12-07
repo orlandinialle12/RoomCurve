@@ -268,7 +268,7 @@ function renderStatus(){if(!D)return;remotePush();queueMicrotask(()=>document.qu
  const m=E.m,st=E.st;
  $('#eInfo').innerHTML=r&&st?[
   ['Ingresso',st.input.ch+' canali · '+st.input.rate+' Hz'],['Uscita',st.output.ch+' canali · '+st.output.rate+' Hz'],...(st.output.mode?[['Collegamento',({exclusive:'WASAPI esclusivo',asio:'ASIO',shared:'WASAPI condiviso'})[st.output.mode]||st.output.mode],['Formato',st.output.format||'—']]:[]),
-  ['Ritardo aggiunto',vlcMs()!=null?vlcMs()+' ms · nel lettore anticipa l\'audio di '+vlcMs()+' ms':'—'],...(camMode()?[['CamillaDSP',m?String(m.adj):'—'],['Campioni tagliati',m?String(m.under):'—']]:[['Deriva orologi',m?m.adj+' ppm':'—'],['Interruzioni',m?String(m.under):'—']]),
+  ['Ritardo aggiunto',vlcMs()!=null?vlcMs()+' ms · nel lettore anticipa l\'audio di '+vlcMs()+' ms':'—'],...(camMode()?[['CamillaDSP',m&&m.adj!=null?String(m.adj):'—'],['Campioni tagliati',m&&m.under!=null?String(m.under):'—']]:[['Deriva orologi',m&&m.adj!=null?m.adj+' ppm':'—'],['Interruzioni',m&&m.under!=null?String(m.under):'—']]),
   ['Stereo → 5.1',E.up?'attivo':'no']].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join(''):'<dt>Stato</dt><dd>fermo</dd>'}
 // manopola come sui processori cinema: 7.0 = livello di riferimento tarato con il microfono
 const faderTxt=()=>D.ref&&D.ref.vol!=null&&D.showFader!==false?window.CinemaCal.faderOf(D.vol-D.ref.vol).toFixed(1):'';
