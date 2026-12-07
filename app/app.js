@@ -55,7 +55,10 @@ const coef=(t,f,q,g,fs)=>DSP.biquadCoefs(t,f,q,g||0,fs);
 const PROFILES=[['film','Film'],['music','Musica'],['night','Notte']];
 // bassi e alti "a gusto": due filtri a mensola su tutti i canali (gli alti non sul sub), sopra la calibrazione
 function profiled(p){if(E.plain)return{...p,night:false};const f=D.profile||'film',T=D.tone[f]||{};const q={...p,night:f==='night',dialog:(+p.dialog||0)+(+T.d||0)};if(f==='music')q.upmix='off';
- if(+T.b||+T.t)q.ch=p.ch.map((c,k)=>{const add=[];if(+T.b)add.push({type:'lowshelf',f:120,q:0.7,g:+T.b,on:true});if(+T.t&&k!==3)add.push({type:'highshelf',f:6000,q:0.7,g:+T.t,on:true});return{...c,peq:[...(c.peq||[]),...add]}});
+ if(+T.b||+T.t)q.ch=p.ch.map((c,k)=>{const add=[];if(+T.b)add.push({type:'lowshelf',f:120,q:0.7,g:+T.b,on:true});if(+T.t&&k!==3)add.push({type:'highshelf',f:3500,q:0.7,g:+T.t,on:true});return{...c,peq:[...(c.peq||[]),...add]}});
+ // dialoghi: più volume al centrale e più "presenza" (2,5 kHz) sul centrale e sulle frontali, così si sentono anche con i film in stereo
+ // (in stereo il centrale non suona: alzarlo da solo non cambierebbe niente)
+ if(+T.d)q.ch=(q.ch||p.ch).map((c,k)=>[0,1,2].includes(k)?{...c,peq:[...(c.peq||[]),{type:'peaking',f:2500,q:0.9,g:+T.d*(k===2?0.5:0.6),on:true}]}:c);
  return q}
 // Prima/Dopo alla pari: senza correzione il volume scende di quanto la correzione abbassa in media le casse, così si confronta il suono e non il volume
 function abOff(){if(D.dsp.on)return 0;const p=curPreset(),L=chList().filter(k=>k!==3);if(!L.length)return 0;
@@ -267,7 +270,8 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.3.0':['<b>Calibra più corta</b>: niente più passo Collegamenti. Il controllo dei cavi si fa da solo con le prime due misure, e con il pulsante «Basta così» puoi finire anche senza misurare tutti i punti.',
+const NEWS={'3.3.1':['<b>Profili</b>: «Alti» ora agisce da 3,5 kHz in su (si sente di più) e «Dialoghi» alza anche la presenza della voce sulle frontali, così funziona anche con i film in stereo. Sistemata la scritta «Volume» in alto che si sovrapponeva al pulsante Prima/Dopo.'],
+ '3.3.0':['<b>Calibra più corta</b>: niente più passo Collegamenti. Il controllo dei cavi si fa da solo con le prime due misure, e con il pulsante «Basta così» puoi finire anche senza misurare tutti i punti.',
  '<b>Modalità cinema tolta</b>: RoomCurve è pensato per casa, hi-fi e studi di registrazione.',
  '<b>Incroci scelti da soli</b>: per ogni gruppo di casse RoomCurve prova tutte le frequenze (60–150 Hz) e consiglia quella con i bassi più uguali tra i posti e più lisci.',
  '<b>Filtri MIMO dei bassi</b>: con i bassi attivi, ogni cassa di supporto riceve un filtro FIR calcolato su tutti i punti; si tiene solo se rende i bassi più uguali e lisci.',
