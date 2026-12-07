@@ -233,5 +233,16 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   ok(CAL.TARGETS.harman && CAL.TARGETS.tilt && CAL.TARGETS.music && CAL.target('harman', null, 20) > CAL.target('harman', null, 10000), 'curve da casa: bassi su, alti giù');
 }
 
+console.log('3.6: QR, decadimento, risonanze');
+{
+  const Q = require('../app/qr.js'), CAL = require('../app/calmath.js');
+  const M = Q.encode('http://192.168.1.23:8780/?k=k7m2p9xq'); ok(M.length === 29 && M.every(r => r.length === 29), 'QR versione 3 per il link del telecomando');
+  ok(M[0][0] && M[0][6] && !M[1][1] && M[2][2], 'QR: quadrato di posizione in alto a sinistra');
+  const fs = 48000, ir = new Float64Array(fs); for (let i = 101; i < fs; i++) { const t = i / fs; ir[i] = Math.exp(-t * 8) * Math.sin(2 * Math.PI * 43 * t) * .3 + Math.exp(-t * 60) * Math.sin(2 * Math.PI * 120 * t) * .3; } ir[100] = 1;
+  const w = CAL.waterfall(ir, fs), at = (s, f) => s.db[w.f.findIndex(x => x >= f)];
+  ok(at(w.slices[5], 43) - at(w.slices[5], 120) > 20, 'decadimento: la risonanza lunga (43 Hz) resta più alta di quella corta (120 Hz)');
+  const md = CAL.roomModes(5, 4, 2.7, 200); ok(Math.abs(md[0].f - 34.3) < 0.1 && md[0].dim === 'lunghezza', 'risonanze: 343/(2·5 m) = 34,3 Hz');
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

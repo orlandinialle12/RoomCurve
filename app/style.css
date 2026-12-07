@@ -398,3 +398,18 @@ details.gd summary{cursor:pointer;font-weight:600;font-size:14px}details.gd ol{m
 @media(min-width:761px){.side{position:sticky;top:0;height:100vh;min-height:0;align-self:start;overflow-y:auto}}
 
 [data-ml],[data-r].rd{white-space:pre-line;line-height:1.25}
+/* 3.6: barra in alto compatta: le 4 voci a sinistra in 2 righe, nomi lunghi accorciati (il nome intero al passaggio del mouse) */
+.top .info{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:1px 8px;font-size:12px;line-height:1.3;align-self:center;max-height:40px}
+.top .info dd{max-width:16em}
+/* etichetta «Calibrazione» sopra il menu, dentro il riquadro: non tocca mai il testo */
+.slotq{flex-direction:column;align-items:stretch;justify-content:center;gap:0;padding:2px 6px 3px 10px;min-width:180px}
+.slotq span{font-size:10px;line-height:1.1;letter-spacing:.3px;text-transform:uppercase}
+.slotq select{height:20px;min-height:20px;line-height:20px;padding:0 18px 0 0;background-color:transparent;font-size:13px;border-radius:0;text-overflow:ellipsis}
+.slotq select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+
+.top{grid-template-columns:minmax(0,1fr) auto auto auto auto auto auto}
+.swapb{height:40px;min-height:40px;width:40px;padding:0;border:1px solid rgba(255,255,255,.08);border-radius:10px;font-size:18px}
+@media(min-width:761px) and (max-width:1260px){.swapb{grid-area:1/3;justify-self:end}.slotq{grid-area:1/4}.fader{grid-area:1/5}.top{grid-template-columns:minmax(0,1fr) auto auto auto auto}.prof{grid-area:2/1/3/4}.ab{grid-area:2/4/3/6}}
+/* spia di saturazione sopra ogni barra */
+.met .ch{position:relative}.clip{display:block;width:8px;height:8px;border-radius:50%;margin:0 auto 4px;background:#2b313b;cursor:pointer}
+.clip.on{background:var(--red);box-shadow:0 0 6px var(--red)}

@@ -1,5 +1,5 @@
 /* RoomCurve - stile aggiuntivo */
-.top .info{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0;font-size:12px}
+.top .info{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:1px 8px;margin:0;font-size:12px;line-height:1.3;align-self:center;max-height:40px}
 .top .info dt{color:var(--mu)}.top .info dd{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .panel select{width:100%}
 .guide ol{padding-left:20px;line-height:1.6}
@@ -140,3 +140,32 @@ input.vert{writing-mode:vertical-lr;direction:rtl;width:30px;height:100%;flex:0 
 .mbar.big s{border-left:2px solid var(--ok);border-right:2px solid var(--ok);border-top:0;border-bottom:0;opacity:.9}
 .vmeter s,.vmeter.big s{left:0;right:0;top:25.7%;height:38.6%;width:auto;border:0;border-top:2px solid var(--ok);border-bottom:2px solid var(--ok);opacity:.9}
 .tc.bad,.rd.bad{color:var(--red)}
+.lfehint{display:block;font-size:11px;color:var(--mu)}
+.dsct input::placeholder{color:#7d8792}
+.cbadges{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.cb{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;font-size:12.5px;border:1px solid var(--ln);background:var(--p2)}
+.cb b{font-family:"IBM Plex Mono",monospace}.cb.ok{border-color:color-mix(in srgb,var(--ok) 55%,transparent);color:#9be3c0}
+.cb.warn{border-color:color-mix(in srgb,var(--cue) 60%,transparent);color:#ffd99a}.cb.bad{border-color:color-mix(in srgb,var(--red) 70%,transparent);color:#ffb3ad}
+.noisel{margin:10px 0 0;font-size:13px}.noisel.ok{color:#9be3c0}.noisel.warn{color:#ffd99a}.noisel.bad{color:#ffb3ad}
+
+/* scelta: con o senza microfono */
+.ways{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.way{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px 14px;border:1px solid var(--ln);border-radius:10px;background:var(--p);min-height:0;height:auto}
+.way b{font-size:15px}.way span{font-size:12.5px;color:var(--mu);font-weight:400}.way.cur{border-color:var(--cue);background:color-mix(in srgb,var(--cue) 8%,var(--p))}
+button.way:hover{border-color:var(--blue)}
+@media(max-width:760px){.ways{grid-template-columns:1fr}}
+/* modalità senza microfono */
+.geohead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.geog{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}@media(max-width:1100px){.geog{grid-template-columns:1fr}}
+.gplan{width:100%;max-height:520px;display:block;touch-action:none;user-select:none}
+.groom{fill:#1b1f26;stroke:#6b7480;stroke-width:2}.gscreen{fill:#c2cad3}.glab{fill:#98a2ae;font-size:12px}
+.garc{fill:color-mix(in srgb,var(--ok) 12%,transparent);stroke:color-mix(in srgb,var(--ok) 40%,transparent);stroke-width:1}
+.gray{stroke:#3a414c;stroke-dasharray:3 4}
+.gspk{cursor:grab}.gspk circle{fill:var(--blue);stroke:#0b1520;stroke-width:2}.gspk text{fill:#07131f;font:600 11px system-ui;pointer-events:none}
+.gspk.sub circle{fill:#9b8fe0}.gspk.off circle{fill:var(--cue)}.gspk:focus-visible circle,.gseat:focus-visible circle{stroke:#fff;stroke-width:3}
+.gseat{cursor:grab}.gseat circle{fill:#f3f4f6;stroke:#0b1520;stroke-width:2}
+.gtab{width:100%;border-collapse:collapse;font-size:13px}.gtab th{text-align:left;color:var(--mu);font-weight:500;padding:4px 6px}.gtab td{padding:4px 6px;border-top:1px solid var(--ln)}
+.gtab input{width:90px;min-height:30px;height:30px}.gtab td.warn{color:#ffd99a}.gtab td.ok{color:#9be3c0}.gtab small{color:var(--mu)}
+.gmodes{display:flex;flex-wrap:wrap;gap:6px}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.decsel select{width:auto;min-width:120px}

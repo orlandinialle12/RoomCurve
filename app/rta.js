@@ -197,13 +197,15 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
   <label class="chk"><input type="checkbox" data-r="hold"${st.hold?' checked':''}> Mantieni i picchi</label>
   <div class="row"><button class="sm" data-r="noise"${st.noiseRun?' disabled':''}>${st.noiseRun?'Ascolto il silenzio…':'Misura il rumore di fondo'}</button>${st.noise?'<button class="sm" data-r="noisex">Togli</button>':''}</div>
   <div class="row"><button class="sm" data-r="mem">Memorizza</button>${st.mem?'<button class="sm" data-r="memx">Cancella memoria</button>':''}<button class="sm" data-r="reset">Azzera media</button></div></div>
- <div class="panel"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'Microfono predefinito di Windows')}</option></select>
+ <div class="panel"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'— scegli il microfono di misura —')}</option></select><p class="note" id="rtMicNote"></p>
   <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa l\'UMIK-1 con il suo file (Calibra › Microfoni).'}</p>
   <label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl">
   <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>${pinkPanel()}`;
  requestAnimationFrame(draw);fillMics();sigNote()}
 async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
- const cur=micId(),cm=calMic();sel.innerHTML=`<option value=""${cur?'':' selected'}>Microfono predefinito di Windows</option>`+d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('')}
+ const cur=micId(),cm=calMic();sel.innerHTML=`<option value=""${cur?'':' selected'}>— scegli il microfono di misura —</option>`+d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('');
+ // stesso microfono e stesso file di Calibra: lo stato si vede anche qui
+ const nt=document.getElementById('rtMicNote');if(nt){nt.className='note'+(cur&&cm.pts?' good':' bad');nt.textContent=!cur?'Nessun microfono di misura scelto: sceglilo qui o in Calibra › Microfono (vale per tutti e due).':cm.pts?'File di calibrazione caricato: '+(cm.file||'ok')+'.':'Senza file di calibrazione: le letture non sono corrette. Caricalo in Calibra › Microfono.'}}
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#rtaView'))return;const a=t.dataset.r;
  if(a==='ch'){const k=t.dataset.k==='mic'?null:+t.dataset.k;if(st.on&&st.ch===k){stop();return}start(k)}

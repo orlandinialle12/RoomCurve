@@ -173,6 +173,11 @@ ipcMain.handle('cfg-save', (e, s) => {
 });
 ipcMain.handle('blob-save', (e, name, text) => { try { const d = path.join(userDir(), 'dati'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, path.basename(name)), text); return true; } catch (err) { return false; } });
 ipcMain.handle('blob-load', (e, name) => { try { return fs.readFileSync(path.join(userDir(), 'dati', path.basename(name)), 'utf8'); } catch (err) { return null; } });
+ipcMain.handle('image-save', async (e, name, dataUrl) => {
+  const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m) return false;
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('pictures'), path.basename(name)), filters: [{ name: 'PNG', extensions: ['png'] }] });
+  if (r.canceled || !r.filePath) return false; fs.writeFileSync(r.filePath, Buffer.from(m[1], 'base64')); return r.filePath;
+});
 ipcMain.handle('text-save', async (e, name, text) => {
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), name) });
   if (r.canceled || !r.filePath) return false;
@@ -294,7 +299,7 @@ function remoteStart(port, key) {
     if (u.pathname === '/') { r.writeHead(200, { ...hdr, 'Content-Type': 'text/html; charset=utf-8' }); return r.end(page); }
     if (u.pathname === '/api') {
       const c = u.searchParams.get('c');
-      if (c && ['vol', 'volset', 'mute', 'ab', 'prof', 'preset', 'loud'].includes(c)) send('remote', { c, v: String(u.searchParams.get('v') || '').slice(0, 40) });
+      if (c && ['vol', 'volset', 'mute', 'ab', 'prof', 'preset', 'loud', 'swap'].includes(c)) send('remote', { c, v: String(u.searchParams.get('v') || '').slice(0, 40) });
       return setTimeout(() => { r.writeHead(200, { ...hdr, 'Content-Type': 'application/json' }); r.end(JSON.stringify(remState)); }, c ? 300 : 0);
     }
     r.writeHead(404); r.end();

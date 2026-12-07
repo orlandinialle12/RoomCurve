@@ -795,7 +795,26 @@
   // livello in dB SPL dal livello del microfono (dBFS RMS, seno a fondo scala = −3 dB) e dal "Sens Factor" del file di calibrazione
   function splOf(rmsDbfs, sens) { return rmsDbfs - sens + 94; }
 
-  const api = { bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  // decadimento dei bassi (come una "cascata"): spettro di finestre che partono sempre più tardi nella risposta all'impulso
+  function waterfall(ir, fs, o) {
+    o = o || {}; const fmax = o.fmax || 300, n = o.slices || 10, step = o.step || 0.03, win = o.win || 0.3;
+    let pk = 0; for (let i = 1; i < ir.length; i++) if (Math.abs(ir[i]) > Math.abs(ir[pk])) pk = i;
+    const st0 = Math.max(0, pk - Math.round(0.002 * fs)), L = Math.round(win * fs), N = pow2(L * 2), df = fs / N, kmax = Math.min(N / 2, Math.ceil(fmax / df) + 1), k0 = Math.max(1, Math.floor(15 / df));
+    const f = []; for (let k = k0; k < kmax; k++) f.push(k * df);
+    const slices = []; let ref = -Infinity;
+    for (let j = 0; j < n; j++) {
+      const a = st0 + Math.round(j * step * fs), re = new Float64Array(N), im = new Float64Array(N);
+      for (let i = 0; i < L && a + i < ir.length; i++) { const w = i < L * 0.6 ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * (i - L * 0.6) / (L * 0.4)); re[i] = ir[a + i] * w; }
+      fft(re, im, false); const db = []; for (let k = k0; k < kmax; k++) db.push(10 * Math.log10(re[k] * re[k] + im[k] * im[k] + 1e-20));
+      // media su 1/6 d'ottava (in potenza): righe leggibili invece di mille punte
+      const sm = db.map((_, i) => { const fc = f[i], lo = fc / Math.pow(2, 1 / 12), hi = fc * Math.pow(2, 1 / 12); let a = 0, c = 0; for (let q = i; q >= 0 && f[q] >= lo; q--) { a += Math.pow(10, db[q] / 10); c++; } for (let q = i + 1; q < f.length && f[q] <= hi; q++) { a += Math.pow(10, db[q] / 10); c++; } return 10 * Math.log10(a / c); });
+      if (j === 0) ref = Math.max(...sm); slices.push({ t: j * step * 1000, db: sm.map(v => v - ref) });
+    }
+    return { f, slices };
+  }
+  // risonanze assiali teoriche di una stanza rettangolare (f = c / 2L · n)
+  function roomModes(L, W, H, fmax) { const c = 343, out = []; [['lunghezza', L], ['larghezza', W], ['altezza', H]].forEach(([nm, d]) => { if (!(d > 0)) return; for (let n = 1; n < 6; n++) { const fr = c / (2 * d) * n; if (fr <= (fmax || 200)) out.push({ f: Math.round(fr * 10) / 10, dim: nm, n }); } }); return out.sort((a, b) => a.f - b.f); }
+  const api = { waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -20,7 +20,7 @@ input[type=range]{width:100%;accent-color:var(--acc);height:34px}
 <div class="card"><div class="lbl" id="lVol">Volume</div>
  <div class="vol"><button class="big" data-c="vol" data-v="-1" aria-label="−">−</button><b id="vol">–</b><button class="big" data-c="vol" data-v="1" aria-label="+">+</button></div>
  <input type="range" id="vr" min="-60" max="12" step="1" aria-label="Volume" style="margin-top:10px">
- <div class="row" style="margin-top:8px"><button data-c="mute" id="bMute">Muto</button><button data-c="ab" id="bAB">Prima / Dopo</button></div></div>
+ <div class="row" style="margin-top:8px"><button data-c="mute" id="bMute">Muto</button><button data-c="ab" id="bAB">Prima / Dopo</button><button data-c="swap" id="bSwap">⇄ Slot</button></div></div>
 <div class="card"><div class="lbl" id="lProf">Profilo</div><div class="row" id="prof"></div></div>
 <div class="card"><div class="lbl" id="lPre">Preset / slot</div><div class="row" id="pre"></div></div>
 <div class="card"><label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="loud" style="width:22px;height:22px"> <span id="lLoud">Volume basso più pieno</span></label></div>
@@ -28,12 +28,12 @@ input[type=range]{width:100%;accent-color:var(--acc);height:34px}
 <script>
 const k=new URLSearchParams(location.search).get('k')||'';let S=null,busy=false,dragT=null;const $=id=>document.getElementById(id);
 const EN=/^en/i.test(navigator.language);const tx=(i,e)=>EN?e:i;
-$('lVol').textContent=tx('Volume','Volume');$('bMute').textContent=tx('Muto','Mute');$('bAB').textContent=tx('Prima / Dopo','Before / After');$('lProf').textContent=tx('Profilo','Profile');$('lPre').textContent=tx('Preset / slot','Preset / slot');$('lLoud').textContent=tx('Volume basso più pieno','Fuller sound at low volume');
+$('lVol').textContent=tx('Volume','Volume');$('bMute').textContent=tx('Muto','Mute');$('bAB').textContent=tx('Prima / Dopo','Before / After');$('bSwap').textContent=tx('⇄ Confronta slot','⇄ Compare slots');$('lProf').textContent=tx('Profilo','Profile');$('lPre').textContent=tx('Preset / slot','Preset / slot');$('lLoud').textContent=tx('Volume basso più pieno','Fuller sound at low volume');
 async function api(c,v){try{const r=await fetch('/api?k='+encodeURIComponent(k)+(c?'&c='+encodeURIComponent(c)+'&v='+encodeURIComponent(v??''):''),{cache:'no-store'});
  if(!r.ok)throw new Error(r.status===403?tx('Codice sbagliato: riapri il link da RoomCurve','Wrong code: open the link from RoomCurve again'):'HTTP '+r.status);S=await r.json();$('err').textContent='';draw()}catch(e){$('err').textContent=e.message||tx('RoomCurve non risponde','RoomCurve is not responding')}}
 function draw(){if(!S||!S.v)return;$('vol').textContent=(S.vol>0?'+':'')+S.vol.toFixed(1);if(!dragT&&document.activeElement!==$('vr'))$('vr').value=S.vol;
  $('st').textContent=S.running?(S.dspOn?tx('correzione attiva','correction on'):tx('Prima (senza EQ)','Before (no EQ)')):tx('motore fermo','engine stopped');
- $('bMute').classList.toggle('on',!!S.mute);$('bAB').classList.toggle('on',!S.dspOn);$('loud').checked=!!S.loud;
+ $('bMute').classList.toggle('on',!!S.mute);$('vr').max=S.volMax!=null?S.volMax:12;$('bSwap').disabled=!S.canSwap;$('bAB').classList.toggle('on',!S.dspOn);$('loud').checked=!!S.loud;
  $('prof').innerHTML=S.profiles.map(([id,n])=>`<button data-c="prof" data-v="${id}" class="${id===S.profile?'on':''}">${n}</button>`).join('');
  $('pre').innerHTML=S.presets.map(([id,n])=>`<button data-c="preset" data-v="${id}" class="${id===S.preset?'on':''}">${n.replace(/[<>&]/g,'')}</button>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)api(b.dataset.c,b.dataset.v)});

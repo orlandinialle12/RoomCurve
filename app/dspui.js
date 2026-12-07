@@ -55,9 +55,9 @@ function render(){
 
  <div class="panel" style="margin-top:14px"><h3>Canali</h3>
  <div class="scroll"><table class="dsct"><thead><tr><th>Canale</th><th>Livello dB</th><th>Distanza m</th><th>Ritardo ms</th><th>Incrocio</th><th>Fase</th><th>Muto</th><th>Solo</th><th>EQ</th><th></th></tr></thead><tbody>
- ${CLs().map(k=>[p.ch[k],k]).map(([c,k])=>`<tr class="${k===sel?'sel':''}"><td><b>${A.LBL[k]}</b> <span class="note" style="margin:0">${NAMES[k].replace(/ \(.*\)/,'')}</span></td>
+ ${CLs().map(k=>[p.ch[k],k]).map(([c,k])=>`<tr class="${k===sel?'sel':''}"><td><b>${A.LBL[k]}</b> <span class="note" style="margin:0">${NAMES[k].replace(/ \(.*\)/,'')}</span>${k===3&&p.bm.on?`<small class="lfehint">livello con i +${p.bm.lfeTrim??10} dB LFE</small>`:''}</td>
  <td><input type="number" step="0.5" min="-30" max="12" value="${c.gain}" data-ch="${k}" data-f="gain" aria-label="Livello ${A.LBL[k]}"></td>
- <td><input type="number" step="0.01" min="0" max="20" value="${c.dist??''}" placeholder="—" data-ch="${k}" data-f="dist" aria-label="Distanza ${A.LBL[k]}"></td>
+ <td><input type="number" step="0.01" min="0" max="20" value="${c.dist??''}" placeholder="${c.dist==null&&+c.delay>0&&k!==3?'−'+(c.delay*0.343).toFixed(2):'—'}" title="${c.dist==null&&+c.delay>0&&k!==3?'Dalla calibrazione: '+(c.delay*0.343).toFixed(2)+' m più vicina della cassa più lontana (ritardo × 343 m/s). Scrivi la distanza vera per calcolare i ritardi da qui.':'Distanza dal punto d\'ascolto'}" data-ch="${k}" data-f="dist" aria-label="Distanza ${A.LBL[k]}"></td>
  <td><input type="number" step="0.1" min="0" max="190" value="${(+c.delay||0).toFixed(2)}" data-ch="${k}" data-f="delay" aria-label="Ritardo ${A.LBL[k]}"></td>
  <td>${k===3?'<span class="note" style="margin:0">—</span>':`<select data-ch="${k}" data-f="xo" aria-label="Incrocio ${A.LBL[k]}"${p.bm.on?'':' disabled title="Attiva la gestione dei bassi"'}><option value="g"${c.xo==null?' selected':''}>Generale (${p.bm.xover})</option>${[40,50,60,70,80,90,100,110,120,150].map(f=>`<option value="${f}"${c.xo===f?' selected':''}>${f} Hz</option>`).join('')}<option value="large"${c.xo==='large'?' selected':''}>Grande, nessun taglio</option></select>`}</td>
  <td><input type="checkbox" ${c.inv?'checked':''} data-ch="${k}" data-f="inv" aria-label="Inverti fase ${A.LBL[k]}"></td>
@@ -65,7 +65,7 @@ function render(){
  <td><input type="checkbox" ${c.solo?'checked':''} data-ch="${k}" data-f="solo" aria-label="Solo ${A.LBL[k]}"></td>
  <td><button class="sm ${k===sel?'act':''}" data-d="sel" data-k="${k}">${c.peq.length?c.peq.length+' filtri':'Modifica'}${c.geq&&c.geq.b.length?' + EQ rosa':''}</button></td>
  <td><button class="sm" data-d="noise" data-k="${k}">Prova</button></td></tr>`).join('')}</tbody></table></div>
- <p class="note">Le distanze in metri (dalla cassa al punto d'ascolto) calcolano da sole i ritardi. La calibrazione automatica compila livelli, ritardi ed EQ.</p></div>
+ <p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: quanti metri è più vicina della cassa più lontana. Il livello del sub include i dB del «Livello LFE».</p></div>
 
  <div class="panel" style="margin-top:14px"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
  <div class="fig" style="min-height:260px"><canvas id="dsGraph"></canvas></div>

@@ -84,7 +84,8 @@
      p: preset; o: {layout:'2.0'|'2.1'|'5.1'|'7.1', fs, dspOn, vol, mute, bypass, firB64:[8] (Float32 in base64 o null)} */
   const LAYOUTS = { '2.0': [0, 1], '2.1': [0, 1, 3], '5.1': [0, 1, 2, 3, 4, 5], '7.1': [0, 1, 2, 3, 4, 5, 6, 7] };
   const lr4 = (t, f, fs) => { const c = biquadCoefs(t, f, BW_DB, 0, fs); return [c, c.slice()]; };
-  function matrices(n7, lay) {
+  // upStyle: 'full' centrale + ambienza, 'center' solo centrale (voce davanti), 'amb' solo ambienza nei surround
+  function matrices(n7, lay, upStyle) {
     const I = () => Array.from({ length: 8 }, () => new Array(8).fill(0));
     if (lay === '2.0' || lay === '2.1') {
       // riduzione a stereo (come i lettori: centrale e surround a -3 dB sui due lati), poi tutto a -3 dB per non saturare
@@ -96,6 +97,8 @@
     if (!n7) { pass[4][6] = Math.SQRT1_2; pass[5][7] = Math.SQRT1_2; }
     const up = I(); up[0][0] = 1; up[1][1] = 1; up[2][0] = .35; up[2][1] = .35; up[4][0] = .5; up[4][1] = -.5; up[5][1] = .5; up[5][0] = -.5;
     if (n7) { up[6][0] = .35; up[6][1] = -.35; up[7][1] = .35; up[7][0] = -.35; }
+    if (upStyle === 'center') { for (const k of [4, 5, 6, 7]) up[k][0] = up[k][1] = 0; up[0][0] = up[1][1] = 0.85; }
+    else if (upStyle === 'amb') { up[2][0] = up[2][1] = 0; }
     return { pass, up };
   }
   // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]
@@ -105,7 +108,7 @@
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
     const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
-    const { pass, up } = matrices(n7, lay);
+    const { pass, up } = matrices(n7, lay, p.upStyle || 'full');
     // senza subwoofer: il canale LFE (+10 dB come da standard) va a tutte le casse, divise in modo che la somma in stanza resti giusta,
     // e le casse restano a gamma intera (niente gestione dei bassi)
     const noSub = !!p.noSub && CL.includes(3);

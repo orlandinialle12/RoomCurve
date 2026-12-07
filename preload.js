@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('cabina', {
   saveBlob: (n, t) => inv('blob-save', n, t),
   loadBlob: n => inv('blob-load', n),
   saveText: (n, t) => inv('text-save', n, t),
+  saveImage: (n, d) => inv('image-save', n, d),
   openText: exts => inv('text-open', exts),
   log: l => inv('log', l),
   openLogs: () => inv('open-logs'),

@@ -9,6 +9,7 @@
   <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Impianto</dt><dd id="iDsp">—</dd></dl>
   <div class="pill" id="pill"><span class="led" id="onair"></span><div><b id="pSt">Spento</b><span id="pSub">Correzione non attiva</span></div></div>
   <div class="prof" id="prof" role="group" aria-label="Profilo d'ascolto"></div>
+  <button class="swapb" data-a="swap" title="Passa tra le ultime due calibrazioni usate (confronto veloce)" aria-label="Confronta le ultime due calibrazioni">⇄</button>
   <label class="slotq" title="Calibrazione attiva (slot)"><span>Calibrazione</span><select id="slotSel" aria-label="Calibrazione attiva"></select></label>
   <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
   <div class="fader"><span>Volume</span><button data-a="v-dn" aria-label="Abbassa">−</button><output class="tc" id="vv">0.0 dB</output><button data-a="v-up" aria-label="Alza">+</button><button data-a="mute" id="bMute">Muto</button></div>
@@ -46,6 +47,7 @@
     <div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div>
     <label class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</label>
     <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">Converti in 5.1</button></div>
+    <div class="row" id="upStyleRow" style="margin:6px 0 0"><button class="sm" data-a="ups" data-v="full">Voce al centrale + ambienza</button><button class="sm" data-a="ups" data-v="center">Solo voce al centrale</button><button class="sm" data-a="ups" data-v="amb">Solo ambienza nei surround</button></div>
     <p class="note">"Converti in 5.1" si attiva solo quando arriva un audio stereo: i film già in 5.1/7.1 restano come sono.</p>
     <label class="lbl">Profilo d'ascolto</label>
     <div class="row" style="margin:0" id="profRow"></div>
@@ -114,6 +116,12 @@
     <div class="note" id="updBox" hidden></div>
     <label class="chk"><input type="checkbox" id="sAutoUpd"> Scarica gli aggiornamenti da solo e installali al prossimo avvio</label>
   </div>
+  <div class="panel"><h3>Ascolto</h3>
+    <label class="lbl" for="sVolMax">Volume massimo (dB)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
+    <p class="note">Il volume non supera mai questo valore, neanche dal telefono o dalla tastiera.</p>
+    <label class="chk"><input type="checkbox" id="sAbMatch"> Pareggia il volume tra Prima e Dopo</label>
+    <p class="note">Con la spunta «Prima» suona allo stesso volume medio di «Dopo» (voci e strumenti), così il confronto è onesto: senza, spesso sembra migliore solo perché è più forte.</p>
+  </div>
   <div class="panel"><h3>Telecomando dal telefono</h3>
     <label class="chk"><input type="checkbox" id="sRemote"> Comanda RoomCurve dal telefono (volume, Prima/Dopo, profili, slot)</label>
     <div id="remBox" class="note"></div>
@@ -135,6 +143,7 @@
 <script src="dspui.js"></script>
 <script src="art.js"></script>
 <script src="rew.js"></script>
+<script src="geo.js"></script>
 <script src="calui.js"></script>
 <script src="rta.js"></script>
 <script>document.getElementById("sLang").value=window.RC_LANG||"it"</script>
