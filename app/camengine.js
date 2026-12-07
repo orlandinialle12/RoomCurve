@@ -60,7 +60,18 @@
     }
     return k => names[k] ? firCache[names[k]] : null;
   }
-  async function makeConfig(c) { const o = opts(); o.firPath = await firPaths(c); return CC.build(c, o); }
+  // filtri MIMO dei bassi sulle casse di supporto e sui sub in più
+  async function supFirPaths(c) {
+    const need = [], names = {};
+    (c.Sup || []).forEach(x => { if (!x || !x.Fir) return; const n = 'mimo-' + x.Ch + '-' + hash(x.Fir) + '.wav'; names[x.Ch] = n; if (!firCache[n]) need.push({ x, n }); });
+    if (need.length) {
+      const fs = +S().rate || 48000;
+      const paths = await X.camFiles(need.map(q => ({ name: q.n, b64: toB64(CC.wavF32(fromB64(q.x.Fir), fs)) })));
+      need.forEach((q, i) => { firCache[q.n] = paths[i]; });
+    }
+    return k => names[k] ? firCache[names[k]] : null;
+  }
+  async function makeConfig(c) { const o = opts(); o.firPath = await firPaths(c); o.supFirPath = await supFirPaths(c); return CC.build(c, o); }
   async function upload() {
     if (!cfg || !want) return;
     const conf = await makeConfig(cfg);

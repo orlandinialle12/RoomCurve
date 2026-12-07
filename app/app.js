@@ -267,7 +267,13 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.2.2':['<b>Cinema</b>: punti scelti in automatico in base ai posti, numerati nel percorso più corto, punto 1 in oro, scritta SCHERMO nel 3D e avviso se file o posti non entrano nella sala.'],
+const NEWS={'3.3.0':['<b>Calibra più corta</b>: niente più passo Collegamenti. Il controllo dei cavi si fa da solo con le prime due misure, e con il pulsante «Basta così» puoi finire anche senza misurare tutti i punti.',
+ '<b>Modalità cinema tolta</b>: RoomCurve è pensato per casa, hi-fi e studi di registrazione.',
+ '<b>Incroci scelti da soli</b>: per ogni gruppo di casse RoomCurve prova tutte le frequenze (60–150 Hz) e consiglia quella con i bassi più uguali tra i posti e più lisci.',
+ '<b>Filtri MIMO dei bassi</b>: con i bassi attivi, ogni cassa di supporto riceve un filtro FIR calcolato su tutti i punti; si tiene solo se rende i bassi più uguali e lisci.',
+ '<b>Express</b>: in Misure spunta Express e, finite le misure, RoomCurve applica incroci e bassi e salva i filtri nello slot 1 da solo.',
+ '<b>Polarità</b>: avviso se una cassa sembra collegata al contrario. <b>Tre curve nuove</b>: da ascolto in casa, in discesa costante, musica.'],
+ '3.2.2':['<b>Cinema</b>: punti scelti in automatico in base ai posti, numerati nel percorso più corto, punto 1 in oro, scritta SCHERMO nel 3D e avviso se file o posti non entrano nella sala.'],
  '3.2.1':['<b>Cinema</b>: i punti di misura ora seguono la norma SMPTE RP 2096-1 e i manuali Dolby: punto 1 a 2/3 della sala appena fuori dalla linea centrale, gli altri a rombo storto intorno, mai simmetrici né sulla linea centrale, lontani da muri e schermo. 5 punti (standard), 9 o 13 per le sale grandi.'],
  '3.2.0':['<b>Cinema</b>: in Calibra › Misure scegli «Cinema» e inserisci le misure vere della sala (lunghezza, larghezza, file, posti per fila, gradini). Il programma disegna la sala con lo schermo e distribuisce i punti di misura sulla zona dei posti, con il posto di riferimento a 2/3 della sala come nella taratura dei cinema.',
  '<b>Interfaccia in inglese</b>: corretti alcuni pulsanti tradotti male (per esempio «Mi of ra» al posto di «Measure»).'],
@@ -294,7 +300,6 @@ const GART=[
  `<svg viewBox="0 0 120 60"><rect x="30" y="4" width="60" height="4" rx="2"/><rect x="26" y="12" width="10" height="10" rx="2"/><rect x="55" y="12" width="10" height="10" rx="2"/><rect x="84" y="12" width="10" height="10" rx="2"/><rect x="8" y="34" width="10" height="10" rx="2"/><rect x="102" y="34" width="10" height="10" rx="2"/><rect x="48" y="34" width="24" height="16" rx="4" class="hl"/></svg>`,
  `<svg viewBox="0 0 120 60"><path d="M60 8v34M48 56l12-14 12 14"/><rect x="55" y="4" width="10" height="20" rx="5" class="hl"/><path d="M60 0v4" class="up"/><path d="M72 20q14 0 18 14" class="dash"/><rect x="88" y="34" width="22" height="12" rx="2"/><text x="99" y="43">USB</text></svg>`,
  `<svg viewBox="0 0 120 60"><circle cx="40" cy="16" r="8"/><path d="M40 24v18M28 56l12-14 12 14"/><path d="M52 16h18" class="dash"/><rect x="74" y="8" width="8" height="16" rx="4" class="hl"/><path d="M78 24v20M70 56l8-12 8 12"/><text x="62" y="12">orecchie</text></svg>`,
- `<svg viewBox="0 0 120 60"><rect x="20" y="4" width="10" height="10" rx="2"/><rect x="90" y="4" width="10" height="10" rx="2"/><rect x="48" y="30" width="24" height="20" rx="4"/><circle cx="60" cy="36" r="4" class="ghost"/><circle cx="36" cy="36" r="5" class="hl"/><path d="M54 36H44M48 32l-5 4 5 4" class="up"/><text x="40" y="58">40 cm</text></svg>`,
  `<svg viewBox="0 0 120 60"><rect x="38" y="26" width="44" height="22" rx="5"/><g class="pts"><circle cx="60" cy="18" r="4" class="hl"/><circle cx="44" cy="18" r="4"/><circle cx="76" cy="18" r="4"/><circle cx="60" cy="8" r="4"/><circle cx="36" cy="10" r="4"/><circle cx="84" cy="10" r="4"/></g></svg>`,
  `<svg viewBox="0 0 120 60"><path d="M6 40 Q18 10 30 34 T54 26 T78 40 T102 22 T116 32" class="dash"/><path d="M6 30H116" class="hl2"/><text x="60" y="56">prima → dopo</text></svg>`];
 function renderSum(){const b=$('#sumMain');if(!b)return;const p=curPreset(),h=p.calib&&p.calib.summary&&window.__sumHtml?window.__sumHtml(p.calib.summary,p.calib):'';if(b.__h!==h){b.__h=h;b.innerHTML=h}}
@@ -303,12 +308,11 @@ const GUIDE=[['eng','Scheda audio','Scegli la scheda audio collegata all\'impian
  ['imp','Impianto','Scegli il tuo impianto (da 2.0 a 7.1) e quanti subwoofer hai.'],
  ['mic','Microfono','Collega il microfono di misura (per esempio UMIK-1), sceglilo e carica il suo file di calibrazione.'],
  ['vol','Volumi','Metti il microfono al tuo posto, all\'altezza delle orecchie, e premi <b>Regola automaticamente</b>.'],
- ['chk','Collegamenti','Controllo dei cavi: due misure brevi, una al tuo posto e una spostando il microfono di 40 cm verso sinistra.'],
- ['mis','Misure','Scegli dove ti siedi, poi misura i punti che indica il disegno, uno alla volta.'],
+ ['mis','Misure','Scegli dove ti siedi, poi misura i punti che indica il disegno, uno alla volta. Dopo i primi due punti RoomCurve controlla da solo i cavi (casse scambiate o che non suonano).'],
  ['fil','Risultato','Guarda quanto migliora, scegli la curva e salva in uno slot: la correzione parte subito.']];
 const guideOn=()=>!!D&&D.guide.on!==false;
 function curView(){const h=location.hash.replace('#','');return KEYS.includes(h)?h:'motore'}
-function guideCur(){const v=curView();if(v==='motore')return 0;if(v!=='calibrazione')return -1;return({imp:1,mic:2,vol:3,chk:4,dis:5,mis:5,fil:6,esp:6})[D.calib.step||'imp']??1}
+function guideCur(){const v=curView();if(v==='motore')return 0;if(v!=='calibrazione')return -1;return({imp:1,mic:2,vol:3,chk:4,dis:4,mis:4,fil:5,esp:5})[D.calib.step||'imp']??1}
 function guideDone(i,S){S=S||(window.__calState?window.__calState():{});return i===0?!!E.running:!!S[GUIDE[i][0]]}
 function guideGo(i){if(i<0||i>=GUIDE.length)return;const g=GUIDE[i][0];if(g==='eng'){location.hash='motore';return}
  const S=window.__calState?window.__calState():{};window.__calGo&&window.__calGo(g==='mis'?(S.some?'mis':'dis'):g)}

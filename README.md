@@ -1,6 +1,6 @@
 # RoomCurve
 
-**Free room correction for home cinemas (2.0 / 2.1 / 5.1 / 7.1): Windows, Linux and macOS.**
+**Free room correction for home theaters, hi-fi and recording studios (2.0 / 2.1 / 5.1 / 7.1): Windows, Linux and macOS.**
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
 🌐 **Website / Sito: https://orlandinialle12.github.io/RoomCurve/**
@@ -31,7 +31,6 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 - Cinema reference level: calibrated with the mic, the volume reads like a Dolby fader (7.0 = 85 dB)
 - Measured score after saving, score history, previous versions, saved target curves, room advice and speaker positions
 - Guided calibration with measurements at up to 17 listening positions
-- **Cinema mode**: enter the real auditorium (length, width, rows, seats per row, stepped rows) and RoomCurve places the measurement points as in SMPTE RP 2096-1: reference seat 2/3 of the way back, the others in an offset diamond around it, off the centre line and away from walls and screen
   (one or more mics, e.g. UMIK-1 with its calibration file)
 - Draggable target curves, including the cinema X-curve (SMPTE ST 202)
 - Correction with parametric EQ, minimum-phase FIR or mixed-phase FIR (also fixes bass timing)
@@ -112,7 +111,6 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Volume di riferimento come al cinema: tarato con il microfono, il volume si legge come la manopola Dolby (7.0 = 85 dB)
 - Voto misurato dopo il salvataggio, storico dei voti, versioni precedenti, curve salvate, consigli per la stanza e posizione delle casse
 - Calibrazione guidata, fino a 17 punti di misura, uno o più microfoni con file di calibrazione
-- **Modalità cinema**: inserisci le misure vere della sala (lunghezza, larghezza, file, posti per fila, gradini) e i punti di misura vengono messi come nella norma SMPTE RP 2096-1: posto di riferimento a 2/3 della sala, gli altri a rombo storto intorno, fuori dalla linea centrale e lontani da muri e schermo
 - Curve obiettivo trascinabili, correzione con EQ, FIR a fase minima o a fase mista
 - Livelli e ritardi automatici, incrocio per ogni cassa, allineamento del subwoofer su tutti i punti
 - Analizzatore RTA a 1/3 d'ottava come sui processori cinema, vista 3D dei punti, 4 preset

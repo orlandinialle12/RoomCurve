@@ -133,7 +133,11 @@
     xh: { name: 'Curva X con bassi da casa (+5 dB)', pts: [[20, 5], [60, 4], [150, 1], [300, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
     // come la X per sale piccole sopra i 300 Hz, con un rialzo dei bassi raccolto sotto i 100 Hz (niente "rimbombo" tra 150 e 300 Hz)
     home: { name: 'Home theater (bassi pieni, alti come la sala piccola)', pts: [[20, 4], [50, 4], [80, 3], [120, 1.5], [200, 0.3], [300, 0], [2000, 0], [10000, -3], [20000, -4.5]] },
-    flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] }
+    flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] },
+    // curve "da casa" delle ricerche sull'ascolto in ambiente: bassi più pieni e alti in leggera discesa
+    harman: { name: 'Da ascolto in casa (bassi +6 dB, alti in discesa)', pts: [[20, 6], [40, 5.8], [70, 4.8], [120, 2.8], [200, 1.2], [400, 0.4], [1000, 0], [3000, -1], [10000, -3], [20000, -5]] },
+    tilt: { name: 'In discesa costante (-1 dB per ottava)', pts: [[20, 5], [100, 2.7], [1000, 0], [10000, -3.3], [20000, -4.3]] },
+    music: { name: 'Musica (bassi +3 dB, alti quasi piatti)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [5000, 0], [10000, -1], [20000, -2]] }
   };
   const targetPts = id => (TARGETS[id] || TARGETS.x).pts.map(([f, db]) => ({ f, db }));
   // id = nome della curva, custom = punti [{f,db}] (se presenti hanno la precedenza)
@@ -361,6 +365,198 @@
     const sup = keep.map(([k, o]) => ({ ch: +k, gainDb: Math.round(20 * Math.log10(Math.abs(o.g)) * 10) / 10, inv: o.g < 0, delayMs: Math.round((o.d + own) * 10) / 10, hp: (items.find(x => x.k === +k) || {}).hp || 0 }));
     const fin = score({ own, ...Object.fromEntries(keep.map(([k, o]) => [k, { g: o.g, d: o.d + own }])) });
     return { sup, own: Math.round(own * 10) / 10, before: base, after: keep.length ? fin : base, F, decay: useT, raw: Object.entries(chosen).filter(([, o]) => o) };
+  }
+  /* ---------- ricerca dell'incrocio: per un gruppo di casse prova le frequenze e misura quanto sono uniformi i bassi
+     (cassa con passa-alto + sub con passa-basso, sommati in ogni punto) tra i posti e lungo le frequenze ----------
+     list: [{main:{re,im}, sub:{re,im}, w, mainMs, subMs}]  inv: polarità del sub */
+  function xoScore(list, xo, fs, inv) {
+    const idx = GRID.map((f, i) => i).filter(i => GRID[i] >= 25 && GRID[i] <= 250 && i % 2 === 0);
+    const H = idx.map(i => [lr4H('highpass', xo, GRID[i], fs), lr4H('lowpass', xo, GRID[i], fs)]);
+    let sdSum = 0; const curve = [];
+    idx.forEach((i, j) => {
+      const f = GRID[i], [[hr, hi], [lr, li]] = H[j]; let s1 = 0, s2 = 0, W = 0;
+      for (const it of list) {
+        const w = it.w || 1, pm = -2 * Math.PI * f * (it.mainMs || 0) / 1000, ps = -2 * Math.PI * f * (it.subMs || 0) / 1000, g = inv ? -1 : 1;
+        let mr = it.main.re[i], mi = it.main.im[i]; [mr, mi] = [mr * hr - mi * hi, mr * hi + mi * hr]; [mr, mi] = [mr * Math.cos(pm) - mi * Math.sin(pm), mr * Math.sin(pm) + mi * Math.cos(pm)];
+        let sr = it.sub.re[i], si = it.sub.im[i]; [sr, si] = [sr * lr - si * li, sr * li + si * lr]; [sr, si] = [g * (sr * Math.cos(ps) - si * Math.sin(ps)), g * (sr * Math.sin(ps) + si * Math.cos(ps))];
+        const db = 10 * Math.log10((mr + sr) ** 2 + (mi + si) ** 2 + 1e-30); s1 += w * db; s2 += w * db * db; W += w;
+      }
+      const m = s1 / W; curve.push(m); sdSum += Math.sqrt(Math.max(0, s2 / W - m * m));
+    });
+    const sdSeats = sdSum / idx.length, mc = curve.reduce((a, b) => a + b, 0) / curve.length;
+    // i buchi pesano più dei picchi: l'EQ può abbassare un picco, non riempire un buco
+    const sdFreq = Math.sqrt(curve.reduce((t, v) => t + (v < mc ? 1.6 : 1) * (v - mc) ** 2, 0) / curve.length);
+    return { s: sdSeats + 0.7 * sdFreq, sdSeats, sdFreq };
+  }
+
+  /* ---------- polarità delle casse: nella banda 100-400 Hz (il woofer) la prima oscillazione forte ha lo stesso segno
+     in tutte le casse collegate bene; una cassa che in quasi tutti i punti ha il segno opposto alle altre è probabilmente
+     collegata al contrario (+ e - invertiti) ---------- */
+  function polaritySign(irB64, fs) {
+    const ir = irDec(irB64), o = onset(ir, fs).onset;
+    const run = (c, x) => { let z1 = 0, z2 = 0; const y = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const v = x[i], q = c[0] * v + z1; z1 = c[1] * v - c[4] * q + z2; z2 = c[2] * v - c[5] * q; y[i] = q; } return y; };
+    const h = DSP.biquadCoefs('highpass', 100, DSP.BW_DB, 0, fs), l = DSP.biquadCoefs('lowpass', 400, DSP.BW_DB, 0, fs);
+    const n = Math.min(ir.length, o + Math.round(fs * 0.03)); let y = Float64Array.from(ir.subarray(0, n)); y = run(l, run(l, run(h, run(h, y))));
+    const b = Math.min(y.length, o + Math.round(fs * 0.008)); let mx = 0; for (let j = o; j < b; j++) mx = Math.max(mx, Math.abs(y[j]));
+    for (let j = o; j < b; j++) if (Math.abs(y[j]) > 0.5 * mx) return Math.sign(y[j]);
+    return 0;
+  }
+  function polarityCheck(positions, chans, fs) {
+    const ks = chans.filter(k => k !== 3), votes = {};
+    for (const p of positions) {
+      if (!p) continue; const sg = {};
+      for (const k of ks) if (p.ch[k] && p.ch[k].ir) sg[k] = polaritySign(p.ch[k].ir, fs);
+      const vals = Object.values(sg).filter(Boolean); if (vals.length < 3) continue;
+      const maj = Math.sign(vals.reduce((a, b) => a + b, 0)); if (!maj) continue;
+      for (const k in sg) { votes[k] = votes[k] || { opp: 0, n: 0 }; if (sg[k]) { votes[k].n++; if (sg[k] !== maj) votes[k].opp++; } }
+    }
+    return Object.entries(votes).filter(([, v]) => v.n >= 2 && v.opp / v.n >= 0.7).map(([k, v]) => ({ k: +k, opp: v.opp, n: v.n }));
+  }
+
+  /* ---------- bassi MIMO (punto 6): parte dalla soluzione "livello + ritardo + polarità" delle casse di supporto e la
+     trasforma in un filtro FIR per ogni cassa di supporto, calcolato insieme su tutti i punti (minimi quadrati, frequenza
+     per frequenza): l'obiettivo in ogni punto è la stessa risposta liscia, con lo stesso tempo di arrivo e senza la coda
+     delle risonanze della stanza. Un termine di regolarizzazione tiene i filtri vicini alla soluzione di partenza e un limite
+     ne frena il guadagno. Si tiene solo se migliora davvero (posti più uguali, curva più liscia, rimbombo più corto). ----------
+     pos: [{w, sub:{re,im,arr,ir}, it:{k:{re,im,arr,ir}}}]   art: risultato di bassSupport   opts: {fs, xover, taps} */
+  function mimoRefine(pos, art, opts) {
+    const fs = opts.fs || 48000, xo = opts.xover || 80, N = opts.taps || 16384, own = art.own || 0;
+    const sups = art.sup || []; if (!sups.length || !pos.length) return null;
+    if (!pos.every(p => p.sub.ir && sups.every(s => p.it[s.ch] && p.it[s.ch].ir))) return null;
+    const K = sups.length, fTop = Math.min(200, xo * 1.6);
+    const mul = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c], ex = (f, ms) => { const ph = -2 * Math.PI * f * ms / 1000; return [Math.cos(ph), Math.sin(ph)]; };
+    const g0 = sups.map(s => Math.pow(10, s.gainDb / 20) * (s.inv ? -1 : 1));
+    const X0 = (k, f) => { const e = ex(f, sups[k].delayMs); return [g0[k] * e[0], g0[k] * e[1]]; };
+    // 1) risposte all'impulso dei bassi di ogni sorgente in ogni punto (sottocampionate, tutte sulla stessa scala dei tempi del punto)
+    const DEC = 32, fsd = fs / DEC, Ld = Math.round(0.6 * fsd), NF = pow2(Ld * 2);
+    const run = (c, x) => { let z1 = 0, z2 = 0; const y = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const v = x[i], o = c[0] * v + z1; z1 = c[1] * v - c[4] * o + z2; z2 = c[2] * v - c[5] * o; y[i] = o; } return y; };
+    const lp = DSP.biquadCoefs('lowpass', Math.min(xo, 120), DSP.BW_DB, 0, fs);
+    const dec = h => { const d = new Float64Array(Math.ceil(h.length / DEC)); for (let i = 0; i < d.length; i++) d[i] = h[i * DEC] || 0; return d; };
+    const prep = (m, hp) => { let h = run(lp, run(lp, Float64Array.from(irDec(m.ir)))); if (hp) h = run(DSP.biquadCoefs('highpass', hp, DSP.BW_DB, 0, fs), h); return dec(h); };
+    const place = (d, t0, base, dMs) => { const y = new Float64Array(NF), off = (t0 - base + dMs / 1000) * fsd; for (let i = 0; i < d.length; i++) { const x = i + off, i0 = Math.floor(x); if (i0 < 0 || i0 + 1 >= Ld) continue; const t = x - i0; y[i0] += d[i] * (1 - t); y[i0 + 1] += d[i] * t; } return y; };
+    const spec = y => { const re = Float64Array.from(y), im = new Float64Array(NF); fft(re, im); return [re, im]; };
+    const bins = []; for (let n = 1; n < NF / 2; n++) { const f = n * fsd / NF; if (f > fTop) break; if (f >= 15) bins.push(n); }
+    const W = pos.map(p => p.w || 1), Wt = W.reduce((a, b) => a + b, 0);
+    const D = pos.map(p => {
+      const base = Math.min(p.sub.arr || 0, ...sups.map(s => p.it[s.ch].arr || 0)) - 0.03;
+      const S = spec(place(prep(p.sub, 0), (p.sub.arr || 0) - 0.02, base, own));
+      const H = sups.map(s => spec(place(prep(p.it[s.ch], s.hp), (p.it[s.ch].arr || 0) - 0.02, base, 0)));
+      return { S, H };
+    });
+    const fOf = n => n * fsd / NF;
+    // 3) ottimizzazione diretta: ogni cassa di supporto ha un filtro = soluzione di partenza x (1 + somma di "campane" complesse
+    //    a 1/3 d'ottava tra 20 Hz e il bordo della banda). Si cercano i coefficienti che migliorano davvero il punteggio
+    //    (posti più uguali, curva più liscia, rimbombo più corto), un passo alla volta: il risultato non può essere peggiore.
+    const gLim = g0.map(g => Math.max(Math.abs(g), 1) * 2);
+    const cents = []; for (let f = 22; f <= fTop * 1.05; f *= Math.pow(2, 1 / 3)) cents.push(f);
+    const nMax = Math.min(NF / 2, Math.ceil(fTop * 1.6 * NF / fsd));
+    const Bv = cents.map(fc => { const a = new Float64Array(nMax + 1); for (let n = 1; n <= nMax; n++) { const z = Math.log2(fOf(n) / fc) / (1 / 3); a[n] = Math.exp(-0.5 * z * z * 2.2); } return a; });
+    const C = Array.from({ length: K }, () => cents.map(() => [0, 0]));
+    const Ycache = Array.from({ length: K }, () => new Float64Array((nMax + 1) * 2));
+    const updY = k => { const Y = Ycache[k]; for (let n = 0; n <= nMax; n++) { let r = 1, m = 0; for (let b = 0; b < cents.length; b++) { const w = Bv[b][n]; if (w < 1e-4) continue; r += C[k][b][0] * w; m += C[k][b][1] * w; } Y[2 * n] = g0[k] * r; Y[2 * n + 1] = g0[k] * m; } };
+    for (let k = 0; k < K; k++) updY(k);
+    const Yn = (k, n) => n <= nMax ? [Ycache[k][2 * n], Ycache[k][2 * n + 1]] : [g0[k], 0];
+    const XnOf = (k, n) => mul(Yn(k, n), ex(fOf(n), sups[k].delayMs));
+    const okGain = k => { for (let n = 0; n <= nMax; n++) if (Math.hypot(Ycache[k][2 * n], Ycache[k][2 * n + 1]) > gLim[k]) return false; return true; };
+    const Yat = (k, f) => { const x = f * NF / fsd; if (x >= nMax) return [g0[k], 0]; const a = Math.floor(x), t = x - a, A = Yn(k, a), B = Yn(k, a + 1); return [A[0] * (1 - t) + B[0] * t, A[1] * (1 - t) + B[1] * t]; };
+    // 5) confronto prima/dopo sullo stesso modello: posti, irregolarità (25-160 Hz) e rimbombo
+    const statOf = Xf => {
+      const sb = bins.filter(n => fOf(n) >= 25 && fOf(n) <= Math.min(160, xo * 1.5)); let sd = 0; const cur = [];
+      const ys = pos.map(() => null);
+      for (const n of sb) { let s1 = 0, s2 = 0; pos.forEach((p, s) => { let v = [D[s].S[0][n], D[s].S[1][n]]; for (let k = 0; k < K; k++) { const u = mul([D[s].H[k][0][n], D[s].H[k][1][n]], Xf(k, n)); v = [v[0] + u[0], v[1] + u[1]]; } const db = 10 * Math.log10(v[0] ** 2 + v[1] ** 2 + 1e-30); s1 += W[s] * db; s2 += W[s] * db * db; }); const m = s1 / Wt; cur.push(m); sd += Math.sqrt(Math.max(0, s2 / Wt - m * m)); }
+      // curva media smussata a 1/6 d'ottava prima di misurarne l'irregolarità (come si sente)
+      const sm = cur.map((v, j) => { const f = fOf(sb[j]); let t = 0, c = 0; sb.forEach((n, q) => { const g = fOf(n); if (g >= f / 1.06 && g <= f * 1.06) { t += cur[q]; c++; } }); return t / c; });
+      const mc = sm.reduce((a, b) => a + b, 0) / sm.length;
+      return { sdSeats: sd / sb.length, sdFreq: Math.sqrt(sm.reduce((t, v) => t + (v - mc) ** 2, 0) / sm.length) };
+    };
+    const edtFrom = Xf => { let tot = 0; pos.forEach((p, s) => { const re = new Float64Array(NF), im = new Float64Array(NF);
+      for (let n = 0; n <= NF / 2; n++) { let v = [D[s].S[0][n], D[s].S[1][n]]; for (let k = 0; k < K; k++) { const u = mul([D[s].H[k][0][n], D[s].H[k][1][n]], Xf(k, n)); v = [v[0] + u[0], v[1] + u[1]]; } re[n] = v[0]; im[n] = v[1]; if (n > 0 && n < NF / 2) { re[NF - n] = v[0]; im[NF - n] = -v[1]; } }
+      fft(re, im, true); tot += W[s] * edtIR(re.subarray(0, Ld), fsd); }); return tot / Wt; };
+    const evalX = Xf => { const r = statOf(Xf); r.edt = edtFrom(Xf); r.s = 1.2 * r.sdSeats + 0.8 * r.sdFreq + 0.015 * r.edt; return r; };
+    const b = evalX((k, n) => X0(k, fOf(n)));
+    let best = b;
+    const steps = opts.steps || [0.3, 0.12];
+    for (const st of steps) for (let k = 0; k < K; k++) for (let q = 0; q < cents.length; q++) for (const comp of [0, 1]) {
+      let improved = true, guard = 0;
+      while (improved && guard++ < 4) {
+        improved = false;
+        for (const sg of [1, -1]) {
+          C[k][q][comp] += sg * st; updY(k);
+          const r = okGain(k) ? evalX(XnOf) : null;
+          if (r && r.s < best.s - 1e-3) { best = r; improved = true; break; }
+          C[k][q][comp] -= sg * st; updY(k);
+        }
+      }
+    }
+    const a = best;
+    // 4) FIR di ogni cassa di supporto alla frequenza vera
+    const fir = {}, Hk = [];
+    for (let k = 0; k < K; k++) {
+      const re = new Float64Array(N), im = new Float64Array(N);
+      for (let n = 0; n <= N / 2; n++) { const f = n * fs / N, v = mul(Yat(k, f), ex(f, sups[k].delayMs)); re[n] = v[0]; im[n] = v[1]; if (n > 0 && n < N / 2) { re[N - n] = v[0]; im[N - n] = -v[1]; } }
+      im[0] = 0; im[N / 2] = 0; fft(re, im, true);
+      const h = new Float32Array(N), fo = Math.round(N * 0.25);
+      for (let n = 0; n < N; n++) { let w = 1; if (n > N - fo) w = 0.5 + 0.5 * Math.cos(Math.PI * (n - (N - fo)) / fo); h[n] = re[n] * w; }
+      fir[sups[k].ch] = h; Hk.push(h);
+    }
+    // 6) risposta complessa su tutta la griglia (per l'EQ del sub): partenza + effetto dei filtri MIMO dove cambiano
+    const hpH = sups.map(s => s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null);
+    const comb = pos.map(p => { const c0 = withSupport(p.sub, sups.map(s => ({ ...s, h: p.it[s.ch] })), fs, own), re = c0.re.slice(), im = c0.im.slice();
+      for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; if (f > fTop) break;
+        for (let k = 0; k < K; k++) { const h = p.it[sups[k].ch]; let u = [h.re[i], h.im[i]]; if (hpH[k]) u = mul(u, DSP.biquadH(hpH[k], f, fs)); const x0 = X0(k, f), x1 = mul(Yat(k, f), ex(f, sups[k].delayMs)); u = mul(u, [x1[0] - x0[0], x1[1] - x0[1]]); re[i] += u[0]; im[i] += u[1]; } }
+      return { re, im, mag: re.map((r, i) => 10 * Math.log10(r * r + im[i] * im[i] + 1e-24)) }; });
+    return { fir, comb, before: b, after: a, better: a.s < b.s - 0.3, own };
+  }
+  function csolve(Ar, Ai, br, bi) {
+    const n = br.length, R = Ar.map(r => r.slice()), I = Ai.map(r => r.slice()), xr = br.slice(), xi = bi.slice();
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.hypot(R[r][c], I[r][c]) > Math.hypot(R[p][c], I[p][c])) p = r;
+      [R[c], R[p]] = [R[p], R[c]]; [I[c], I[p]] = [I[p], I[c]]; [xr[c], xr[p]] = [xr[p], xr[c]]; [xi[c], xi[p]] = [xi[p], xi[c]];
+      const dr = R[c][c], di = I[c][c], dd = dr * dr + di * di || 1e-30;
+      for (let r = c + 1; r < n; r++) {
+        const fr = (R[r][c] * dr + I[r][c] * di) / dd, fi = (I[r][c] * dr - R[r][c] * di) / dd;
+        for (let q = c; q < n; q++) { const ar = R[c][q], ai = I[c][q]; R[r][q] -= fr * ar - fi * ai; I[r][q] -= fr * ai + fi * ar; }
+        const ar = xr[c], ai = xi[c]; xr[r] -= fr * ar - fi * ai; xi[r] -= fr * ai + fi * ar;
+      }
+    }
+    const out = new Array(n);
+    for (let c = n - 1; c >= 0; c--) {
+      let sr = xr[c], si = xi[c];
+      for (let q = c + 1; q < n; q++) { const [yr, yi] = out[q]; sr -= R[c][q] * yr - I[c][q] * yi; si -= R[c][q] * yi + I[c][q] * yr; }
+      const dr = R[c][c], di = I[c][c], dd = dr * dr + di * di || 1e-30;
+      out[c] = [(sr * dr + si * di) / dd, (si * dr - sr * di) / dd];
+    }
+    return out;
+  }
+  // risposte all'impulso dei bassi in ogni punto (sottocampionate): sub (passa-basso, ritardo proprio) + casse di supporto
+  // (livello/ritardo oppure FIR). Servono per il rimbombo (EDT) e per l'obiettivo dei filtri MIMO.
+  function bassIRs(pos, sups, own, fs, xo, firs) {
+    if (!pos.every(p => p.sub.ir && sups.every(s => p.it[s.ch] && p.it[s.ch].ir))) return null;
+    const DEC = 32, fsd = fs / DEC, Ld = Math.round(0.6 * fsd);
+    const run = (c, x) => { let z1 = 0, z2 = 0; const y = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const v = x[i], o = c[0] * v + z1; z1 = c[1] * v - c[4] * o + z2; z2 = c[2] * v - c[5] * o; y[i] = o; } return y; };
+    const lp = DSP.biquadCoefs('lowpass', Math.min(xo, 120), DSP.BW_DB, 0, fs), aa = DSP.biquadCoefs('lowpass', 300, DSP.BW_DB, 0, fs);
+    const dec = h => { const d = new Float64Array(Math.ceil(h.length / DEC)); for (let i = 0; i < d.length; i++) d[i] = h[i * DEC] || 0; return d; };
+    const firD = firs ? firs.map(h => dec(run(aa, run(aa, Float64Array.from(h)))).map(v => v * DEC)) : null;
+    return pos.map(p => {
+      const y = new Float64Array(Ld), base = Math.min(p.sub.arr || 0, ...sups.map(s => p.it[s.ch].arr || 0)) - 0.03;
+      const add = (d, t0, dMs, g) => { const off = (t0 - base + dMs / 1000) * fsd; for (let i = 0; i < d.length; i++) { const x = i + off, i0 = Math.floor(x); if (i0 < 0 || i0 + 1 >= Ld) continue; const t = x - i0; y[i0] += g * d[i] * (1 - t); y[i0 + 1] += g * d[i] * t; } };
+      const prep = (m, hp) => { let h = run(lp, run(lp, Float64Array.from(irDec(m.ir)))); if (hp) h = run(DSP.biquadCoefs('highpass', hp, DSP.BW_DB, 0, fs), h); return dec(h); };
+      add(prep(p.sub, 0), (p.sub.arr || 0) - 0.02, own, 1);
+      sups.forEach((s, k) => {
+        const d = prep(p.it[s.ch], s.hp);
+        if (!firD) add(d, (p.it[s.ch].arr || 0) - 0.02, s.delayMs, Math.pow(10, s.gainDb / 20) * (s.inv ? -1 : 1));
+        else { const c = new Float64Array(Math.min(Ld, d.length + firD[k].length)); for (let i = 0; i < d.length; i++) { if (!d[i]) continue; for (let j = 0; j < firD[k].length && i + j < c.length; j++) c[i + j] += d[i] * firD[k][j]; } add(c, (p.it[s.ch].arr || 0) - 0.02, 0, 1); }
+      });
+      return { y, fsd, w: p.w || 1 };
+    });
+  }
+  function edtIR(y, fsd) {
+    const e = y.map(v => v * v); let pk = 0; for (let i = 1; i < e.length; i++) if (e[i] > e[pk]) pk = i; let all = 0; for (let i = pk; i < e.length; i++) all += e[i];
+    let acc = all; for (let i = pk; i < e.length; i++) { acc -= e[i]; if (acc < all * 0.1) return (i - pk) / fsd * 6000; } return (e.length - pk) / fsd * 6000;
+  }
+  function edtOf(pos, sups, own, fs, xo, firs) {
+    const L = bassIRs(pos, sups, own, fs, xo, firs); if (!L) return null;
+    let tot = 0, wt = 0; for (const r of L) { tot += r.w * edtIR(r.y, r.fsd); wt += r.w; } return tot / wt;
   }
   // risposta complessa del sub con il supporto, per un punto (per calcolare poi l'EQ del sub sull'insieme)
   function withSupport(sub, sups, fs, own) {
@@ -596,7 +792,7 @@
   // livello in dB SPL dal livello del microfono (dBFS RMS, seno a fondo scala = −3 dB) e dal "Sens Factor" del file di calibrazione
   function splOf(rmsDbfs, sens) { return rmsDbfs - sens + 94; }
 
-  const api = { speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -196,5 +196,42 @@ fs.writeFileSync(path.join(out, 'ascolto-cfg.json'), JSON.stringify(cfgSup));
   ok(d2.MatPass[0][3] === 0, 'con il sub: l\'LFE non va alle casse');
 }
 
+// 3.3: ricerca dell'incrocio, polarità, bassi MIMO, FIR delle casse di supporto nei motori
+{
+  const DSP = require('../app/dsp.js'), CAL = require('../app/calmath.js'), CC = require('../app/camilla.js'), fs = 48000;
+  // stanza finta: impulso con ritardo e due risonanze che cambiano da punto a punto
+  const mk = (delayMs, sign, modes) => { const n = Math.round(fs * 0.5), h = new Float32Array(n), d = Math.round(delayMs * fs / 1000);
+    for (let i = 0; i < 40; i++) h[d + i] += sign * Math.exp(-i / 6) * (1 - i / 40);
+    for (const [f, a, tau] of modes) for (let i = d; i < n; i++) { const t = (i - d) / fs; h[i] += sign * a * Math.exp(-t / tau) * Math.sin(2 * Math.PI * f * t); }
+    return h; };
+  const pack = (h, arr) => { const r = CAL.response(h, fs, 0); return { re: r.re, im: r.im, mag: r.mag, arr, ir: CAL.irEnc(h) }; };
+  const seats = [0.9, 0.5, 1.2, 0.3];
+  const pos = seats.map((a, s) => ({ w: 1, sub: pack(mk(5, 1, [[45, 0.08 * a, 0.25], [70, 0.05, 0.15]]), 0.005), it: { 0: pack(mk(6 + s * 0.3, 1, [[45, 0.06, 0.25]]), 0.006), 1: pack(mk(6.5, 1, [[45, 0.05 * (1.5 - a), 0.25]]), 0.0065) } }));
+  const art = { sup: [{ ch: 0, gainDb: -6, inv: false, delayMs: 1, hp: 40 }, { ch: 1, gainDb: -6, inv: false, delayMs: 1, hp: 40 }], own: 0 };
+  const m = CAL.mimoRefine(pos, art, { fs, xover: 80, steps: [0.3] });
+  ok(m && m.after.s <= m.before.s + 1e-9, `MIMO: il punteggio non peggiora mai (${m && m.before.s.toFixed(2)} -> ${m && m.after.s.toFixed(2)})`);
+  ok(m && m.fir[0].length === 16384 && m.fir[0].every(Number.isFinite) && m.comb.length === 4, 'MIMO: FIR di 16384 punti per ogni cassa di supporto e risposta su ogni punto');
+  // polarità: una cassa invertita su tutti i punti viene trovata
+  const P2 = [0, 1, 2].map(() => ({ ch: Object.fromEntries([0, 1, 2, 4, 5].map(k => [k, { ir: CAL.irEnc(mk(4, k === 4 ? -1 : 1, [])) }])) }));
+  const pol = CAL.polarityCheck(P2, [0, 1, 2, 3, 4, 5], fs);
+  ok(pol.length === 1 && pol[0].k === 4, 'polarità: trovata la cassa collegata al contrario ' + JSON.stringify(pol));
+  ok(CAL.polarityCheck([0, 1, 2].map(() => ({ ch: Object.fromEntries([0, 1, 2, 4, 5].map(k => [k, { ir: CAL.irEnc(mk(4, 1, [])) }])) })), [0, 1, 2, 4, 5], fs).length === 0, 'polarità: nessun falso allarme con tutte giuste');
+  // incrocio: punteggio finito e diverso tra le frequenze
+  const L = pos.map(p => ({ main: p.it[0], sub: p.sub, w: 1, mainMs: 0, subMs: 0 }));
+  const s80 = CAL.xoScore(L, 80, fs, false), s120 = CAL.xoScore(L, 120, fs, false);
+  ok(Number.isFinite(s80.s) && Number.isFinite(s120.s) && s80.s !== s120.s, 'ricerca dell\'incrocio: punteggi diversi per 80 e 120 Hz');
+  // FIR MIMO nei motori: livello/ritardo nel filtro, passa-alto mantenuto
+  const pr = DSP.defPreset('m'); pr.bassSup = [{ ch: 0, gainDb: -3, inv: true, delayMs: 2, hp: 40 }];
+  const fb = []; fb[16] = 'AAAAAA=='; const ec = DSP.engineConfig(pr, { layout: '5.1', firB64: fb });
+  const sp = ec.Sup.find(x => x.Ch === 0);
+  ok(sp && sp.Fir === 'AAAAAA==' && sp.Gain === 1 && sp.DelayMs === 0 && sp.Hp.length === 1, 'motore: cassa di supporto con FIR MIMO (livello e ritardo dentro il filtro)');
+  const ec2 = DSP.engineConfig(pr, { layout: '5.1' }); const sp2 = ec2.Sup.find(x => x.Ch === 0);
+  ok(sp2 && !sp2.Fir && sp2.Gain < 0 && sp2.DelayMs === 2, 'motore: senza FIR resta livello + ritardo + polarità');
+  const y = CC.build(ec, { samplerate: 48000, chunksize: 1024, capture: { type: 'Pulse', channels: 8 }, playback: { type: 'Pulse', channels: 8 }, inOrder: 'wav', outOrder: 'wav', supFirPath: k => '/tmp/mimo-' + k + '.wav' });
+  const yt = JSON.stringify(y);
+  ok(/rc_supporto_[A-Za-z]+_mimo/.test(yt) && yt.includes('/tmp/mimo-0.wav'), 'CamillaDSP: filtro Conv MIMO sulla cassa di supporto');
+  ok(CAL.TARGETS.harman && CAL.TARGETS.tilt && CAL.TARGETS.music && CAL.target('harman', null, 20) > CAL.target('harman', null, 10000), 'curve da casa: bassi su, alti giù');
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

@@ -98,6 +98,8 @@
         if (cfg.SubOwnDelayMs) addF('rc_LFE_ritardo_proprio', { type: 'Delay', parameters: { delay: r6(cfg.SubOwnDelayMs), unit: 'ms', subsample: false } }, [3]);
         sup.forEach((x, j) => { const n = RC[x.Ch];
           (x.Hp || []).forEach((c, i) => addF(`rc_supporto_${n}_passa_alto${i + 1}`, free(c), [NI + j]));
+          const sf = x.Fir && o.supFirPath ? o.supFirPath(x.Ch) : null;
+          if (sf) addF(`rc_supporto_${n}_mimo`, { type: 'Conv', parameters: { type: 'Wav', filename: sf } }, [NI + j]);
           if (x.DelayMs) addF(`rc_supporto_${n}_ritardo`, { type: 'Delay', parameters: { delay: r6(x.DelayMs), unit: 'ms', subsample: false } }, [NI + j]);
           addF(`rc_supporto_${n}_livello`, { type: 'Gain', parameters: { gain: r6(db(x.Gain)), inverted: x.Gain < 0, scale: 'dB' } }, [NI + j]); });
         mixers.rc_supporto_somma = { description: 'Bassi sommati nelle casse e nei sub in più / bass summed into speakers and extra subs', channels: { in: NI + sup.length, out: NI },
