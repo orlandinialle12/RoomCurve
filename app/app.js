@@ -61,13 +61,15 @@ function profiled(p){if(E.plain)return{...p,night:false};const f=D.profile||'fil
  if(+T.d)q.ch=(q.ch||p.ch).map((c,k)=>[0,1,2].includes(k)?{...c,peq:[...(c.peq||[]),{type:'peaking',f:2500,q:0.9,g:+T.d*(k===2?0.5:0.6),on:true}]}:c);
  return q}
 // Prima/Dopo alla pari: senza correzione il volume scende di quanto la correzione abbassa in media le casse, così si confronta il suono e non il volume
-function abOff(){if(D.dsp.on)return 0;const p=curPreset(),L=chList().filter(k=>k!==3);if(!L.length)return 0;
- const m=L.reduce((t,k)=>t+(+p.ch[k].gain||0),0)/L.length;return clamp(Math.round(m*10)/10,-15,0)}
+// "Prima" tiene livelli, ritardi, incroci e sub: toglie solo l'EQ della stanza (come Dirac sui processori), così il volume e i bassi restano alla pari
+function abOff(){return 0}
+const beforeMode=()=>!!D&&!D.dsp.on&&!E.measuring;
+function neutral(p){return{...p,ch:p.ch.map(c=>({...c,peq:[],geq:null})),bassSup:[],bassMimo:false,useFir:false,dialog:0}}
 const outVol=()=>D.vol+abOff();
 async function compile(){
- const p=profiled(curPreset()),fs=(E.st&&E.st.output&&E.st.output.rate)||48000;
+ const bf=beforeMode(),p=bf?neutral(curPreset()):profiled(curPreset()),fs=(E.st&&E.st.output&&E.st.output.rate)||48000;
  const fir=p.useFir?await loadFir(p.id):null;
- return DSP.engineConfig(p,{layout:D.dsp.layout,fs,dspOn:D.dsp.on,vol:outVol(),mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
+ return DSP.engineConfig(p,{layout:D.dsp.layout,fs,dspOn:bf?true:D.dsp.on,vol:outVol(),mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
   // misura di un sub in più: il segnale LFE va solo a lui, sull'uscita scelta in Calibra
   bypassSub:E.measSub||0,subOut:E.measSub&&D.calib.subs&&D.calib.subs.out?[[D.calib.subs.out[E.measSub-8],E.measSub]]:undefined})}
 // motore: quello di Windows (engine/*.cs) oppure CamillaDSP (camengine.js), stessi comandi ed eventi
@@ -270,7 +272,8 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.3.1':['<b>Profili</b>: «Alti» ora agisce da 3,5 kHz in su (si sente di più) e «Dialoghi» alza anche la presenza della voce sulle frontali, così funziona anche con i film in stereo. Sistemata la scritta «Volume» in alto che si sovrapponeva al pulsante Prima/Dopo.'],
+const NEWS={'3.3.2':['<b>Prima/Dopo più onesto</b>: «Prima» ora toglie solo l\'EQ della stanza e tiene livelli, ritardi, incroci e subwoofer, così il confronto non cambia i bassi e il volume. <b>Curve</b>: la curva predefinita ora è «Musica»; le curve da cinema (Curva X) sono in fondo all\'elenco perché in casa spengono gli alti. <b>Aggiornamenti</b>: controllo ogni ora anche a programma aperto, e dopo l\'installazione RoomCurve si apre da solo.'],
+ '3.3.1':['<b>Profili</b>: «Alti» ora agisce da 3,5 kHz in su (si sente di più) e «Dialoghi» alza anche la presenza della voce sulle frontali, così funziona anche con i film in stereo. Sistemata la scritta «Volume» in alto che si sovrapponeva al pulsante Prima/Dopo.'],
  '3.3.0':['<b>Calibra più corta</b>: niente più passo Collegamenti. Il controllo dei cavi si fa da solo con le prime due misure, e con il pulsante «Basta così» puoi finire anche senza misurare tutti i punti.',
  '<b>Modalità cinema tolta</b>: RoomCurve è pensato per casa, hi-fi e studi di registrazione.',
  '<b>Incroci scelti da soli</b>: per ogni gruppo di casse RoomCurve prova tutte le frequenze (60–150 Hz) e consiglia quella con i bassi più uguali tra i posti e più lisci.',
@@ -361,7 +364,7 @@ async function updInstall(){if(!UPS.file)return;const r=await X.updateInstall(UP
 X.on('upd',m=>{UPS.p=m.p||0;const e=document.querySelector('[data-upp]');if(e)e.textContent=Math.round(UPS.p*100)+'%'});
 // avviso in cima alla pagina Correzione e riquadro in Opzioni
 function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${esc(UPD.v)}…</b> <span data-upp>${Math.round(UPS.p*100)}%</span>`
-  :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio.':'Si apre il file da installare.'}</span>`
+  :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio. Il programma controlla gli aggiornamenti ogni ora anche se resta aperto.':'Si apre il file da installare.'}</span>`
   :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':''}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
 async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
@@ -378,7 +381,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'up':p.upmix=b.dataset.v;save();applyDSP();break;
   case'dsp-on':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();break;
   case'prof':D.profile=b.dataset.v;AP.kind='';save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
-  case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast(D.dsp.on?'Dopo: con la correzione':'Prima: senza correzione, allo stesso volume');break;
+  case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast(D.dsp.on?'Dopo: con la correzione':'Prima: senza EQ della stanza (livelli, incroci e sub restano uguali)');break;
   case'ui':case'ui-first':D.ui=b.dataset.v;if(a==='ui-first'){$('#modal').hidden=true;$('#modal').classList.remove('welcome');D.guide.on=!(D.calib.slots&&D.calib.slots.some(Boolean));if(D.guide.on)location.hash='motore'}
    if(D.ui!=='expert'&&/^(dsp|rta)$/.test(curView()))location.hash='motore';save();renderSettings();break;
   case'g-go':guideGo(+b.dataset.v);break;
@@ -442,5 +445,5 @@ window.__app={explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,vi
  if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
  try{const i=await X.appInfo();PLAT=i.platform||'win32'}catch(e){}
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
- ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,6*3600*1000)})();
+ ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,3600*1000)})();
 }

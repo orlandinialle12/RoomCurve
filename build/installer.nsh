@@ -23,4 +23,6 @@
     rcVbSkip:
   ${EndIf}
   rcDone:
+  ; apre RoomCurve da solo alla fine dell'installazione (anche dopo un aggiornamento automatico)
+  Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
 !macroend

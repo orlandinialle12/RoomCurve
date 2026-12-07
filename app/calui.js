@@ -53,7 +53,7 @@ function ensure(){const c=C();
  if(!c.bm){const b=A.curPreset().bm;c.bm={on:b.on!==false,xover:b.xover||80}}
  if(!c.art)c.art={on:false,set:'front',hp:40};
  if(!c.subs)c.subs={n:1,out:[]};c.seen=c.seen||{};
- c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};c.groups[g.id]={base:o.base||'x',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'x'),lo:o.lo??null,hi:o.hi??null}}
+ c.groups=c.groups||{};for(const g of GROUPS){const o=c.groups[g.id]||{};c.groups[g.id]={base:o.base||'music',pts:o.pts&&o.pts.length>1?o.pts:CAL.targetPts(o.base||'music'),lo:o.lo??null,hi:o.hi??null}}
  // curve delle singole casse: se mancano partono da quella del loro gruppo
  for(const g of CGS){if(g.id==='sub'||c.groups[g.id])continue;const o=c.groups[groupOf(g.ch[0])];c.groups[g.id]={base:o.base,pts:o.pts.map(p=>({...p})),lo:o.lo,hi:o.hi}}
  if(c.perCh&&c.same)c.same=false;
@@ -915,7 +915,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
   case'grp':selG=t.dataset.v;break;
   case'undo':{const k=gKey();if(!(undo[k]||[]).length)return;(redo[k]=redo[k]||[]).push(curT());restoreT(undo[k].pop());A.save();R=null;break}
   case'redo':{const k=gKey();if(!(redo[k]||[]).length)return;(undo[k]=undo[k]||[]).push(curT());restoreT(redo[k].pop());A.save();R=null;break}
-  case'treset':{snapT();const g=c.groups[gKey()];if(g.base==='custom')g.base='x';g.pts=CAL.targetPts(g.base);c.groups[selG].lo=null;c.groups[selG].hi=null;A.save();R=null;break}
+  case'treset':{snapT();const g=c.groups[gKey()];if(g.base==='custom')g.base='music';g.pts=CAL.targetPts(g.base);c.groups[selG].lo=null;c.groups[selG].hi=null;A.save();R=null;break}
   case'tfit':{R=R||compute();const ks=cgFind(selG).ch.filter(k=>R.ch[k]);if(!ks.length)return;
    const sm=CAL.smooth(GRID.map((_,i)=>ks.reduce((a,k)=>a+R.ch[k].meas[i],0)/ks.length),3),ref=CAL.bandMean(sm,300,2000);let f3=20;for(let i=GRID.findIndex(f=>f>=200);i>0;i--)if(sm[i]<ref-6){f3=GRID[i];break}
    if(f3<=25){A.toast('Il diffusore arriva già in fondo ai bassi: curva invariata');break}snapT();

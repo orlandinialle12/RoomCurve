@@ -128,21 +128,22 @@
   /* ---------- curve obiettivo (definite da punti, modificabili trascinandoli) ---------- */
   // Curva X SMPTE ST 202 / ISO 2969: piatta fino a 2 kHz, poi -3 dB/ottava (-7 dB a 10 kHz, -9 dB a 16 kHz)
   const TARGETS = {
+    music: { name: 'Musica (bassi +3 dB, alti quasi piatti)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [5000, 0], [10000, -1], [20000, -2]] },
+    // curve "da casa" delle ricerche sull'ascolto in ambiente: bassi più pieni e alti in leggera discesa
+    harman: { name: 'Da ascolto in casa (bassi +6 dB, alti in discesa)', pts: [[20, 6], [40, 5.8], [70, 4.8], [120, 2.8], [200, 1.2], [400, 0.4], [1000, 0], [3000, -1], [10000, -3], [20000, -5]] },
+    tilt: { name: 'In discesa costante (-1 dB per ottava)', pts: [[20, 5], [100, 2.7], [1000, 0], [10000, -3.3], [20000, -4.3]] },
+    flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] },
+    // curve da cinema (per chi le vuole provare): in casa di solito suonano spente sugli alti
     x: { name: 'Curva X SMPTE ST 202 (riferimento delle sale cinema)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
     xs: { name: 'Curva X per sale piccole (ST 202, -1,5 dB/ott.)', pts: [[20, 0], [200, 0], [2000, 0], [10000, -3.5], [20000, -5]] },
     xh: { name: 'Curva X con bassi da casa (+5 dB)', pts: [[20, 5], [60, 4], [150, 1], [300, 0], [2000, 0], [10000, -7], [16000, -9], [20000, -10]] },
     // come la X per sale piccole sopra i 300 Hz, con un rialzo dei bassi raccolto sotto i 100 Hz (niente "rimbombo" tra 150 e 300 Hz)
     home: { name: 'Home theater (bassi pieni, alti come la sala piccola)', pts: [[20, 4], [50, 4], [80, 3], [120, 1.5], [200, 0.3], [300, 0], [2000, 0], [10000, -3], [20000, -4.5]] },
-    flat: { name: 'Piatta', pts: [[20, 0], [200, 0], [2000, 0], [20000, 0]] },
-    // curve "da casa" delle ricerche sull'ascolto in ambiente: bassi più pieni e alti in leggera discesa
-    harman: { name: 'Da ascolto in casa (bassi +6 dB, alti in discesa)', pts: [[20, 6], [40, 5.8], [70, 4.8], [120, 2.8], [200, 1.2], [400, 0.4], [1000, 0], [3000, -1], [10000, -3], [20000, -5]] },
-    tilt: { name: 'In discesa costante (-1 dB per ottava)', pts: [[20, 5], [100, 2.7], [1000, 0], [10000, -3.3], [20000, -4.3]] },
-    music: { name: 'Musica (bassi +3 dB, alti quasi piatti)', pts: [[20, 3], [60, 3], [120, 1.8], [250, 0.5], [500, 0], [5000, 0], [10000, -1], [20000, -2]] }
   };
-  const targetPts = id => (TARGETS[id] || TARGETS.x).pts.map(([f, db]) => ({ f, db }));
+  const targetPts = id => (TARGETS[id] || TARGETS.music).pts.map(([f, db]) => ({ f, db }));
   // id = nome della curva, custom = punti [{f,db}] (se presenti hanno la precedenza)
   function target(id, custom, f) {
-    const pts = custom && custom.length ? custom.map(p => [p.f, p.db]) : (TARGETS[id] || TARGETS.x).pts;
+    const pts = custom && custom.length ? custom.map(p => [p.f, p.db]) : (TARGETS[id] || TARGETS.music).pts;
     return interpLog(pts.slice().sort((a, b) => a[0] - b[0]), f);
   }
 
