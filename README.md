@@ -46,7 +46,7 @@ The links always download the latest version. / I link scaricano sempre l'ultima
   optimised over all measured seats
 - 1/3-octave real-time analyzer (RTA) with pink noise per channel, like on cinema processors
 - Up to 6 subwoofers on separate outputs, measured one by one and optimised together (level, delay, polarity)
-- Active bass (similar to Dirac ART): the subwoofer signal also plays from other speakers with level, delay and polarity optimised over all measured seats, for even bass between seats and a shorter boom (decay time)
+- Active bass: the subwoofer signal also plays from other speakers with level, delay and polarity optimised over all measured seats, for even bass between seats and a shorter boom (decay time)
 - Graph of the bass at every measured point, before and after
 - Bass check through the correction at every point; extra subs and active bass editable on the DSP page
 - Automatic updates: notification, background download, install now or at the next start
@@ -125,7 +125,7 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Curve Musica (predefinita), Da ascolto in casa, Automatica, piatta, curva X o la tua; decadimento dei bassi e ritocco del sub all'incrocio
 - Telecomando dal telefono con codice QR, volume massimo, tasti rapidi, spie di saturazione, volume basso più pieno
 - Fino a 6 subwoofer su uscite separate, misurati uno alla volta e ottimizzati insieme (livello, ritardo, polarità)
-- Bassi attivi (simili a Dirac ART): il segnale del sub esce anche da altre casse con livello, ritardo e polarità calcolati su tutti i punti, per bassi uguali tra i posti e un rimbombo più corto
+- Bassi attivi: il segnale del sub esce anche da altre casse con livello, ritardo e polarità calcolati su tutti i punti, per bassi uguali tra i posti e un rimbombo più corto
 - Grafico dei bassi in tutti i punti misurati, prima e dopo
 - Verifica dei bassi attraverso la correzione in ogni punto; sub in più e bassi attivi modificabili nella pagina DSP
 - Aggiornamenti automatici: avviso, download in sottofondo, installazione subito o al prossimo avvio

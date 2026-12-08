@@ -176,6 +176,12 @@ function serve(meas) {
     await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
     await pg.evaluate(() => { const c = window.__app.D.calib; c.arr = 'chair'; c.mode = 'peq'; c.bm = { on: true, xover: 80 }; window.__calGo('fil'); });
     await pg.waitForTimeout(6000);
+    ok(await pg.locator('select[data-v="intens"]').count() === 1, 'c\'è «Intensità della correzione»');
+    ok(!(await pg.evaluate(() => /Dirac|Audyssey/.test(document.body.innerText))), 'nella calibrazione non compaiono nomi di altri prodotti');
+    const sf = await pg.evaluate(() => { const G = window.CinemaCal.GRID, pts = [{ f: 20, db: 0 }, { f: 20000, db: 0 }];
+      const m = G.map(f => 6 * Math.exp(-((Math.log2(f / 2000)) ** 2) * 8) - 8 * Math.exp(-((Math.log2(f / 150)) ** 2) * 8));
+      const o = window.__calSofter(m, pts, 0.5), at = f => G.findIndex(g => g >= f); return { hi: o[at(2000)], hi0: m[at(2000)], lo: o[at(150)], lo0: m[at(150)] }; });
+    ok(sf.hi > sf.hi0 * 0.4 && sf.hi < sf.hi0 * 0.65 && Math.abs(sf.lo - sf.lo0) < 0.3, `intensità «Delicata»: il picco a 2 kHz va corretto a metà (${sf.hi0.toFixed(1)} → ${sf.hi.toFixed(1)} dB), il buco a 150 Hz resta intero (${sf.lo0.toFixed(1)} → ${sf.lo.toFixed(1)} dB)`);
     const sel = pg.locator('select[data-v="artmode"]');
     ok(await sel.count() === 1, 'c\'è la scelta «Come escono i bassi»');
     if (await sel.count()) { await sel.selectOption('perch'); await pg.waitForTimeout(800); }
