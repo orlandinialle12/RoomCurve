@@ -184,7 +184,7 @@ ul.lim{color:#c7cfd8;padding-left:20px;margin:18px 0 0}ul.lim li{margin:6px 0}
     <div class="step"><h3><span data-l="it">Scegli la curva</span><span data-l="en">Pick the curve</span></h3><p><span data-l="it">RoomCurve calcola i filtri e ti mostra il risultato previsto. Lo salvi in uno dei 4 slot.</span><span data-l="en">RoomCurve calculates the filters and shows the predicted result. You save it in one of 4 slots.</span></p></div>
     <div class="step"><h3><span data-l="it">Verifica e ascolta</span><span data-l="en">Check and listen</span></h3><p><span data-l="it">Una misura attraverso la correzione mostra il risultato vero. Poi Prima/Dopo allo stesso volume.</span><span data-l="en">A measurement through the correction shows the real result. Then Before/After at the same loudness.</span></p></div>
   </div>
-  <div class="vidw"><div class="vid"><video id="vid" preload="none" poster="img/poster.jpg" playsinline><source src="video/roomcurve-intro.mp4" type="video/mp4"></video><button class="play" id="play" aria-label="Play"><span>▶</span></button></div></div>
+  <div class="vidw"><div class="vid"><video id="vid" preload="none" poster="img/it-poster.jpg" playsinline src="video/roomcurve-it.mp4"></video><button class="play" id="play" aria-label="Play"><span>▶</span></button></div></div>
 </div></section>
 
 <section id="funzioni"><div class="wrap">
@@ -303,6 +303,7 @@ ul.lim{color:#c7cfd8;padding-left:20px;margin:18px 0 0}ul.lim li{margin:6px 0}
     ['dlMain','dlMain2'].forEach(id=>{document.getElementById(id).href=R+F[os]});
     document.getElementById('manual').href='https://github.com/orlandinialle12/RoomCurve/raw/main/docs/'+(l==='it'?'Manuale%20RoomCurve.pdf':'RoomCurve%20Manual.pdf');
     document.querySelectorAll('img[data-src]').forEach(i=>{i.src='img/'+l+'-'+i.dataset.src+'.jpg'});
+    {const v=document.getElementById('vid');if(v&&v.paused){v.poster='img/'+l+'-poster.jpg';if(!v.src.endsWith('roomcurve-'+l+'.mp4'))v.src='video/roomcurve-'+l+'.mp4'}}
     document.title=l==='it'?'RoomCurve · correzione acustica della stanza, gratis':'RoomCurve · free room correction';
   }
   let l='en';try{l=localStorage.getItem('rc-site-lang')||((navigator.language||'').startsWith('it')?'it':'en')}catch(e){}
