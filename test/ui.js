@@ -170,6 +170,24 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5c) Bassi per canale (come Dirac ART): calcolo al salvataggio nello slot');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
+    await pg.evaluate(() => { const c = window.__app.D.calib; c.arr = 'chair'; c.mode = 'peq'; c.bm = { on: true, xover: 80 }; window.__calGo('fil'); });
+    await pg.waitForTimeout(6000);
+    const sel = pg.locator('select[data-v="artmode"]');
+    ok(await sel.count() === 1, 'c\'è la scelta «Come escono i bassi»');
+    if (await sel.count()) { await sel.selectOption('perch'); await pg.waitForTimeout(800); }
+    ok(await pg.evaluate(() => document.body.innerText.includes('45 ms')), 'la nota avvisa del ritardo di circa 45 ms');
+    await pg.locator('[data-c="toslot"]').first().click(); await pg.waitForTimeout(30000);
+    const r = await pg.evaluate(() => { const A = window.__app, P = A.curPreset(), c = A.D.calib, cfg = window.__cmds.filter(x => x.cmd === 'config').pop();
+      return { msg: c.artMsg, art: !!P.artch, srcs: P.artch ? Object.keys(P.artch.taps).length : 0, cfgArt: !!(cfg && cfg.cfg.Art), nTaps: cfg && cfg.cfg.Art ? cfg.cfg.Art.Taps.filter(Boolean).length : 0, sup: cfg ? cfg.cfg.Sup.length : -1 }; });
+    ok(r.art ? (r.cfgArt && r.nTaps === r.srcs && r.srcs >= 5 && r.sup === 0) : !!r.msg, 'bassi per canale: o i filtri di tutti i canali arrivano al motore, o un messaggio spiega perché no (' + JSON.stringify(r) + ')');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');

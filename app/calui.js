@@ -516,6 +516,11 @@ async function exportSlot(n){
  const cs=C().subs||{n:1};p.subs=R.art&&R.art.subs&&R.art.subs.length?{n:R.art.subs.length+1,list:R.art.subs.map(k=>{const x=(R.art.sup||[]).find(s=>s.ch===k)||{gainDb:0,delayMs:R.art.own||0,inv:false};return{out:+cs.out[k-8],gainDb:x.gainDb,delayMs:x.delayMs,inv:x.inv}})}:{n:1,list:[]};
  p.subOwn=R.art&&R.art.sup&&R.art.sup.length?R.art.own||0:0;
  p.useFir=c.mode!=='peq'||!!(R.art&&R.art.mimo);if(R.art&&R.art.mimo){for(const x of R.art.sup)fir[16+x.ch]=R.art.mimo.fir[x.ch]||null;p.bassMimo=true}else p.bassMimo=false;p.noSub=A.chList().includes(3)&&(c.excl||[]).includes(3);p.bm={...p.bm,on:!!c.bm.on&&!p.noSub,xover:c.bm.xover,lfeTrim:+c.subOffset||0,subGain:(+c.bassTrim||0)-(+c.subOffset||0)};for(let k=0;k<8;k++)p.ch[k].xo=k===3?null:((c.bmx||{})[groupOf(k)]??null);
+ p.artch=null;
+ if(c.art.mode==='perch'){A.toast('Calcolo dei bassi per canale… (qualche secondo)');await new Promise(r=>setTimeout(r,60));
+  let a;try{a=artPerCh(p,fir)}catch(e){a={err:'Calcolo dei bassi per canale non riuscito: '+e.message}}
+  if(a.art){p.artch=a.art;p.bassSup=[];p.subOwn=0;p.bassMimo=false;for(const x of [16,17,18,19,20,21,22,23,24,25,26,27,28])fir[x]=null;p.useFir=c.mode!=='peq'}
+  c.artMsg=a.err||null;c.artStats=a.art?a.art.stats:a.stats||null}
  p.calib={date:new Date().toISOString(),target:c.groups.fr.base,mode:c.mode,positions:measured().length,arr:c.arr,latencyMs:c.mode==='mix'?Math.round(c.pre/R.fs*1000):0,summary:CAL.summary(R)};
  // copia dei valori calcolati: dalla pagina DSP si possono ripristinare dopo le prove a mano
  {const L=[];for(const k of [0,1,2]){const r=R.ch[k];if(r&&r.corr)GRID.forEach((f,i)=>{if(f>=200&&f<=4000)L.push(r.corr[i])})}p.calib.eqLevel=L.length?Math.round(L.reduce((a,b)=>a+b,0)/L.length*10)/10:0}
@@ -525,6 +530,39 @@ async function exportSlot(n){
  if(p.useFir)await A.saveFir(p.id,fir);else await A.saveFir(p.id,null);
  {const sm=p.calib.summary;if(sm){D.history.push({date:p.calib.date,kind:'cal',score:sm.scoreAfter,before:sm.scoreBefore,name:p.name});if(D.history.length>60)D.history.splice(0,D.history.length-60)}}
  A.save();await A.applyDSP();A.ev('info','Calibrazione esportata nello slot '+(n+1));A.toast((c.mics[0]&&c.mics[0].pts)?'Salvato nello slot '+(n+1)+' e attivato':'Salvato nello slot '+(n+1)+' · senza il file del microfono la correzione non compensa il microfono');render()}
+// bassi per canale: scelta, sub indipendenti per lato e risultato dell'ultimo calcolo
+function artChBox(){const c=C(),xs=extraSubs(),subs=[3,...xs],NM=k=>k===3?'Sub 1':'Sub '+(k-6);
+ const st=c.artStats?Object.entries(c.artStats).map(([j,x])=>`<li>${esc(NAMES[j])}: ${x.used?`differenza tra i posti ${x.before.sdSeats.toFixed(1)} → ${x.after.sdSeats.toFixed(1)} dB, rimbombo ${Math.round(x.before.edt)} → ${Math.round(x.after.edt)} ms`:'nessun miglioramento, resta come prima'}</li>`).join(''):'';
+ return`<div class="artch"><label class="lbl">Come escono i bassi</label><select data-v="artmode"><option value="sum"${c.art.mode!=='perch'?' selected':''}>Somma di tutti i canali al sub (classico)</option><option value="perch"${c.art.mode==='perch'?' selected':''}>Per canale, come Dirac ART (sperimentale)</option></select>
+ ${c.art.mode==='perch'?`<p class="note">Ogni canale porta i suoi bassi a tutti i sub${c.art.on?' e alle casse scelte qui sotto':''}, ognuno con un filtro calcolato sulle misure di tutti i punti: stessi bassi in ogni posto e rimbombo più corto, canale per canale. Si calcola quando salvi nello slot (qualche secondo). Aggiunge circa 45 ms di ritardo a tutto l'audio (se serve, sposta l'audio nel lettore video). Solo con il motore di RoomCurve (Windows).</p>
+ ${subs.length>1?`<label class="chk"><input type="checkbox" data-v="artst"${c.art.stereo?' checked':''}> Sub indipendenti: i canali di sinistra usano solo i sub a sinistra, quelli di destra solo i sub a destra</label>${c.art.stereo?`<div class="xog">${subs.map(k=>`<span>${NM(k)}</span><select data-side="${k}">${[['C','Al centro (tutti i canali)'],['L','A sinistra'],['R','A destra']].map(([v,n])=>`<option value="${v}"${((c.art.sides||{})[k]||'C')===v?' selected':''}>${n}</option>`).join('')}</select>`).join('')}</div><p class="note">Centrale e LFE vanno sempre a tutti i sub.</p>`:''}`:''}
+ ${c.artMsg?`<p class="note bad">${esc(c.artMsg)}</p>`:''}${st?`<p class="note">Ultimo calcolo:</p><ul class="note">${st}</ul>`:''}`:''}</div>`}
+/* bassi per canale (come Dirac ART): calcolati sul preset appena esportato (livelli, ritardi, EQ e FIR veri di ogni cassa) */
+function artPerCh(p,fir){
+ const c=C(),fs=R.fs,chs=A.chList().filter(k=>M.positions.some(q=>q&&q.ch[k]));if(!chs.includes(3)||!p.bm.on)return{err:'Servono il sub e la gestione dei bassi accesa.'};
+ const xs=extraSubs().filter(k=>M.positions.some(q=>q&&q.ch[k])),subs=[3,...xs],isSub=s=>s===3||s>=8;
+ const mainsOut=c.art.on?(c.art.set==='all'?chs.filter(k=>k!==3):[0,1].filter(k=>chs.includes(k))):[];
+ const sources=[...chs.filter(k=>k!==3&&p.ch[k].xo!=='large'),3];
+ const outs=[...new Set([...subs,...mainsOut,...sources.filter(k=>k!==3)])];
+ const P=M.positions.map((q,i)=>q&&outs.every(k=>q.ch[k])&&sources.every(k=>q.ch[k])?{w:i===0?c.firstWeight:1,ch:q.ch}:null).filter(Boolean);
+ if(P.length<3)return{err:'Servono almeno 3 punti misurati con tutte le casse e i sub.'};
+ const cache=new Map(),ex=(f,ms)=>[Math.cos(-2*Math.PI*f*ms/1000),Math.sin(-2*Math.PI*f*ms/1000)],mul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+ const chain=(k,f)=>{const key=k+'_'+f;let v=cache.get(key);if(v)return v;const ch=p.ch[k];v=[Math.pow(10,(+ch.gain||0)/20)*(ch.inv?-1:1),0];v=mul(v,ex(f,+ch.delay||0));
+  for(const q of DSP.allPeq(ch))if(q.on!==false)v=mul(v,DSP.biquadH(DSP.biquadCoefs(q.type,q.f,q.q,q.g||0,fs),f,fs));
+  const h=p.useFir&&fir[k];if(h){let re=0,im=0;const w=2*Math.PI*f/fs;for(let n=0;n<h.length;n++){const x=h[n];if(x){re+=x*Math.cos(w*n);im-=x*Math.sin(w*n)}}v=mul(v,[re,im])}
+  cache.set(key,v);return v};
+ const side=s=>(c.art.sides||{})[s]||'C',lSide=j=>[0,4,6].includes(j),rSide=j=>[1,5,7].includes(j);
+ const allowed=(j,s)=>{if(!isSub(s))return true;if(!c.art.stereo||j===2||j===3)return true;const d=side(s);return d==='C'||(lSide(j)&&d==='L')||(rSide(j)&&d==='R')};
+ // sub indipendenti: un canale che usa solo una parte dei sub parte con quei sub più forti, così il livello dei bassi resta uguale
+ const kSide=j=>{const n=subs.filter(s=>allowed(j,s)).length;return n?Math.sqrt(subs.length/n):1};
+ const sg=Math.pow(10,(+p.bm.subGain||0)/20),own=+p.subOwn||0,sx=Object.fromEntries((DSP.subsOf(p)||[]).map(x=>[x.ch,x]));
+ const sub0=(j,s,f)=>{if(!allowed(j,s))return[0,0];const g=(j===3?1:sg)*kSide(j);if(s===3)return mul([g,0],mul(chain(3,f),ex(f,xs.length?own:0)));const x=sx[s];if(s>=8&&x)return mul([g*Math.pow(10,x.gainDb/20)*(x.inv?-1:1),0],mul(chain(3,f),ex(f,x.delayMs)));return[0,0]};
+
+ const r=CAL.artPerChannel(P,{fs,sources,outs,allowed,isSub,xoOf:j=>typeof p.ch[j].xo==='number'?p.ch[j].xo:p.bm.xover,lfeLpf:p.bm.lfeLpf||120,chain,sub0,delayOf:j=>+p.ch[j].delay||0,hpProt:+c.art.hp||40,mainLim:s=>1.41*Math.pow(10,(+p.ch[s].gain||0)/20)});
+ if(!r)return{err:'Mancano le risposte all\'impulso di alcune misure: rifai le misure con la versione attuale.'};
+ if(!Object.values(r.stats).some(x=>x.used))return{err:'Con queste misure i bassi per canale non migliorano: resta la gestione dei bassi di sempre.',stats:r.stats};
+ const taps={};for(const [j,t] of Object.entries(r.taps)){taps[j]={};/* anche i canali non migliorati: tengono il percorso di sempre verso i sub */for(const [s,v] of Object.entries(t)){if(v.some(x=>Math.abs(x)>1e-7))taps[j][s]=Array.from(v,x=>Math.round(x*1e8)/1e8)}}
+ return{art:{fs,dec:r.dec,dly:r.dly,latMs:r.latMs,taps,stats:r.stats,stereo:!!c.art.stereo}}}
 function useSlot(n){const s=C().slots[n];if(!s||!A.D.dsp.presets.some(p=>p.id===s.id)){A.toast('Slot vuoto');return}A.setPreset(s.id,'slot '+(n+1));A.toast('Attivo lo slot '+(n+1));render()}
 
 /* ---------- disegni ---------- */
@@ -765,6 +803,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
    <p class="note">Calcolato: ${(R.sub.auto||R.sub).delayMs.toFixed(2)} ms${(R.sub.auto||R.sub).invert?', fase invertita':''}. Ora: ${R.sub.delayMs.toFixed(2)} ms${R.sub.invert?', fase invertita':''}. Il grafico dei bassi e il voto si aggiornano subito: se il buco all'incrocio peggiora, torna a 0.</p></div>`:''}
    <label class="chk"><input type="checkbox" data-v="art"${c.art.on?' checked':''}> Bassi attivi (come Dirac ART)</label>
    ${c.art.on||extraSubs().length?`<label class="chk"><input type="checkbox" data-v="mimo"${c.art.mimo!==false?' checked':''}> Filtri MIMO dei bassi (un FIR per ogni cassa di supporto, calcolato su tutti i punti)</label>`:''}
+   ${c.bm.on?artChBox():''}
    ${c.art.on?`<div class="f2c"><div><label class="lbl">Casse che aiutano il sub</label><select data-v="artset"><option value="front"${c.art.set==='front'?' selected':''}>Frontali L e R</option><option value="all"${c.art.set==='all'?' selected':''}>Tutte le casse</option></select></div><div><label class="lbl">Protezione (passa-alto)</label><select data-v="arthp">${[30,40,50,60].map(v=>`<option value="${v}"${(+c.art.hp||40)===v?' selected':''}>${v} Hz</option>`).join('')}</select></div></div>`:''}
    <p class="note">Il segnale del sub esce anche da altre casse, con livello, ritardo e polarità calcolati sulle misure di tutti i punti: le onde stazionarie della stanza si compensano, i bassi diventano più uguali tra i posti e il rimbombo dura meno. Serve misurare più punti, meglio se distanti (divano, letto, sala).</p>${artBox()}${R.sub?`<p class="note">Controllo dei bassi su ${measured().length} punti: sub ${R.sub.delayMs>=0?'ritardato':'anticipato'} di ${Math.abs(R.sub.delayMs).toFixed(1)} ms${R.sub.invert?', fase invertita':''}. All'incrocio la somma guadagna ${Math.max(0,R.sub.gainDb).toFixed(1)} dB e la differenza tra i posti passa da ${R.sub.spreadBefore.toFixed(1)} a ${R.sub.spreadDb.toFixed(1)} dB.</p>`:''}</div>
   <div class="panel adv"><h3>Correzione</h3><select data-v="mode">${Object.entries(MODES).map(([k,n])=>`<option value="${k}"${c.mode===k?' selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -1052,6 +1091,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closes
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-gu]');if(!b||!b.closest('#calView')||!window.RCGeo)return;window.RCGeo.setUnit(b.dataset.gu);render()});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
  if(t.dataset.mic!=null){const m=c.mics[+t.dataset.mic];m[t.dataset.k]=t.value;if(t.dataset.k==='deviceId')m.label=t.options[t.selectedIndex].text;closeMics();A.save();render();return}
+ if(t.dataset.side!=null){c.art.sides=c.art.sides||{};c.art.sides[t.dataset.side]=t.value;A.save();render();return}
  if(t.dataset.bmx!=null){c.bmx=c.bmx||{};c.bmx[t.dataset.bmx]=t.value==='g'?null:t.value==='large'?'large':+t.value;A.save();R=null;msg='Ricalcolo…';render();return}
  if(t.dataset.ex!=null){const k=+t.dataset.ex;c.excl=t.checked?c.excl.filter(x=>x!==k):[...c.excl,k];R=null;A.save();return}
  if(t.dataset.view){view[t.dataset.view]=t.checked;render();return}
@@ -1066,7 +1106,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'mimo':c.art.mimo=t.checked;mimoKey='';R=null;break;
   case'bm':c.bm.on=t.checked;break;case'xo':c.bm.xover=+t.value;break;
   case'subo':c.subOffset=clamp(+t.value,0,15);break;case'basst':c.bassTrim=clamp(+t.value,-10,10);break;case'subn':c.subNudge=clamp(+t.value||0,-10,10);R=null;break;case'subf':c.subFlip=t.checked;R=null;break;
-  case'art':c.art.on=t.checked;break;
+  case'art':c.art.on=t.checked;break;case'artmode':c.art.mode=t.value;c.artMsg=null;c.artStats=null;break;case'artst':c.art.stereo=t.checked;break;
   case'vbpt':vbPt=+t.value;return;
   case'rooml':case'roomw':case'roomh':{c.room=c.room||{};const x=parseFloat(t.value);c.room[v.slice(4)]=x>1&&x<40?x:null;A.save();render();return}
   case'subout':{const s=c.subs;s.out=s.out||[];s.out[+t.dataset.j]=t.value===''?null:+t.value;break}case'artset':c.art.set=t.value;break;case'arthp':c.art.hp=+t.value;break;

@@ -26,7 +26,7 @@ public static class Program
     {
         Console.InputEncoding = System.Text.Encoding.UTF8;
         Console.OutputEncoding = System.Text.Encoding.UTF8;
-        if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) ? 0 : 1;
+        if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) & ArtProc.SelfTest(Console.WriteLine) ? 0 : 1;
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High; } catch { }
         var eng = new Engine(Emit);
         string lastIn = null, lastOut = null, lastMode = "exclusive", lastAsio = null; bool want = false;

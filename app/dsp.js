@@ -25,7 +25,7 @@
     o.bm = { ...d.bm, ...((p && p.bm) || {}) };
     o.limiter = { ...d.limiter, ...((p && p.limiter) || {}) };
     o.ch = Array.from({ length: CH }, (_, k) => ({ ...defChannel(), ...(((p && p.ch) || [])[k] || {}) }));
-    o.ch.forEach(c => { c.peq = Array.isArray(c.peq) ? c.peq.map(f => ({ on: f.on !== false, type: f.type || 'peaking', f: +f.f || 1000, g: +f.g || 0, q: +f.q || 1 })) : [];
+    o.ch.forEach(c => { c.peq = Array.isArray(c.peq) ? c.peq.map(f => ({ on: f.on !== false, type: f.type || 'peaking', f: +f.f || 1000, g: +f.g || 0, q: +f.q || 1, ...(f.tone ? { tone: true } : {}) })) : [];
       c.geq = c.geq && Array.isArray(c.geq.b) ? { q: +c.geq.q || 3, b: c.geq.b.filter(x => Array.isArray(x) && x.length === 2).map(([f, g]) => [+f, +g]) } : null; });
     return o;
   }
@@ -145,17 +145,58 @@
       return { Gain: g, DelayMs: +c.delay || 0, Peq: allPeq(c).filter(f => f.on !== false).map(f => coef(f.type, f.f, f.q, f.g)), Fir: o.firB64 && o.firB64[k] ? o.firB64[k] : null,
         BmHp: hasX ? lr4('highpass', xo, fs) : null, BmLp: hasX ? lr4('lowpass', xo, fs) : null, Large: xo === 'large' };
     });
-    return { Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpStyle: p.upStyle || 'full', UpAdaptive: !!(lay === '5.1' || lay === '7.1'), UpPost: [coef('highpass', 90, BW_DB, 0), coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12, UpDelayMs: [0, 0, 0, 0, 12, 17, 20, 25],
+    // bassi per canale (solo motore di Windows, stessa frequenza della calibrazione): i bassi di ogni canale escono dalle casse scelte
+    // con i loro filtri; tutto il resto aspetta la stessa latenza, e i sub non prendono più la somma dei bassi
+    const A = p.artch, artOn = o.art && A && A.taps && A.fs === fs && p.bm && p.bm.on && !noSub && lay !== '2.0' && !o.bypassSub;
+    if (artOn) for (let k = 0; k < 8; k++) ch[k].DelayMs += A.latMs;
+    const art = artOn ? { Dec: A.dec, Taps: Array.from({ length: 8 }, (_, j) => A.taps[j] ? Array.from({ length: 13 }, (_, s) => A.taps[j][s] ? Array.from(A.taps[j][s]) : null) : null),
+      Pre: (p.ch[0] && p.ch[0].peq || []).filter(f => f.tone && f.on !== false && f.type === 'lowshelf').map(f => coef(f.type, f.f, f.q, f.g)) } : null;
+    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpStyle: p.upStyle || 'full', UpAdaptive: !!(lay === '5.1' || lay === '7.1'), UpPost: [coef('highpass', 90, BW_DB, 0), coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12, UpDelayMs: [0, 0, 0, 0, 12, 17, 20, 25],
       BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
-      Sup: [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
+      Sup: artOn ? [] : [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
         .map(x => supFir(o, x.ch) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)], Fir: supFir(o, x.ch) }
           : ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [biquadCoefs('highpass', +x.hp || 40, BW_DB, 0, fs)] })),
         // sub in più: ricevono l'uscita del sub principale (già corretta) con livello, ritardo e polarità propri
         ...subsOf(p).filter(x => ch[3].Gain !== 0).map(x => supFir(o, x.ch) ? { Ch: x.ch, Gain: 1, DelayMs: 0, Hp: [], Fir: supFir(o, x.ch) }
           : ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [] }))],
-      SubOut: o.subOut || subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0, SubOwnDelayMs: +p.subOwn || 0,
+      SubOut: o.subOut || subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0, SubOwnDelayMs: artOn ? 0 : +p.subOwn || 0,
       Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
+  }
+
+  /* --- bassi per canale (come Dirac ART) ---
+     Ogni canale porta i suoi bassi (sotto l'incrocio) non solo al sub ma a tutte le casse scelte, ciascuna con un suo filtro:
+     i filtri sono calcolati sulle misure di tutti i punti perché ogni canale arrivi uguale in tutti i posti, con meno rimbombo.
+     Si lavora a frequenza ridotta (48 kHz / 32 = 1500 Hz): filtri lunghi ma poco calcolo. Il motore di Windows usa ArtProc
+     (engine/Dsp.cs, uguale a questo); il resto dell'audio viene ritardato della stessa latenza perché tutto resti allineato. */
+  const ART_DEC = fs => fs >= 88200 ? 64 : 32;
+  function artAa(dec) {   // passa-basso a fase lineare per scendere e risalire di frequenza: piatto fino a ~300 Hz a 48 kHz
+    const L = 8 * dec + 1, M = (L - 1) / 2, fc = 0.5 / dec, beta = 7, I0 = x => { let s = 1, t = 1; for (let k = 1; k < 30; k++) { t *= (x / 2 / k) * (x / 2 / k); s += t; } return s; };
+    const h = new Float64Array(L); let sum = 0;
+    for (let n = 0; n < L; n++) { const x = n - M, sinc = x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x), r = x / M; h[n] = sinc * I0(beta * Math.sqrt(Math.max(0, 1 - r * r))) / I0(beta); sum += h[n]; }
+    for (let n = 0; n < L; n++) h[n] /= sum; return h;
+  }
+  // stesso algoritmo del motore: ingressi [sorgente][campioni] (già passati nel passa-basso dell'incrocio) -> uscite [cassa][campioni]
+  function ArtProc(dec, taps, nOut) {
+    const aa = artAa(dec), La = aa.length, Q = Math.ceil(La / dec) + 1, src = Object.keys(taps).map(Number);
+    const T = Math.max(1, ...src.flatMap(j => Object.values(taps[j]).map(t => t.length)));
+    const xr = {}, hd = {}; for (const j of src) { xr[j] = new Float64Array(La); hd[j] = new Float64Array(T); }
+    const ud = Array.from({ length: nOut }, () => new Float64Array(Q)); let w = 0, ph = dec - 1, hw = 0, uw = 0;
+    this.latency = La - 1;
+    this.process = (inp, n) => {
+      const out = Array.from({ length: nOut }, () => new Float64Array(n));
+      for (let i = 0; i < n; i++) {
+        for (const j of src) xr[j][w] = inp[j] ? inp[j][i] : 0;
+        if (++ph === dec) {
+          ph = 0; hw = (hw + 1) % T; uw = (uw + 1) % Q;
+          for (const j of src) { let d = 0; for (let m = 0; m < La; m++) d += aa[m] * xr[j][(w - m + La) % La]; hd[j][hw] = d; }
+          for (let s = 0; s < nOut; s++) { let u = 0; for (const j of src) { const t = taps[j][s]; if (!t) continue; for (let q = 0; q < t.length; q++) u += t[q] * hd[j][(hw - q + T) % T]; } ud[s][uw] = u; }
+        }
+        for (let s = 0; s < nOut; s++) { let y = 0; for (let q = 0, m = ph; m < La; q++, m += dec) y += aa[m] * ud[s][(uw - q + Q) % Q]; out[s][i] = y * dec; }
+        w = (w + 1) % La;
+      }
+      return out;
+    };
   }
 
   /* --- margine automatico contro la saturazione (headroom) ---
@@ -185,7 +226,7 @@
   }
   const HR_MAX = 6;   // oltre, i picchi rari li prende il limitatore: abbassare di più fa sembrare tutto spento
 
-  const api = { CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
+  const api = { ART_DEC, artAa, ArtProc, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

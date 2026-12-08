@@ -309,6 +309,91 @@ public sealed class GraphConfig
     public int BypassSub { get; set; }
     public double SubOwnDelayMs { get; set; }            // ritardo del sub principale dopo la presa per i sub in più / casse di supporto                   // durante la misura di un sub in più (8..12): LFE solo su quel sub
     public int[][] SubOut { get; set; }                  // [canale della scheda, canale interno 8..12]: dove escono i sub in più
+    public ArtConfig Art { get; set; }                   // bassi per canale (null = gestione dei bassi di sempre)
+}
+// Bassi per canale (come Dirac ART): i bassi di ogni canale (già nel passa-basso dell'incrocio) escono da più casse, ognuna con il
+// suo filtro, calcolato in RoomCurve sulle misure di tutti i punti. Si lavora a fs/Dec (1500 Hz a 48 kHz): si scende di frequenza
+// con un passa-basso a fase lineare, si applicano i filtri, si risale con lo stesso passa-basso. Latenza fissa La-1 campioni più
+// quella dentro ai filtri; il resto dell'audio è già ritardato della stessa quantità (in RoomCurve, nei ritardi dei canali).
+// Stesso algoritmo di ArtProc in app/dsp.js (provato con le stesse prove).
+public sealed class ArtConfig
+{
+    public int Dec { get; set; } = 32;
+    public double[][][] Taps { get; set; }      // [canale d'ingresso 0..7][uscita 0..12] -> filtro a fs/Dec (null = niente)
+    public double[][] Pre { get; set; }         // filtri sui bassi di ogni canale prima di distribuirli (es. i bassi del profilo)
+}
+public sealed class ArtProc
+{
+    readonly int dec, La, Q, T, nOut; readonly double[] aa;
+    readonly int[] src; readonly double[][] xr, hd, ud; readonly double[][][] taps;
+    public readonly bool[] Uses; public readonly double[][] Out;
+    int w, ph, hw, uw;
+    public static double[] Aa(int dec)
+    {
+        int L = 8 * dec + 1; double M = (L - 1) / 2.0, fc = 0.5 / dec, beta = 7, sum = 0; var h = new double[L];
+        double I0(double x) { double s = 1, t = 1; for (int k = 1; k < 30; k++) { t *= (x / 2 / k) * (x / 2 / k); s += t; } return s; }
+        for (int n = 0; n < L; n++) { double x = n - M, sinc = x == 0 ? 2 * fc : Math.Sin(2 * Math.PI * fc * x) / (Math.PI * x), r = x / M; h[n] = sinc * I0(beta * Math.Sqrt(Math.Max(0, 1 - r * r))) / I0(beta); sum += h[n]; }
+        for (int n = 0; n < L; n++) h[n] /= sum; return h;
+    }
+    public ArtProc(ArtConfig c, int nOut, int block)
+    {
+        dec = Math.Max(2, c.Dec); aa = Aa(dec); La = aa.Length; Q = (La + dec - 1) / dec + 1; this.nOut = nOut;
+        var list = new System.Collections.Generic.List<int>(); int tmax = 1; taps = new double[8][][]; Uses = new bool[nOut];
+        for (int j = 0; j < 8 && c.Taps != null && j < c.Taps.Length; j++)
+        {
+            if (c.Taps[j] == null) continue; taps[j] = new double[nOut][]; bool any = false;
+            for (int s = 0; s < nOut && s < c.Taps[j].Length; s++) { var t = c.Taps[j][s]; if (t == null || t.Length == 0) continue; taps[j][s] = t; any = true; Uses[s] = true; tmax = Math.Max(tmax, t.Length); }
+            if (any) list.Add(j);
+        }
+        src = list.ToArray(); T = tmax; ph = dec - 1;
+        xr = new double[8][]; hd = new double[8][]; foreach (var j in src) { xr[j] = new double[La]; hd[j] = new double[T]; }
+        ud = new double[nOut][]; Out = new double[nOut][]; for (int s = 0; s < nOut; s++) { ud[s] = new double[Q]; Out[s] = new double[block]; }
+    }
+    public int Latency => La - 1;
+    public void Process(double[][] inp, int n)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            foreach (var j in src) xr[j][w] = inp[j] != null ? inp[j][i] : 0;
+            if (++ph == dec)
+            {
+                ph = 0; hw = (hw + 1) % T; uw = (uw + 1) % Q;
+                foreach (var j in src) { double d = 0; var x = xr[j]; for (int m = 0; m < La; m++) { int q = w - m; if (q < 0) q += La; d += aa[m] * x[q]; } hd[j][hw] = d; }
+                for (int s = 0; s < nOut; s++)
+                {
+                    if (!Uses[s]) continue; double u = 0;
+                    foreach (var j in src) { var t = taps[j][s]; if (t == null) continue; var h = hd[j]; int q = hw; for (int k = 0; k < t.Length; k++) { u += t[k] * h[q]; if (--q < 0) q = T - 1; } }
+                    ud[s][uw] = u;
+                }
+            }
+            for (int s = 0; s < nOut; s++)
+            {
+                if (!Uses[s]) { Out[s][i] = 0; continue; }
+                double y = 0; int q = uw; var us = ud[s];
+                for (int m = ph; m < La; m += dec) { y += aa[m] * us[q]; if (--q < 0) q = Q - 1; }
+                Out[s][i] = y * dec;
+            }
+            if (++w == La) w = 0;
+        }
+    }
+    // autoverifica: un seno a 40/120/250 Hz passa con lo stesso livello e La-1 campioni di ritardo
+    public static bool SelfTest(Action<string> say)
+    {
+        bool ok = true; var cfg = new ArtConfig { Dec = 32, Taps = new double[8][][] };
+        cfg.Taps[0] = new double[13][]; cfg.Taps[0][3] = new double[] { 1 }; cfg.Taps[0][8] = new double[] { 0, 0, 0, -0.5 };
+        foreach (double f in new[] { 40.0, 120.0, 250.0 })
+        {
+            var a = new ArtProc(cfg, 13, 480); int N = 48000; var x = new double[N]; for (int i = 0; i < N; i++) x[i] = Math.Sin(2 * Math.PI * f * i / 48000);
+            var y3 = new double[N]; var y8 = new double[N]; var inp = new double[8][]; var blk = new double[480];
+            for (int s0 = 0; s0 < N; s0 += 480) { Array.Copy(x, s0, blk, 0, 480); inp[0] = blk; a.Process(inp, 480); Array.Copy(a.Out[3], 0, y3, s0, 480); Array.Copy(a.Out[8], 0, y8, s0, 480); }
+            double e = 0, e0 = 0, c = 0; int L = a.Latency; for (int i = 24000; i < N; i++) { e += y3[i] * y3[i]; e0 += x[i] * x[i]; c += y3[i] * x[i - L]; }
+            double db = 10 * Math.Log10(e / e0), corr = c / Math.Sqrt(e * e0);
+            double e8 = 0; for (int i = 24000; i < N; i++) e8 += y8[i] * y8[i]; double db8 = 10 * Math.Log10(e8 / e0);
+            bool good = Math.Abs(db) < 0.2 && corr > 0.999 && Math.Abs(db8 + 6.02) < 0.3;
+            say($"{(good ? "ok  " : "NO  ")}bassi per canale, {f} Hz: livello {db:0.00} dB, allineamento {corr:0.0000}, secondo filtro {db8:0.00} dB (atteso -6,02)"); ok &= good;
+        }
+        return ok;
+    }
 }
 public sealed class BassSupport
 {
@@ -350,6 +435,7 @@ public sealed class Graph
     double curMaster = -1, upMix;          // volume e upmix cambiano con una rampa, mai di colpo
     readonly double[][] workU = new double[CH][];
     readonly Upmixer upx;
+    readonly ArtProc art; readonly double[][] artIn = new double[8][]; readonly Chain[] artPre = new Chain[8];
     public void CopyStateFrom(Graph g) { curMaster = g.curMaster; upMix = g.upMix; }
 
     public Graph(GraphConfig c, double fs, int block)
@@ -392,6 +478,7 @@ public sealed class Graph
                   catch { supFir[sp.Ch] = null; }
               } }
         if (anySup && c.SubOwnDelayMs > 0) { subOwn = new DelayLine(); subOwn.SetDelay((int)Math.Round(c.SubOwnDelayMs * fs / 1000)); }
+        if (c.Art != null && c.Art.Taps != null && c.BmOn) { art = new ArtProc(c.Art, CH, B); for (int j = 0; j < 8; j++) { artIn[j] = new double[B]; artPre[j] = Chain.From(c.Art.Pre); } }
         Master = (c.Mute ? 0 : Math.Pow(10, c.MasterDb / 20));
         UpActive = c.Upmix == "on"; upMix = UpActive ? 1 : 0;
     }
@@ -447,11 +534,14 @@ public sealed class Graph
                 var w = work[k]; var t = tmp[k];
                 Array.Copy(w, t, n);
                 bmLp[k].Process(t, n);                       // ogni canale ha il suo incrocio verso il sub
-                for (int i = 0; i < n; i++) bass[i] += t[i];
+                if (art != null) { Array.Copy(t, artIn[k], n); artPre[k].Process(artIn[k], n); }
+                else for (int i = 0; i < n; i++) bass[i] += t[i];
                 bmHp[k].Process(w, n);
             }
             var lfe = work[3]; bmLfe.Process(lfe, n);
-            for (int i = 0; i < n; i++) lfe[i] += bass[i] * cfg.BmSubGain;
+            if (art != null) { Array.Copy(lfe, artIn[3], n); artPre[3].Process(artIn[3], n); Array.Clear(lfe, 0, n); }
+            if (art != null) art.Process(artIn, n);   // bassi per canale: ognuno ha già il suo percorso verso tutte le casse
+            else for (int i = 0; i < n; i++) lfe[i] += bass[i] * cfg.BmSubGain;
         }
         // 3) catena di ogni canale
         double m0 = curMaster < 0 ? Master : curMaster, m1 = Master;
@@ -459,7 +549,7 @@ public sealed class Graph
         {
             var w = work[k]; var o = output[k];
             if (k >= used && k < IN) { Array.Clear(o, 0, n); continue; }
-            if (k >= IN && supG[k] == 0) { Array.Clear(o, 0, n); continue; }   // sub in più non usato
+            if (k >= IN && supG[k] == 0 && !(art != null && art.Uses[k])) { Array.Clear(o, 0, n); continue; }   // sub in più non usato
             double g = gain[k];
             if (m0 == m1) { double gm = g * m1; for (int i = 0; i < n; i++) w[i] *= gm; }
             else for (int i = 0; i < n; i++) w[i] *= g * (m0 + (m1 - m0) * (i + 1) / n);
@@ -470,6 +560,12 @@ public sealed class Graph
             {
                 if (k == 3) { Array.Copy(w, subOut, n); subOwn?.Process(w, n); }
                 else if (supG[k] != 0) { var t = tmp[k]; Array.Copy(subOut, t, n); supHp[k].Process(t, n); supD[k].Process(t, n); supFir[k]?.Process(t, n); double sg = supG[k]; for (int i = 0; i < n; i++) w[i] += sg * t[i]; }
+            }
+            if (art != null && art.Uses[k] && g != 0)   // bassi per canale: filtri calcolati sulla cassa vera, si aggiunge solo il volume
+            {
+                var a = art.Out[k];
+                if (m0 == m1) for (int i = 0; i < n; i++) w[i] += a[i] * m1;
+                else for (int i = 0; i < n; i++) w[i] += a[i] * (m0 + (m1 - m0) * (i + 1) / n);
             }
             night[k]?.Process(w, n);
             lim[k]?.Process(w, n);

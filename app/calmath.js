@@ -876,7 +876,125 @@
   }
   // risonanze assiali teoriche di una stanza rettangolare (f = c / 2L · n)
   function roomModes(L, W, H, fmax) { const c = 343, out = []; [['lunghezza', L], ['larghezza', W], ['altezza', H]].forEach(([nm, d]) => { if (!(d > 0)) return; for (let n = 1; n < 6; n++) { const fr = c / (2 * d) * n; if (fr <= (fmax || 200)) out.push({ f: Math.round(fr * 10) / 10, dim: nm, n }); } }); return out.sort((a, b) => a.f - b.f); }
-  const api = { smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  /* ---------- bassi per canale (come Dirac ART) ----------
+     Per ogni canale j (frontali, surround, LFE) si cercano i filtri G[j][s] con cui le casse s (sub, sub in più e, se scelte,
+     le altre casse) riproducono i bassi di j. Per ogni frequenza sotto ~2,5x l'incrocio: minimi quadrati su tutti i punti
+     misurati, verso una risposta obiettivo uguale in ogni posto (stesso livello e stesso tempo d'arrivo del canale), con una
+     regolarizzazione che tiene i filtri vicini alla soluzione di oggi (bassi al sub) e un limite di guadagno per ogni cassa.
+     Si provano più regolarizzazioni, si misura il risultato vero (filtri accorciati) e lo si tiene solo se è migliore:
+     posti più uguali, curva più vicina all'obiettivo, rimbombo più corto. Lavora a fs/32 (1500 Hz a 48 kHz).
+     in: pos [{w, ch:{k:misura}}], o: {fs, sources, outs, allowed(j,s), xoOf(j), lfeLpf, chain(k,f)->[re,im], sub0(s,f)->[re,im]
+         (percorso di oggi dai bassi alla cassa s), hpProt, isSub(s), T, dlyMs}
+     out: {dec, dly, latMs, taps:{j:{s:[..]}}, stats:{j:{before,after,used}}} */
+  function artPerChannel(pos, o) {
+    const fs = o.fs || 48000, dec = DSP.ART_DEC(fs), fsd = fs / dec, NF = o.NF || 2048, T = o.T || 640;
+    const dly = Math.round((o.dlyMs || 40) / 1000 * fsd), latS = DSP.artAa(dec).length - 1 + dly * dec, D0 = dly / fsd;
+    const W = pos.map(p => p.w || 1), Wt = W.reduce((a, b) => a + b, 0);
+    const nTop = Math.ceil(260 * NF / fsd), fOf = n => n * fsd / NF;
+    const cx = { mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], ex: t => (f => [Math.cos(-2 * Math.PI * f * t), Math.sin(-2 * Math.PI * f * t)]) };
+    const run = (c, x) => { let z1 = 0, z2 = 0; const y = new Float64Array(x.length); for (let i = 0; i < x.length; i++) { const v = x[i], q = c[0] * v + z1; z1 = c[1] * v - c[4] * q + z2; z2 = c[2] * v - c[5] * q; y[i] = q; } return y; };
+    const aa = DSP.biquadCoefs('lowpass', 400, DSP.BW_DB, 0, fs);
+    // 1) risposta di ogni cassa in ogni punto, sulla scala dei tempi del punto (l'IR parte 20 ms prima dell'arrivo)
+    const ks = [...new Set([...o.sources, ...o.outs])];
+    const H = pos.map(p => { const r = {}; for (const k of ks) { const m = p.ch[k]; if (!m || !m.ir) continue;
+      let h = run(aa, run(aa, Float64Array.from(irDec(m.ir)))); const Ld = Math.min(Math.floor(h.length / dec), Math.round(0.8 * fsd));
+      const re = new Float64Array(NF), im = new Float64Array(NF); for (let i = 0; i < Ld; i++) re[i] = h[i * dec] * dec; fft(re, im);
+      const t0 = (m.arr || 0) - 0.02, R = new Float64Array(nTop + 1), I = new Float64Array(nTop + 1);
+      for (let n = 0; n <= nTop; n++) { const f = fOf(n), a1 = DSP.biquadH(aa, f, fs), a2 = cx.mul(a1, a1), den = a2[0] * a2[0] + a2[1] * a2[1] + 1e-30, e = cx.ex(t0)(f);
+        const v = cx.mul([re[n], im[n]], e), q = cx.mul(v, [a2[0] / den, -a2[1] / den]); R[n] = q[0]; I[n] = q[1]; }
+      r[k] = { R, I, arr: m.arr || 0 }; } return r; });
+    if (!H.every(r => o.sources.every(k => r[k]) && o.outs.every(k => r[k]))) return null;
+    const Hp = (p, k, n) => [H[p][k].R[n], H[p][k].I[n]];
+    const lr4 = (t, f, fc) => { const c = DSP.biquadCoefs(t, fc, DSP.BW_DB, 0, fs), a = DSP.biquadH(c, f, fs); return cx.mul(a, a); };
+    const smoothDb = (arr, oct) => arr.map((_, n) => { if (n < 1) return arr[1]; const f = fOf(n); let t = 0, c = 0; for (let m = 1; m <= nTop; m++) { const g = fOf(m); if (g >= f / Math.pow(2, oct / 2) && g <= f * Math.pow(2, oct / 2)) { t += arr[m]; c++; } } return c ? t / c : arr[n]; });
+    const solveC = (A, b) => { const n = b.length, M = A.map((r, i) => [...r, b[i]]);   // eliminazione di Gauss complessa
+      for (let c = 0; c < n; c++) { let pv = c, pm = 0; for (let r = c; r < n; r++) { const m = Math.hypot(...M[r][c]); if (m > pm) { pm = m; pv = r; } } if (pm < 1e-30) return null; [M[c], M[pv]] = [M[pv], M[c]];
+        const d = M[c][c], dd = d[0] * d[0] + d[1] * d[1], inv = [d[0] / dd, -d[1] / dd];
+        for (let r = 0; r < n; r++) { if (r === c) continue; const fct = cx.mul(M[r][c], inv); if (!fct[0] && !fct[1]) continue; for (let k = c; k <= n; k++) { const t = cx.mul(fct, M[c][k]); M[r][k] = [M[r][k][0] - t[0], M[r][k][1] - t[1]]; } } }
+      return M.map((r, i) => cx.mul(r[n], (d => { const dd = d[0] * d[0] + d[1] * d[1]; return [d[0] / dd, -d[1] / dd]; })(M[i][i]))); };
+    const toTaps = G => { const re = new Float64Array(NF), im = new Float64Array(NF); for (let n = 0; n <= NF / 2; n++) { const g = G(n); re[n] = g[0]; im[n] = g[1]; if (n > 0 && n < NF / 2) { re[NF - n] = g[0]; im[NF - n] = -g[1]; } }
+      fft(re, im, true); const t = new Float64Array(T), fade = Math.round(T * 0.15); for (let i = 0; i < T; i++) t[i] = re[i] * (i >= T - fade ? 0.5 + 0.5 * Math.cos(Math.PI * (i - (T - fade)) / fade) : 1); return t; };
+    const spec = t => { const re = new Float64Array(NF), im = new Float64Array(NF); re.set(t); fft(re, im); return n => [re[n], im[n]]; };
+    const out = { dec, dly, latMs: latS / fs * 1000, T, taps: {}, stats: {} };
+    for (const j of o.sources) {
+      const lfe = j === 3, xo = lfe ? (o.lfeLpf || 120) : o.xoOf(j), fTop = Math.min(250, (lfe ? 1.6 : 2.5) * xo), fLo = 15;
+      const outs = o.outs.filter(s => o.allowed(j, s)); if (!outs.length) continue;
+      // percorso alto del canale (resta sulla sua cassa) e percorso di oggi dei bassi, nello stesso tempo del modello (+D0)
+      const P = (p, n) => { if (lfe) return [0, 0]; const f = fOf(n); return cx.mul(cx.mul(cx.mul(Hp(p, j, n), o.chain(j, f)), lr4('highpass', f, xo)), cx.ex(D0)(f)); };
+      const G0 = (s, n) => cx.mul(o.sub0(j, s, fOf(n)), cx.ex(D0)(fOf(n)));
+      const lpSrc = n => lfe ? lr4('lowpass', fOf(n), xo) : lr4('lowpass', fOf(n), xo);
+      const tot = (Gs, p, n) => { let v = P(p, n); const lp = lpSrc(n); for (const s of outs) { const u = cx.mul(cx.mul(Hp(p, s, n), Gs(s, n)), lp); v = [v[0] + u[0], v[1] + u[1]]; } return v; };
+      // obiettivo: il livello medio di oggi smussato a 1/2 ottava (tiene la curva calibrata, toglie i modi), uguale e allineato in tutti i posti
+      const avgDb = new Float64Array(nTop + 1); for (let n = 1; n <= nTop; n++) { let e = 0; pos.forEach((_, p) => { const v = tot(G0, p, n); e += W[p] * (v[0] * v[0] + v[1] * v[1]); }); avgDb[n] = 10 * Math.log10(e / Wt + 1e-30); }
+      const Mdb = smoothDb(avgDb, 0.5);
+      const tgt = (p, n) => { const f = fOf(n), mag = Math.pow(10, Mdb[n] / 20), ph = lfe ? (z => { const m = Math.hypot(z[0], z[1]) || 1; return [z[0] / m, z[1] / m]; })(lr4('lowpass', f, xo)) : (a => [a[0], a[1]])((x => [x[0] + lr4('highpass', f, xo)[0], x[1] + lr4('highpass', f, xo)[1]])(lr4('lowpass', f, xo)));
+        const tau = H[p][j].arr + (o.delayOf ? o.delayOf(j) / 1000 : 0) + D0; return cx.mul([mag * ph[0], mag * ph[1]], cx.ex(tau)(f)); };
+      const lim = s => o.isSub(s) ? 4 * Math.max(...Array.from({ length: nTop }, (_, n) => Math.hypot(...o.sub0(j, s, fOf(n + 1))))) : (o.mainLim ? o.mainLim(s) : 1.41);
+      const hpC = DSP.biquadCoefs('highpass', o.hpProt || 40, DSP.BW_DB, 0, fs), prot = (s, f) => o.isSub(s) ? [1, 0] : DSP.biquadH(hpC, f, fs);   // le casse non sub non scendono sotto ~40 Hz
+      const metr = Gs => { const b0 = Math.ceil(20 * NF / fsd), b1 = Math.floor(Math.min(200, lfe ? 120 : 2 * xo) * NF / fsd), seatDb = pos.map(() => new Float64Array(nTop + 1));
+        for (let n = 1; n <= nTop; n++) pos.forEach((_, p) => { const v = tot(Gs, p, n); seatDb[p][n] = 10 * Math.log10(v[0] * v[0] + v[1] * v[1] + 1e-30); });
+        const sm = seatDb.map(a => smoothDb(a, 1 / 6)); let sd = 0, dv = 0, c = 0, bias = 0;
+        for (let n = b0; n <= b1; n++) { let m = 0; pos.forEach((_, p) => m += W[p] * sm[p][n]); m /= Wt; let v = 0; pos.forEach((_, p) => v += W[p] * (sm[p][n] - m) ** 2); sd += Math.sqrt(v / Wt);
+          let e = 0; pos.forEach((_, p) => e += W[p] * Math.pow(10, sm[p][n] / 10)); dv += (10 * Math.log10(e / Wt) - Mdb[n]) ** 2; bias += 10 * Math.log10(e / Wt) - Mdb[n]; c++; }
+        let edt = 0; pos.forEach((_, p) => { const re = new Float64Array(NF), im = new Float64Array(NF); for (let n = 1; n <= nTop; n++) { const v = tot(Gs, p, n); re[n] = v[0]; im[n] = v[1]; re[NF - n] = v[0]; im[NF - n] = -v[1]; } fft(re, im, true); edt += W[p] * edtIR(re.subarray(0, Math.round(0.8 * fsd)), fsd); });
+        const r = { sdSeats: sd / c, dev: Math.sqrt(dv / c), bias: bias / c, edt: edt / Wt }; r.score = 1.2 * r.sdSeats + 0.8 * r.dev + 0.015 * r.edt; return r; };
+      const fromTaps = tp => { const S = {}; for (const s of outs) S[s] = spec(tp[s]); return (s, n) => S[s](n); };
+      const tap0 = {}; for (const s of outs) tap0[s] = toTaps(n => G0(s, n));
+      const before = metr(fromTaps(tap0));
+      let best = null;
+      for (const lam of o.lambdas || [0.3]) {
+       let anchor = G0, tp = null, Gsol = null;
+       // passi: soluzione per frequenza -> filtro realizzabile (causale e corto) -> nuova soluzione vicina a quel filtro
+       for (let pass = 0; pass < (o.passes || 5); pass++) {
+        Gsol = {}; for (const s of outs) Gsol[s] = [];
+        for (let n = 0; n <= nTop; n++) {
+          const f = fOf(n); let wb = 0;
+          if (f > fLo && f < fTop) { const lo = Math.log2(f / fLo), hi = Math.log2(fTop / f); wb = Math.min(1, lo / 0.4, hi / 0.5); wb = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, wb)); }
+          const g0 = outs.map(s => G0(s, n)), ga = outs.map(s => anchor(s, n));
+          if (wb <= 0) { outs.forEach((s, i) => Gsol[s][n] = g0[i]); continue; }
+          const lp = lpSrc(n), pr = outs.map(s => prot(s, f));
+          const A = pos.map((_, p) => outs.map((s, i) => cx.mul(cx.mul(Hp(p, s, n), lp), pr[i])));
+          let u = [1, 0];   // fase comune libera: si cerca il livello giusto, uguale e allineato in tutti i posti
+          const tOf = () => pos.map((_, p) => { const d = cx.mul(tgt(p, n), u), q = P(p, n); return [d[0] - q[0], d[1] - q[1]]; });
+          let t = tOf();
+          const no = outs.length; let e = 0; A.forEach((r, p) => r.forEach(a => e += W[p] * (a[0] * a[0] + a[1] * a[1]))); e /= no * Wt;
+          const x0 = outs.map((s, i) => { const q = pr[i], d = q[0] * q[0] + q[1] * q[1] + 1e-30; return cx.mul(ga[i], [q[0] / d, -q[1] / d]); });
+          let l = lam, x = null;
+          for (let ph = 0; ph < 4; ph++) {
+          for (let it = 0; it < 10; it++) {
+            const N = Array.from({ length: no }, (_, a) => Array.from({ length: no }, (_, b) => { let r = [0, 0]; A.forEach((row, p) => { const u = cx.mul([row[a][0], -row[a][1]], row[b]); r = [r[0] + W[p] * u[0], r[1] + W[p] * u[1]]; }); if (a === b) r[0] += l * e; return r; }));
+            const rhs = Array.from({ length: no }, (_, a) => { let r = [l * e * x0[a][0], l * e * x0[a][1]]; A.forEach((row, p) => { const u = cx.mul([row[a][0], -row[a][1]], t[p]); r = [r[0] + W[p] * u[0], r[1] + W[p] * u[1]]; }); return r; });
+            x = solveC(N, rhs); if (!x) break;
+            if (outs.every((s, i) => Math.hypot(...cx.mul(x[i], pr[i])) <= lim(s))) break; l *= 2;
+          }
+          if (!x) break;
+          let c = [0, 0]; pos.forEach((_, p) => { let y = P(p, n); A[p].forEach((a, i) => { const v = cx.mul(a, x[i]); y = [y[0] + v[0], y[1] + v[1]]; }); const d = tgt(p, n), v = cx.mul(y, [d[0], -d[1]]); c = [c[0] + W[p] * v[0], c[1] + W[p] * v[1]]; });
+          const cm = Math.hypot(c[0], c[1]); if (!cm) break; u = [c[0] / cm, c[1] / cm]; t = tOf();
+          }
+          if (x) {   // i minimi quadrati, dove non arrivano, abbassano il livello: si riporta l'energia media sull'obiettivo
+            let et = 0; pos.forEach((_, p) => { const d = tgt(p, n); et += W[p] * (d[0] * d[0] + d[1] * d[1]); });
+            const en = a => { let e = 0; pos.forEach((_, p) => { let y = P(p, n); A[p].forEach((q, i) => { const v = cx.mul(q, x[i]); y = [y[0] + a * v[0], y[1] + a * v[1]]; }); e += W[p] * (y[0] * y[0] + y[1] * y[1]); }); return e; };
+            let a = 1, bestE = Math.abs(Math.log(en(1) / et)); for (let k = 1; k <= 20; k++) { const b = 1 + k * 0.05; if (!outs.every((s, i) => Math.hypot(...cx.mul(x[i], pr[i])) * b <= lim(s))) break; const v = Math.abs(Math.log(en(b) / et)); if (v < bestE) { bestE = v; a = b; } }
+            x = x.map(v => [v[0] * a, v[1] * a]);
+          }
+          outs.forEach((s, i) => { const g = x ? cx.mul(x[i], pr[i]) : g0[i]; Gsol[s][n] = [g0[i][0] + wb * (g[0] - g0[i][0]), g0[i][1] + wb * (g[1] - g0[i][1])]; });
+        }
+        tp = {}; for (const s of outs) tp[s] = toTaps(n => n <= nTop ? Gsol[s][n] : G0(s, n));
+        anchor = fromTaps(tp);
+       }
+        const m = metr(fromTaps(tp)); if (o.debug) console.log("j", j, "lam", lam, JSON.stringify(m), "senza taglio", JSON.stringify(metr((s, n) => n <= nTop ? Gsol[s][n] : G0(s, n)))); if (!best || m.score < best.m.score) best = { m, tp, lam };
+      }
+      if (best && best.m.bias < -0.2) {   // livello medio un po' basso: si alza tutta la parte dei bassi (al massimo +2 dB)
+        const k = Math.pow(10, Math.min(2, -best.m.bias) / 20), tp = {}; for (const s of outs) tp[s] = best.tp[s].map(v => v * k);
+        const m = metr(fromTaps(tp)); if (m.score < best.m.score) best = { m, tp, lam: best.lam };
+      }
+      const used = best && best.m.score < before.score * 0.95;
+      out.taps[j] = used ? best.tp : tap0; out.stats[j] = { before, after: used ? best.m : before, used, lam: best && best.lam };
+    }
+    return out;
+  }
+
+  const api = { artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

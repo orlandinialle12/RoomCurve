@@ -289,5 +289,49 @@ console.log('3.6.7: alti (sopra 8 kHz), finestra FDW, aumenti larghi, margine an
   const h = new Float32Array(256); h[0] = 1.5; near(DSP.headroomDb(DSP.defPreset(), { layout: '2.0', fs, fir: [h] }), 4, 0.01, 'margine: conta anche il FIR (×1,5 = +3,5 dB, arrotondato in su a 4)');
 }
 
+console.log('3.7.0 bassi per canale (come Dirac ART)');
+{
+  const fs = 48000, D = DSP, CAL = require('../app/calmath.js');
+  // il processore: piatto fino a 250 Hz, ritardo esatto La-1, e un secondo filtro a -6 dB esce a -6 dB
+  for (const f of [40, 120, 250]) {
+    const N = 48000, x = new Float64Array(N); for (let i = 0; i < N; i++) x[i] = Math.sin(2 * Math.PI * f * i / fs);
+    const a = new D.ArtProc(32, { 0: { 3: [1], 8: [0, 0, -0.5] } }, 13), y = a.process([x], N);
+    let e = 0, e0 = 0, c = 0, e8 = 0; for (let i = 24000; i < N; i++) { e += y[3][i] ** 2; e0 += x[i] ** 2; c += y[3][i] * x[i - a.latency]; e8 += y[8][i] ** 2; }
+    near(10 * Math.log10(e / e0), 0, 0.2, `bassi per canale: ${f} Hz passa allo stesso livello`);
+    ok(c / Math.sqrt(e * e0) > 0.999, `bassi per canale: ${f} Hz con ritardo esatto ${a.latency} campioni`);
+    near(10 * Math.log10(e8 / e0), -6.02, 0.3, `bassi per canale: secondo filtro a -6 dB (${f} Hz)`);
+  }
+  // stanza simulata con modi: due sub, posti distanti. Il calcolo deve rendere i posti più uguali e il rimbombo più corto
+  const Lx = 5.5, Ly = 4.2, L = Math.round(fs * 0.9), modes = [[1, 0], [0, 1], [1, 1], [2, 0], [2, 1], [0, 2]].map(([a, b]) => ({ a, b, f: 171.5 * Math.hypot(a / Lx, b / Ly) }));
+  const spk = { 0: [1.2, 0.2], 1: [4.3, 0.2], 2: [2.75, 0.2], 3: [0.4, 0.4], 8: [5.1, 4.0], 4: [0.3, 3.6], 5: [5.2, 3.6] }, seats = []; for (const dx of [-0.4, 0, 0.4]) for (const dy of [-0.3, 0, 0.3]) seats.push([2.75 + dx, 2.8 + dy]);
+  const phi = (m, [x, y]) => Math.cos(m.a * Math.PI * x / Lx) * Math.cos(m.b * Math.PI * y / Ly);
+  const hp55 = D.biquadCoefs('highpass', 55, D.BW_DB, 0, fs);
+  const ir = (st, k) => { const h = new Float64Array(L), d = Math.hypot(st[0] - spk[k][0], st[1] - spk[k][1]), arr = 0.02 + d / 343, i0 = Math.round(arr * fs); h[i0] = 1 / Math.max(d, 0.5);
+    for (const m of modes) { const A = 2.5 * phi(m, st) * phi(m, spk[k]); for (let i = i0; i < L; i++) { const t = (i - i0) / fs; h[i] += A * Math.exp(-t / 0.25) * Math.sin(2 * Math.PI * m.f * t) * 2 * Math.PI * m.f / fs * 3; } }
+    if (k !== 3 && k !== 8) { let z1 = 0, z2 = 0; for (let i = 0; i < L; i++) { const v = h[i], q = hp55[0] * v + z1; z1 = hp55[1] * v - hp55[4] * q + z2; z2 = hp55[2] * v - hp55[5] * q; h[i] = q; } }
+    return { ir: CAL.irEnc(Float32Array.from(h)), arr }; };
+  const pos = seats.map((st, i) => ({ w: i === 4 ? 2 : 1, ch: Object.fromEntries(Object.keys(spk).map(k => [k, ir(st, +k)])) }));
+  const base = { fs, sources: [0, 3], outs: [0, 1, 2, 3, 8, 4, 5], xoOf: () => 80, lfeLpf: 120, chain: () => [1, 0], delayOf: () => 0, isSub: s => s === 3 || s === 8, hpProt: 40, passes: 4,
+    sub0: (j, s) => (s === 3 || s === 8) ? [1, 0] : [0, 0] };
+  const r = CAL.artPerChannel(pos, { ...base, allowed: () => true });
+  ok(r && r.stats[0].used && r.stats[3].used, 'bassi per canale: nella stanza simulata il calcolo migliora sinistro e LFE');
+  ok(r && r.stats[0].after.sdSeats < r.stats[0].before.sdSeats * 0.85, 'bassi per canale: posti più uguali (' + (r && r.stats[0].before.sdSeats.toFixed(1)) + ' → ' + (r && r.stats[0].after.sdSeats.toFixed(1)) + ' dB)');
+  ok(r && r.stats[0].after.edt < r.stats[0].before.edt * 0.85, 'bassi per canale: rimbombo più corto (' + (r && Math.round(r.stats[0].before.edt)) + ' → ' + (r && Math.round(r.stats[0].after.edt)) + ' ms)');
+  near(r && r.latMs, 45.33, 0.1, 'bassi per canale: latenza 40 ms + 5,3 ms del cambio di frequenza');
+  // sub indipendenti: il sinistro non usa il sub di destra
+  const r2 = CAL.artPerChannel(pos, { ...base, sources: [0], allowed: (j, s) => !(j === 0 && s === 8) });
+  ok(r2 && !r2.taps[0][8] && r2.taps[0][3], 'sub indipendenti: il canale sinistro usa solo il sub di sinistra');
+  // configurazione del motore: Art presente solo con il motore di Windows, tutto il resto ritardato della latenza, niente supporto vecchio
+  const p = D.defPreset(); p.bm = { ...p.bm, on: true }; p.bassSup = [{ ch: 0, gainDb: 0, delayMs: 0, hp: 40 }];
+  p.artch = { fs, dec: 32, latMs: 45.33, taps: { 0: { 3: [1, 0.5] }, 3: { 3: [1] } } }; p.ch[0].peq = [{ type: 'lowshelf', f: 120, q: 0.7, g: 6, on: true, tone: true }];
+  const cw = D.engineConfig(p, { layout: '5.1', fs, art: true }), cc = D.engineConfig(p, { layout: '5.1', fs, art: false });
+  ok(cw.Art && cw.Art.Dec === 32 && cw.Art.Taps[0][3].length === 2 && cw.Art.Taps[3][3][0] === 1 && cw.Art.Taps[1] === null, 'bassi per canale: i filtri arrivano al motore di Windows');
+  near(cw.Ch[1].DelayMs - cc.Ch[1].DelayMs, 45.33, 0.01, 'bassi per canale: le altre casse aspettano la stessa latenza');
+  ok(cw.Sup.length === 0 && cc.Sup.length === 1, 'bassi per canale: il supporto dei bassi di prima si spegne');
+  ok(cw.Art.Pre.length === 1, 'bassi per canale: i bassi del profilo valgono anche per il nuovo percorso');
+  ok(!cc.Art, 'CamillaDSP: niente bassi per canale, resta la gestione di sempre');
+  ok(!D.engineConfig(p, { layout: '5.1', fs: 44100, art: true }).Art, 'bassi per canale: a una frequenza diversa dalla calibrazione si torna al metodo di sempre');
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);
