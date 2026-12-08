@@ -139,6 +139,36 @@ async function pinkMeasure(){
   else PK.msg='Misura interrotta.'}
  catch(e){PK.msg='Errore: '+e.message}
  finally{stop();st.avg=was.avg;st.path=was.path;PK.on=false;PK.cur=null;render()}}
+/* pareggio del livello fra gli slot: rumore rosa su sinistro e destro con ogni slot salvato, livello pesato C
+   al microfono; ogni slot riceve un ritocco di volume (±6 dB) così il confronto ⇄ è alla pari */
+const SM={on:false,cancel:false,msg:'',res:null};
+const cW=f=>{const f2=f*f,a=12194*12194;return 20*Math.log10(a*f2/((f2+20.6*20.6)*(f2+a)))+0.06};
+async function slotMatch(){
+ if(SM.on||PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Correzione: il rumore rosa passa dal DSP');return}
+ const sv=A.savedSlots();if(sv.length<2){A.toast('Salva almeno 2 slot per pareggiarli');return}
+ if(!A.D.dsp.on){A.toast('Metti «Dopo» (correzione accesa) prima di pareggiare gli slot');return}
+ SM.on=true;SM.cancel=false;SM.res=null;const was={avg:st.avg,path:st.path,cur:A.D.dsp.cur};stop();st.path='dsp';st.avg='inf';
+ const out=[];
+ try{for(const {i,p} of sv){if(SM.cancel)break;A.setPreset(p.id,'pareggio livello');await A.applyDSP();A.applyVol();await sleep(1200);
+   let pw=0,n=0;for(const k of [0,1]){if(SM.cancel)break;SM.msg=`Slot ${i+1} · ${NAMES[k]}…`;render();await start(k);await sleep(1800);st.acc=null;st.n=0;await sleep(5000);
+    if(st.noSig)throw new Error('il microfono non sente il rumore rosa ('+NAMES[k]+')');
+    pw+=st.acc.reduce((a,v,j)=>a+v*Math.pow(10,cW(BANDS[j])/10),0);n++}
+   if(SM.cancel)break;
+   // il ritocco già attivo è dentro la misura: lo tolgo per avere il livello «nudo» dello slot
+   out.push({i,p,db:10*Math.log10(pw/n+1e-20)-(+p.lvlTrim||0)})}
+  if(!SM.cancel&&out.length>1){const ref=out.reduce((a,x)=>a+x.db,0)/out.length;
+   for(const x of out){x.trim=Math.round(Math.max(-6,Math.min(6,ref-x.db))*10)/10;x.p.lvlTrim=x.trim}A.save();
+   SM.res=out.map(x=>({i:x.i,trim:x.trim}));SM.msg='Fatto: ora gli slot suonano allo stesso volume (rumore rosa, pesatura C). Il ritocco vale con «Dopo» e si spegne in Opzioni › «Pareggia il volume tra Prima e Dopo e tra gli slot».'}
+  else if(SM.cancel)SM.msg='Pareggio interrotto.'}
+ catch(e){SM.msg='Pareggio non riuscito: '+e.message}
+ finally{stop();st.avg=was.avg;st.path=was.path;A.setPreset(was.cur,'fine pareggio');SM.on=false;render()}}
+function slotMatchPanel(){const sv=A.savedSlots();if(sv.length<2)return'';
+ const rows=sv.map(({i,p})=>`<tr><td>Slot ${i+1}</td><td>${esc(p.name.split(' · ').slice(1).join(' · ')||p.name)}</td><td>${isFinite(+p.lvlTrim)&&p.lvlTrim!=null?((+p.lvlTrim>0?'+':'')+(+p.lvlTrim).toFixed(1)+' dB'):'—'}</td></tr>`).join('');
+ return`<div class="panel" style="margin-top:14px"><h3>Pareggia il livello degli slot</h3>
+  <p class="note" style="margin-top:0">Per confrontare due calibrazioni (es. sub tutti insieme e sub stereo) allo stesso volume: misura il rumore rosa sui canali sinistro e destro con ogni slot e mette a ogni slot un piccolo ritocco di volume. Microfono al posto d'ascolto, fermo.</p>
+  <table class="peqt"><thead><tr><th>Slot</th><th>Calibrazione</th><th>Ritocco</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="row">${SM.on?'<button class="warn" data-r="smstop">Ferma</button>':'<button class="act" data-r="smgo">Pareggia il livello</button>'}${!SM.on&&sv.some(x=>x.p.lvlTrim)?'<button data-r="smclear">Togli i ritocchi</button>':''}</div>
+  ${SM.msg?`<p class="note">${esc(SM.msg)}</p>`:''}</div>`}
 // gain delle bande che, sommati come filtri veri, danno la forma voluta (le campane vicine si sovrappongono)
 function solve(fcs,want,lim,fs){let g=want.slice();for(let it=0;it<60;it++){const r=DSP.peqResponse(fcs.map((f,i)=>({type:'peaking',f,g:g[i],q:PK.q})),fcs,fs);g=g.map((v,i)=>clamp(v+0.7*(want[i]-r[i]),lim[0]-3,lim[1]+3))}
  return g.map(v=>Math.round(v*10)/10)}
@@ -204,13 +234,14 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
  <div class="panel"><h3>Microfono</h3><select data-r="mic" id="rtMic" aria-label="Microfono"><option value="">${esc(calMic().label||'— scegli il microfono di misura —')}</option></select><p class="note" id="rtMicNote"></p>
   <p class="note">${calPts()?'Con il file di calibrazione del microfono.':'<span class="bad">Senza file di calibrazione.</span> Il microfono del PC o del telefono non è piatto e spesso Windows lo filtra (riduzione rumore, guadagno automatico): le barre mostrano soprattutto il microfono, non la stanza. Per tarare usa l\'UMIK-1 con il suo file (Calibra › Microfoni).'}</p>
   <label class="lbl">Taratura SPL (dB da aggiungere ai dBFS)</label><input type="number" step="0.5" value="${st.spl}" data-r="spl">
-  <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>${pinkPanel()}`;
+  <p class="note">Il valore SPL è una stima: per averlo esatto confrontalo una volta con un fonometro e correggi questo numero. Il microfono si sceglie in Calibra › Microfoni.</p></div></div>${pinkPanel()}${slotMatchPanel()}`;
  requestAnimationFrame(draw);fillMics();sigNote()}
 async function fillMics(){const sel=$('#rtMic');if(!sel)return;let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId!=='default'&&x.deviceId!=='communications')}catch(e){}
  const cur=micId(),cm=calMic();sel.innerHTML=`<option value=""${cur?'':' selected'}>— scegli il microfono di misura —</option>`+d.map(x=>`<option value="${esc(x.deviceId)}"${x.deviceId===cur?' selected':''}>${esc(x.label||'Microfono')}${x.deviceId===cm.deviceId&&cm.pts?' · calibrato':''}</option>`).join('');
  // stesso microfono e stesso file di Calibra: lo stato si vede anche qui
  const nt=document.getElementById('rtMicNote');if(nt){nt.className='note'+(cur&&cm.pts?' good':' bad');nt.textContent=!cur?'Nessun microfono di misura scelto: sceglilo qui o in Calibra › Microfono (vale per tutti e due).':cm.pts?'File di calibrazione caricato: '+(cm.file||'ok')+'.':'Senza file di calibrazione: le letture non sono corrette. Caricalo in Calibra › Microfono.'}}
 
+window.__slotMatch=slotMatch;window.__SM=SM;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#rtaView'))return;const a=t.dataset.r;
  if(a==='ch'){const k=t.dataset.k==='mic'?null:+t.dataset.k;if(st.on&&st.ch===k){stop();return}start(k)}
  else if(a==='stop')stop();
@@ -221,6 +252,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t
  else if(a==='noisex'){st.noise=null;render()}
  else if(a==='treset'){RT().pts=CAL.targetPts('x');A.save();draw()}
  else if(a==='pkgo')pinkMeasure();
+ else if(a==='smgo')slotMatch();
+ else if(a==='smstop'){SM.cancel=true}
+ else if(a==='smclear'){for(const {p} of A.savedSlots())delete p.lvlTrim;A.save();A.applyVol();SM.msg='Ritocchi tolti.';render()}
  else if(a==='pkstop'){PK.cancel=true}
  else if(a==='pkapply')pinkApply();
  else if(a==='pkundo')pinkUndo();

@@ -227,6 +227,35 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5f) Profili legati agli slot e pareggio del livello fra slot (idea di hansbkk)');
+  {
+    const { pg, errs } = await open('it');
+    const r = await pg.evaluate(async () => {
+      const A = window.__app, D = A.D, w = ms => new Promise(r => setTimeout(r, ms));
+      const base = A.curPreset(), mk = (n, t) => { const p = JSON.parse(JSON.stringify(base)); p.id = 'slt' + n; p.name = 'Slot ' + n + ' · prova'; p.lvlTrim = t; D.dsp.presets.push(p); return p; };
+      const a = mk(1, -2), b = mk(2, 1.5); D.calib.slots = [{ id: a.id, name: a.name }, { id: b.id, name: b.name }]; D.dsp.on = true;
+      const click = sel => { const e = document.querySelector(sel); if (e) e.click(); return !!e; };
+      location.hash = '#motore'; await w(600);
+      click('[data-a="prof"][data-v="film"]'); await w(400);
+      const box = document.getElementById('eProfSlot'); const hasBox = !!box;
+      A.setPreset(a.id); if (box) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); } await w(200);
+      click('[data-a="prof"][data-v="music"]'); await w(200); A.setPreset(b.id); await w(200);
+      click('[data-a="prof"][data-v="film"]'); await w(300); const afterFilm = D.dsp.cur;
+      const trimA = A.slotTrim();
+      click('[data-a="prof"][data-v="music"]'); await w(300); const afterMusic = D.dsp.cur, trimB = A.slotTrim();
+      D.dsp.on = false; const trimOff = A.slotTrim(); D.dsp.on = true;
+      location.hash = '#rta'; await w(800);
+      const panel = /Pareggia il livello degli slot/.test(document.getElementById('rtaView')?.innerText || '');
+      return { hasBox, afterFilm, afterMusic, trimA, trimB, trimOff, panel, ida: a.id, idb: b.id };
+    });
+    ok(r.hasBox, 'casella «Ogni profilo ricorda il suo slot» presente con 2 slot');
+    ok(r.afterFilm === r.ida && r.afterMusic === r.idb, 'cambiando profilo si passa allo slot legato (' + r.afterFilm + ', ' + r.afterMusic + ')');
+    ok(r.trimA === -2 && r.trimB === 1.5 && r.trimOff === 0, 'ritocco di livello dello slot applicato solo con «Dopo» (' + [r.trimA, r.trimB, r.trimOff] + ')');
+    ok(r.panel, 'pagina RTA: riquadro «Pareggia il livello degli slot»');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
