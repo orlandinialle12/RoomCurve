@@ -1045,7 +1045,12 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    if(!items.length)return;const pts=ARR[c.arr].pts;
    const r=await window.RCRew.importDialog(items,{points:pts.length,pointName:i=>window.RCPtName(pts[i]),chans:chans()});if(!r||!r.items.length)return;
    await importIrs(r.items,r.opts);break}
-  case'import':{const r=await A.X.openText(['json']);if(!r)return;try{const m=JSON.parse(r.text);if(!m.positions)throw 0;M=m;await saveM();R=null;A.toast('Misure importate')}catch(err){A.toast('File non valido')}break}
+  case'import':{const r=await A.X.openText(['json']);if(!r)return;let j;try{j=JSON.parse(r.text.replace(/^\uFEFF/,''))}catch(err){A.toast('File non leggibile: non è un file di misure di RoomCurve');return}
+   // vanno bene sia le misure esportate (misure-roomcurve.json) sia un progetto (progetto-roomcurve.json, misure dentro)
+   const m=j&&j.positions?j:j&&j.misure&&j.misure.positions?j.misure:null;
+   if(!m||!m.positions.some(Boolean)){A.toast('In questo file non ci sono misure');return}
+   M=m;if(m.arr&&ARR[arrBase(m.arr)])c.arr=arrBase(m.arr);c.cur=0;await saveM();R=null;A.save();
+   A.toast(`Misure importate: ${measured().length} punti${m.arr?' · '+(ARR[arrBase(m.arr)]?.name||m.arr):''}${j.misure?' (dal progetto)':''}`);break}
   case'grp':selG=t.dataset.v;break;
   case'ftab':filTab=t.dataset.v;break;
   case'goesp':window.__calGo('esp');return;

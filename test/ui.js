@@ -206,6 +206,27 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5e) Importa: misure esportate e file progetto (bug 3.7.3: il progetto dava «File non valido»)');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
+    const r = await pg.evaluate(async () => {
+      const meas = JSON.parse(await (await fetch('/misure.json')).text()); meas.arr = 'bed1';
+      const c = window.__app.D.calib; c.arr = 'chair'; window.__calGo('mis'); await new Promise(r => setTimeout(r, 800));
+      const out = {};
+      for (const [k, file] of [['progetto', { type: 'roomcurve-progetto', v: 1, calib: {}, misure: meas }], ['misure', meas]]) {
+        window.cabina.openText = async () => ({ name: k + '.json', text: JSON.stringify(file) });
+        const b = [...document.querySelectorAll('[data-c="import"]')][0]; if (!b) { out[k] = 'nessun pulsante'; continue; }
+        b.click(); await new Promise(r => setTimeout(r, 1500));
+        out[k] = { arr: c.arr, n: window.__calR() ? Object.keys(window.__calR().ch).length : 0 };
+      }
+      return out; });
+    ok(r.progetto && r.progetto.arr === 'bed1' && r.progetto.n > 0, 'Importa accetta il file progetto e prende la disposizione delle misure (' + JSON.stringify(r.progetto) + ')');
+    ok(r.misure && r.misure.n > 0, 'Importa accetta le misure esportate');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
