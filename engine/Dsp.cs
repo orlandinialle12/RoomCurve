@@ -216,7 +216,7 @@ public sealed class Upmixer
             if (b >= kLo)
             {
                 if (cen) { w = psi * psi; w *= w; }                                       // solo le sorgenti davvero al centro
-                if (amb) g = Math.Sqrt(Math.Max(0, 1 - coh));
+                if (amb) g = Math.Sqrt(Math.Max(0, 1 - coh)) * (2 * Math.Sqrt(pll[b] * prr[b]) / sum);   // ambienza: suono diverso ma presente in tutti e due i lati
             }
             wc[b] = 0.6 * wc[b] + 0.4 * w; ga[b] = 0.6 * ga[b] + 0.4 * g; w = wc[b]; g = ga[b];
             double cr = w * (lr + rr) * 0.5, ci = w * (li + ri) * 0.5;                    // la parte al centro
@@ -272,7 +272,7 @@ public sealed class Upmixer
         Check(c1[2] > c1[0] + 15 && c1[2] > c1[1] + 15, "la voce esce dal centrale, almeno 15 dB sopra L e R");
         Check(c1[4] < -60 && c1[5] < -60, "stile center: niente ai surround");
         var (c2, _) = Run("full", v, z); say("suono tutto a sinistra, stile full: " + F(c2));
-        Check(c2[0] > 2.0 && c2[2] < c2[0] - 15 && c2[1] < c2[0] - 15, "un suono tutto a sinistra resta a sinistra");
+        Check(c2[0] > 2.0 && c2[2] < c2[0] - 15 && c2[1] < c2[0] - 15 && c2[4] < c2[0] - 25, "un suono tutto a sinistra resta a sinistra (non va al centrale né ai surround)");
         var (c3, k3) = Run("amb", a1, a2); say($"ambienza (L e R scorrelati), stile amb: {F(c3)}, correlazione SL/SR {k3:0.00}");
         Check(c3[4] > -6 && c3[5] > -6, "l'ambienza arriva ai surround");
         Check(k3 > -0.2, "i due surround non sono in controfase");
