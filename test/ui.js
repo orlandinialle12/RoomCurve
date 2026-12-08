@@ -1,0 +1,169 @@
+// RoomCurve - prove dell'interfaccia: apre il vero programma (app/index.html) in un browser senza finestra, con il motore audio
+// finto (registra i comandi che riceverebbe) e misure finte generate qui, poi fa clic come un utente e controlla cosa arriva al motore.
+// Uso: node test/ui.js   (serve playwright; per usare il Chrome di sistema: CHROME_PATH=/usr/bin/google-chrome node test/ui.js)
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const CAL = require('../app/calmath.js'), DSP = require('../app/dsp.js');
+const APP = path.join(__dirname, '..', 'app');
+let fail = 0, n = 0;
+const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
+
+/* ---------- motore e sistema finti (come preload.js, senza Electron) ---------- */
+const STUB = `<script>
+window.__cmds=[];window.__blobs={};
+window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
+ loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp'},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
+ saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
+ saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
+ appInfo:async()=>({version:'99.0.0',platform:'win32',arch:'x64',data:'x',engine:true}),openSound:async()=>{},openSoundCpl:async()=>{},openUrl:async()=>{},quit:async()=>{},
+ importCinema:async()=>({ok:false}),on:(ch,cb)=>{(window.__on=window.__on||{})[ch]=cb},remoteSet:async()=>({ok:true}),remoteState:()=>{},
+ updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[]};
+</script>`;
+
+/* ---------- misure finte: 9 punti, 5.1, casse con passa-alto a 50 Hz, sub fino a 120 Hz, riflessioni e una risonanza ---------- */
+function fakeMeasurements() {
+  const fs = 48000, L = Math.round(fs * 0.4), on = Math.round(fs * 0.02), dist = [3.0, 3.0, 2.8, 3.2, 2.2, 2.2];
+  const run = (c, x) => { const y = new Float64Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = c[0] * x[i] + c[1] * x1 + c[2] * x2 - c[4] * y1 - c[5] * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
+  const positions = [];
+  for (let j = 0; j < 9; j++) {
+    const ch = {};
+    for (let k = 0; k < 6; k++) {
+      let x = new Float64Array(L); x[on] = 0.5; x[on + Math.round(fs * (0.0031 + j * 0.0004))] += 0.25; x[on + Math.round(fs * 0.0072)] -= 0.15;
+      for (let i = on; i < L; i++) { const t = (i - on) / fs; x[i] += 0.01 * Math.exp(-t * 6) * Math.sin(2 * Math.PI * 45 * t + j); }
+      if (k === 3) { x = run(DSP.biquadCoefs('lowpass', 120, DSP.BW_DB, 0, fs), run(DSP.biquadCoefs('lowpass', 120, DSP.BW_DB, 0, fs), x)); }
+      else { x = run(DSP.biquadCoefs('highpass', 50, DSP.BW_DB, 0, fs), x); x = run(DSP.biquadCoefs('lowpass', 18000, DSP.BW_DB, 0, fs), x); }
+      const res = CAL.response(x, fs, on - Math.round(fs * 0.002)), r3 = a => a.map(v => Math.round(v * 1000) / 1000);
+      ch[k] = { mag: r3(res.mag), re: r3(res.re.map(v => v * 1e3)), im: r3(res.im.map(v => v * 1e3)), arr: dist[k] / 343 + 0.3, snr: 60, ir: CAL.irEnc(Float32Array.from(x.slice(0, L))) };
+    }
+    positions.push({ ch, mic: 0, date: '2026-12-08T10:00:00Z', t0: 0 });
+  }
+  return JSON.stringify({ v: 2, fs, layout: '5.1', arr: 'chair', positions, date: '2026-12-08T10:00:00Z' });
+}
+
+function serve(meas) {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
+  return http.createServer((q, r) => {
+    const u = decodeURIComponent(q.url.split('?')[0].split('#')[0]);
+    if (u === '/misure.json') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(meas); }
+    const f = path.join(APP, u === '/' ? 'index.html' : u);
+    if (!f.startsWith(APP) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+    let b = fs.readFileSync(f);
+    if (u === '/' || u === '/index.html') b = Buffer.from(b.toString().replace('<script src="i18n.js"></script>', STUB + '<script src="i18n.js"></script>'));
+    r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(b);
+  }).listen(0);
+}
+
+(async () => {
+  const srv = serve(fakeMeasurements()), port = srv.address().port, base = `http://127.0.0.1:${port}/index.html`;
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  const open = async lang => {
+    const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
+    pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()); });
+    await pg.route(u => !u.href.startsWith(`http://127.0.0.1:${port}/`), r => r.fulfill({ status: 404, body: '{}' })); // niente internet: GitHub, font
+    await pg.addInitScript(l => { try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang);
+    await pg.goto(base); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => { const m = document.getElementById('modal'); if (m) m.hidden = true; });
+    return { pg, errs };
+  };
+  const lastCfg = pg => pg.evaluate(() => { const c = window.__cmds.filter(x => x.cmd === 'config').pop(); return c ? c.cfg : null; });
+  const lastVol = pg => pg.evaluate(() => { const c = window.__cmds.filter(x => x.cmd === 'volume').pop(); return c ? c.db : null; });
+  const settle = pg => pg.waitForTimeout(400);
+
+  console.log('1) Il programma si apre in italiano e in inglese');
+  {
+    const { pg, errs } = await open('it');
+    ok(await pg.locator('#upAuto').count() === 1, 'pagina principale caricata');
+    ok(errs.length === 0, 'nessun errore in italiano: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+    const en = await open('en');
+    const txt = await en.pg.evaluate(() => document.body.innerText);
+    ok(/Upmix to 5\.1/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti');
+    ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
+    await en.pg.close();
+  }
+
+  console.log('2) Contenuti stereo e profili (bug 3.6.8: il profilo Musica spegneva la conversione in 5.1)');
+  {
+    const { pg, errs } = await open('it');
+    for (const prof of ['film', 'music', 'night']) {
+      await pg.click(`.top [data-a="prof"][data-v="${prof}"]`).catch(() => pg.evaluate(p => { window.__app.D.profile = p; window.__app.applyDSP(); }, prof));
+      await pg.click('#upAuto'); await settle(pg);
+      let cfg = await lastCfg(pg); ok(cfg && cfg.Upmix === 'auto', `profilo ${prof}: «Converti in 5.1» arriva al motore (Upmix=${cfg && cfg.Upmix})`);
+      await pg.click('#upOff'); await settle(pg);
+      cfg = await lastCfg(pg); ok(cfg && cfg.Upmix === 'off', `profilo ${prof}: «Lascia in stereo» arriva al motore`);
+    }
+    await pg.click('#upAuto'); await settle(pg);
+    ok(await pg.locator('#upStyleRow').isVisible(), 'con «Converti in 5.1» compaiono gli stili');
+    await pg.click('[data-a="ups"][data-v="amb"]'); await settle(pg);
+    let cfg = await lastCfg(pg); ok(cfg.MatUp[2][0] === 0 && cfg.MatUp[2][1] === 0 && cfg.MatUp[4][0] !== 0, 'stile «Solo ambienza»: niente al centrale, ambienza ai surround');
+    await pg.click('[data-a="ups"][data-v="center"]'); await settle(pg);
+    cfg = await lastCfg(pg); ok(cfg.MatUp[2][0] > 0 && cfg.MatUp[4][0] === 0, 'stile «Solo voce al centrale»: centrale sì, surround no');
+    await pg.click('#upOff'); await settle(pg);
+    ok(!(await pg.locator('#upStyleRow').isVisible()), 'con «Lascia in stereo» gli stili spariscono');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('3) Bassi, alti e «Azzera» (bug 3.6.5)');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { const A = window.__app; A.D.profile = 'music'; A.D.tone.music = { b: 4, t: -3, d: 2 }; A.save(); });
+    await pg.click('.top [data-a="prof"][data-v="music"]').catch(() => {}); await settle(pg);
+    await pg.evaluate(() => { document.getElementById('tones').__h = ''; });
+    await pg.click('[data-a="tone-reset"]'); await settle(pg);
+    const v = await pg.evaluate(() => [...document.querySelectorAll('#tones input[data-tone]')].map(i => +i.value));
+    ok(v.length === 3 && v.every(x => x === 0), 'dopo «Azzera» i tre cursori sono a 0: ' + v.join(', '));
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('4) Volume e margine anti-saturazione');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(async () => { const A = window.__app, p = A.curPreset(); p.ch[0].gain = 2; p.ch[0].peq = [{ on: true, type: 'peaking', f: 60, g: 3, q: 2 }]; p.limiter = { ...(p.limiter || {}), auto: true }; A.D.vol = -20; A.D.dsp.on = true; await A.applyDSP(); A.applyVol(); });
+    await pg.waitForTimeout(500);
+    ok(await pg.evaluate(() => window.__app.HR) === 5, 'margine calcolato: +2 dB di livello e +3 dB di EQ = 5 dB');
+    ok(await lastVol(pg) === -25, 'al motore arriva il volume abbassato del margine (−20 − 5 = ' + (await lastVol(pg)) + ')');
+    await pg.evaluate(async () => { const A = window.__app; A.curPreset().limiter.auto = false; await A.applyDSP(); A.applyVol(); });
+    await pg.waitForTimeout(300);
+    ok(await lastVol(pg) === -20, 'margine spento: volume come impostato');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('5) Calibrazione completa con le misure finte (filtri, alti, esportazione nello slot)');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; });
+    await pg.waitForTimeout(800);
+    await pg.evaluate(() => { const c = window.__app.D.calib; c.arr = 'chair'; c.mode = 'peq'; c.bm = { on: true, xover: 80 }; window.__calGo('fil'); });
+    await pg.waitForTimeout(6000);
+    const note = await pg.evaluate(() => [...document.querySelectorAll('.note')].some(e => /Sopra gli 8 kHz la correzione è dolce/.test(e.innerText)));
+    ok(note, 'nella pagina delle curve c\'è la nota sugli alti');
+    const slot = pg.locator('[data-c="toslot"]').first();
+    ok(await slot.count() === 1, 'c\'è il pulsante per salvare nello slot');
+    if (await slot.count()) { await slot.click(); await pg.waitForTimeout(2500); }
+    const P = await pg.evaluate(() => window.__app.curPreset());
+    const peq = (P.ch[0] && P.ch[0].peq) || [];
+    ok(peq.length > 0, `filtri PEQ salvati per la cassa sinistra (${peq.length})`);
+    ok(peq.filter(f => f.f >= 5000).every(f => f.q <= 2 && f.g <= 3 && f.g >= -6), 'sopra i 5 kHz solo campane larghe, tra −6 e +3 dB');
+    ok(peq.filter(f => f.g > 0).every(f => f.q <= 3), 'gli aumenti sono larghi (Q ≤ 3)');
+    const cfg = await lastCfg(pg);
+    ok(cfg && cfg.Ch && cfg.Ch[0].Peq.length === peq.filter(f => f.on !== false).length, 'i filtri salvati arrivano al motore');
+    ok(errs.length === 0, 'nessun errore nella calibrazione: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('6) Pagina DSP');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#dsp'; }); await pg.waitForTimeout(1500);
+    ok(await pg.locator('#hrNote').count() === 1 && await pg.locator('#lmA').count() === 1, 'c\'è il margine automatico con la sua nota');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  await browser.close(); srv.close();
+  console.log(`\n${n - fail}/${n} prove dell'interfaccia superate`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('NO: ' + (e && e.stack || e)); process.exit(1); });
