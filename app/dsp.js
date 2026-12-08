@@ -199,6 +199,13 @@
     };
   }
 
+  // per CamillaDSP (non cambia frequenza al suo interno): lo stesso filtro a piena frequenza, con lo stesso ritardo del motore (La-1)
+  function artFullFir(t, dec) {
+    const aa = artAa(dec), La = aa.length, h = (La - 1) / 2, out = new Float32Array(h + t.length * dec + La);
+    for (let q = 0; q < t.length; q++) { const v = t[q]; if (!v) continue; const b = h + q * dec; for (let m = 0; m < La; m++) out[b + m] += v * aa[m]; }
+    return out;
+  }
+
   /* --- margine automatico contro la saturazione (headroom) ---
      Somma per ogni cassa livello + EQ + FIR (+ dialoghi sul centrale) e trova il punto più alto sopra 0 dB: il volume generale
      scende di quanto serve perché un segnale a 0 dBFS non saturi mai, prima ancora del limitatore. Si calcola sul profilo completo
@@ -226,7 +233,7 @@
   }
   const HR_MAX = 6;   // oltre, i picchi rari li prende il limitatore: abbassare di più fa sembrare tutto spento
 
-  const api = { ART_DEC, artAa, ArtProc, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
+  const api = { ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);

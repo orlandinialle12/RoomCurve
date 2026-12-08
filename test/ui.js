@@ -188,6 +188,18 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5d) Rumore rosa con il microfono in movimento');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#rta'; }); await pg.waitForTimeout(1500);
+    const cb = pg.locator('input[data-r="pkmmm"]');
+    ok(await cb.count() === 1, 'c\'è la scelta «Microfono in movimento»');
+    if (await cb.count()) { await cb.check(); await pg.waitForTimeout(500); }
+    ok(await pg.locator('select[data-r="pkms"]').count() === 1 && await pg.evaluate(() => /Misura con il microfono in movimento/.test(document.body.innerText)), 'con il microfono in movimento cambiano durata e pulsante');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');

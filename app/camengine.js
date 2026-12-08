@@ -71,7 +71,18 @@
     }
     return k => names[k] ? firCache[names[k]] : null;
   }
-  async function makeConfig(c) { const o = opts(); o.firPath = await firPaths(c); o.supFirPath = await supFirPaths(c); return CC.build(c, o); }
+  // bassi per canale: un FIR a piena frequenza per ogni coppia canale -> cassa
+  async function artFirPaths(c) {
+    const A = c.Art; if (!A || !A.Taps) return null; const need = [], names = {}, D = window.CinemaDSP;
+    A.Taps.forEach((row, j) => (row || []).forEach((t, s) => { if (!t || !t.length) return; const n = 'art-' + j + '-' + s + '-' + hash(JSON.stringify(t)) + '.wav'; names[j + '_' + s] = n; if (!firCache[n]) need.push({ t, n }); }));
+    if (need.length) {
+      const fs = +S().rate || 48000;
+      const paths = await X.camFiles(need.map(q => ({ name: q.n, b64: toB64(CC.wavF32(D.artFullFir(q.t, A.Dec), fs)) })));
+      need.forEach((q, i) => { firCache[q.n] = paths[i]; });
+    }
+    return (j, s) => names[j + '_' + s] ? firCache[names[j + '_' + s]] : null;
+  }
+  async function makeConfig(c) { const o = opts(); o.firPath = await firPaths(c); o.supFirPath = await supFirPaths(c); o.artFirPath = await artFirPaths(c); return CC.build(c, o); }
   async function upload() {
     if (!cfg || !want) return;
     const conf = await makeConfig(cfg);

@@ -89,6 +89,24 @@ ok(cms.mixers.rc_uscita.mapping.find(m => m.dest === 4).sources[0].channel === 3
 check('misura-sub2', cms);
 ok(cfgSup.Sup.length === 4 && cfgSup.Sup[0].Gain < 0, 'bassi attivi nella configurazione del motore');
 check('pulse-51-bassi-attivi', CC.build(cfgSup, { samplerate: fsr, chunksize: 1024, capture: { type: 'Pulse', device: 'roomcurve.monitor', channels: 8 }, playback: { type: 'Pulse', device: 'x', channels: 8 }, inOrder: 'wav', outOrder: 'wav' }));
+// bassi per canale con CamillaDSP: un FIR a piena frequenza per coppia canale -> cassa, sommato dopo la catena della cassa
+{
+  const pa = { ...preset, bm: { ...preset.bm, on: true }, subs: { n: 2, list: [{ out: 6, gainDb: 0, delayMs: 0, inv: false }] },
+    artch: { fs: fsr, dec: 32, latMs: 45.33, taps: { 0: { 3: [0.5, 0.2, -0.1], 8: [0.4] }, 1: { 3: [0.5] }, 3: { 3: [1], 8: [0.8], 0: [0.1] } } } };
+  const ca = DSP.engineConfig(pa, { layout: '5.1', fs: fsr, art: true });
+  const files = {}; const artFirPath = (j, s) => { const t = ca.Art.Taps[j] && ca.Art.Taps[j][s]; if (!t) return null; const f = path.join(out, 'check', `art-${j}-${s}.wav`); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(CC.wavF32(DSP.artFullFir(t, 32), fsr))); files[j + '_' + s] = f; return f; };
+  const cc = CC.build(ca, { ...base, playback: { ...base.playback, channels: 8 }, artFirPath });
+  ok(cc.mixers.rc_art_copie && cc.mixers.rc_art_somma, 'CamillaDSP: bassi per canale con le copie e la somma');
+  ok(cc.mixers.rc_art_somma.channels.out === 13 && cc.mixers.rc_art_somma.mapping.find(m => m.dest === 8), 'CamillaDSP: il sub in più riceve i bassi per canale');
+  ok(!cc.mixers.rc_copie_bassi.mapping.find(m => m.dest === 3), 'CamillaDSP: il sub non prende più la somma dei bassi');
+  ok(Object.keys(files).length === 6, 'CamillaDSP: un FIR per ogni coppia (6)');
+  check('pulse-51-bassi-per-canale', cc);
+  // lo stesso filtro a piena frequenza suona come il motore (che lavora a 1500 Hz): seno a 60 Hz, stesso livello e stesso tempo
+  const t = [0.5, 0.2, -0.1, 0, 0.3], N = 48000, x = new Float64Array(N); for (let i = 0; i < N; i++) x[i] = Math.sin(2 * Math.PI * 60 * i / fsr);
+  const a = new DSP.ArtProc(32, { 0: { 3: t } }, 13).process([x], N)[3], h = DSP.artFullFir(t, 32);
+  let e = 0, d = 0; for (let i = 30000; i < N; i++) { let y = 0; for (let m = 0; m < h.length; m++) if (h[m]) y += h[m] * x[i - m]; d += (y - a[i]) ** 2; e += a[i] ** 2; }
+  ok(10 * Math.log10(d / e) < -40, 'bassi per canale: CamillaDSP e motore di Windows danno lo stesso risultato (' + (10 * Math.log10(d / e)).toFixed(0) + ' dB di differenza)');
+}
 const conf51 = CC.build(cfg, base);
 check('pulse-51', conf51);
 // i coefficienti nel file sono quelli del motore di Windows

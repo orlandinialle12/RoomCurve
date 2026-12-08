@@ -108,7 +108,7 @@ function drawDots(g,L,bw,gy,abs){const tp=targetPts(),TL=targetLine(abs),off=TL[
    Rumore rosa su ogni canale, attraverso il DSP, in più posizioni del microfono; media della potenza in terzi d'ottava;
    EQ a terzi d'ottava verso la curva obiettivo (si aggiunge ai filtri dello sweep), poi misura di controllo e ritocco. */
 const DSP=window.CinemaDSP;
-const PK={on:false,cur:null,pos:0,data:{},lo:300,hi:16000,npos:4,secs:8,lv:true,undo:null,res:{},pass:1,msg:'',cancel:false,q:3};
+const PK={mmm:false,mmmSecs:20,on:false,cur:null,pos:0,data:{},lo:300,hi:16000,npos:4,secs:8,lv:true,undo:null,res:{},pass:1,msg:'',cancel:false,q:3};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const pinkCh=()=>chans().filter(k=>k!==3||PK.lo<100);
 function tPts(k){if(st.tgt==='custom'){const r=RT();return r.pts&&r.pts.length>1?r.pts:CAL.targetPts('x')}if(st.tgt&&st.tgt!=='cal')return CAL.targetPts(st.tgt);
@@ -128,12 +128,14 @@ async function pinkMeasure(){
  if(PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Correzione: il rumore rosa passa dal DSP');return}
  PK.on=true;PK.cancel=false;const was={avg:st.avg,path:st.path};stop();st.path='dsp';st.avg='inf';
  const fail=[];
- try{for(const k of pinkCh()){if(PK.cancel)break;PK.cur=k;PK.msg=`Posizione ${PK.pos+1}: ${NAMES[k]}…`;render();await start(k);await sleep(1800);st.acc=null;st.n=0;
-   for(let t=0;t<PK.secs*10&&!PK.cancel;t++)await sleep(100);
+ try{for(const k of pinkCh()){if(PK.cancel)break;PK.cur=k;PK.msg=PK.mmm?`${NAMES[k]}: muovi lentamente il microfono intorno alla testa…`:`Posizione ${PK.pos+1}: ${NAMES[k]}…`;render();await start(k);await sleep(1800);st.acc=null;st.n=0;
+   // microfono in movimento (MMM): una misura lunga mentre il microfono gira intorno al posto, media continua della potenza
+   const secs=PK.mmm?PK.mmmSecs:PK.secs;for(let t=0;t<secs*10&&!PK.cancel;t++){if(PK.mmm&&t%10===0){const m=$('#pkMsg');if(m)m.textContent=`${NAMES[k]}: muovi lentamente il microfono in una sfera di 30–50 cm intorno alla testa (ancora ${secs-t/10} s)`}await sleep(100)}
    if(PK.cancel)break;if(st.noSig){fail.push(A.LBL[k]);continue}
    (PK.data[k]=PK.data[k]||[]).push(st.acc.slice())}
   const fm=fail.length?` Non misurati (il microfono non sente il rumore rosa): ${fail.join(', ')}. Controlla quelle casse e ripeti la posizione.`:'';
-  if(!PK.cancel){PK.pos++;PK.msg=(PK.pos<PK.npos?`Posizione ${PK.pos} fatta. Sposta il microfono di 30–60 cm intorno al posto principale (stessa altezza delle orecchie) e misura la posizione ${PK.pos+1}.`:`Fatte ${PK.pos} posizioni: premi "Calcola e applica".`)+fm}
+  if(!PK.cancel&&PK.mmm){PK.pos=PK.npos;PK.msg='Misura con il microfono in movimento fatta: premi "Calcola e applica".'+fm}
+  else if(!PK.cancel){PK.pos++;PK.msg=(PK.pos<PK.npos?`Posizione ${PK.pos} fatta. Sposta il microfono di 30–60 cm intorno al posto principale (stessa altezza delle orecchie) e misura la posizione ${PK.pos+1}.`:`Fatte ${PK.pos} posizioni: premi "Calcola e applica".`)+fm}
   else PK.msg='Misura interrotta.'}
  catch(e){PK.msg='Errore: '+e.message}
  finally{stop();st.avg=was.avg;st.path=was.path;PK.on=false;PK.cur=null;render()}}
@@ -165,13 +167,15 @@ function pinkPanel(){const p=A.curPreset(),E=A.E||{},has=p.ch.some(x=>x.geq&&x.g
   <div class="row" style="margin:0;gap:14px;flex-wrap:wrap">
    <label class="chk" style="margin:0;white-space:nowrap">Correggi da <select data-r="pklo">${[[20,'20 Hz (tutto)'],[100,'100 Hz'],[200,'200 Hz'],[300,'300 Hz'],[500,'500 Hz']].map(([v,n])=>`<option value="${v}"${PK.lo===v?' selected':''}>${n}</option>`).join('')}</select></label>
    <label class="chk" style="margin:0;white-space:nowrap">fino a <select data-r="pkhi">${[[8000,'8 kHz'],[12500,'12,5 kHz'],[16000,'16 kHz'],[20000,'20 kHz']].map(([v,n])=>`<option value="${v}"${PK.hi===v?' selected':''}>${n}</option>`).join('')}</select></label>
-   <label class="chk" style="margin:0;white-space:nowrap">Posizioni <select data-r="pkn">${[1,2,3,4,5,6,8].map(v=>`<option${PK.npos===v?' selected':''}>${v}</option>`).join('')}</select></label>
-   <label class="chk" style="margin:0;white-space:nowrap">Secondi per canale <select data-r="pks">${[5,8,12,20].map(v=>`<option${PK.secs===v?' selected':''}>${v}</option>`).join('')}</select></label>
+   <label class="chk" style="margin:0;white-space:nowrap"><input type="checkbox" data-r="pkmmm"${PK.mmm?' checked':''}> Microfono in movimento</label>
+   ${PK.mmm?`<label class="chk" style="margin:0;white-space:nowrap">Secondi per canale <select data-r="pkms">${[15,20,30,45].map(v=>`<option${PK.mmmSecs===v?' selected':''}>${v}</option>`).join('')}</select></label>`:`<label class="chk" style="margin:0;white-space:nowrap">Posizioni <select data-r="pkn">${[1,2,3,4,5,6,8].map(v=>`<option${PK.npos===v?' selected':''}>${v}</option>`).join('')}</select></label>
+   <label class="chk" style="margin:0;white-space:nowrap">Secondi per canale <select data-r="pks">${[5,8,12,20].map(v=>`<option${PK.secs===v?' selected':''}>${v}</option>`).join('')}</select></label>`}
    <label class="chk" style="margin:0;white-space:nowrap"><input type="checkbox" data-r="pklv"${PK.lv?' checked':''}> Regola anche i livelli</label></div>
+  ${PK.mmm?'<p class="note">Microfono in movimento (MMM): per ogni canale una misura lunga mentre muovi piano il microfono intorno alla testa, all\'altezza delle orecchie. La media di tutta la zona toglie i picchi e i buchi che cambiano spostandosi di pochi centimetri, soprattutto negli alti. Tieni il microfono lontano dal corpo (braccio teso o asta).</p>':''}
   <p class="note">Sotto i ${PK.lo} Hz lavora la correzione dello sweep${PK.lo>=100?' (il subwoofer non viene misurato)':''}. Aumento massimo ${C().maxBoost||3} dB per banda, come nella calibrazione. Preset: <b>${esc(p.name)}</b>.</p>
   ${!E.running?'<p class="note bad">Avvia la correzione nella pagina Correzione: il rumore rosa deve passare dal DSP.</p>':''}
   <table class="peqt"><thead><tr><th>Canale</th><th>Posizioni misurate</th><th>Scarto medio</th><th>Bande oltre ±3 dB</th><th>EQ rumore rosa</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="row">${PK.on?'<button class="warn" data-r="pkstop">Ferma</button>':`<button class="act" data-r="pkgo">Misura la posizione ${PK.pos+1}</button><button data-r="pkapply"${PK.pos?'':' disabled'}>Calcola e applica</button>`}
+  <div class="row">${PK.on?'<button class="warn" data-r="pkstop">Ferma</button>':`<button class="act" data-r="pkgo">${PK.mmm?'Misura con il microfono in movimento':`Misura la posizione ${PK.pos+1}`}</button><button data-r="pkapply"${PK.pos?'':' disabled'}>Calcola e applica</button>`}
    ${PK.pos&&!PK.on?'<button data-r="pkreset">Ricomincia le misure</button>':''}${PK.undo?'<button data-r="pkundo">Annulla l\'ultima correzione</button>':''}${has?'<button data-r="pkclear">Togli l\'EQ del rumore rosa</button>':''}</div>
   <p class="note" id="pkMsg">${esc(PK.msg)}</p>
   <p class="note">Passaggio ${PK.pass}. Di solito bastano 2 passaggi: misura e correzione, poi misura di controllo e ritocco. Lo scarto medio dovrebbe scendere sotto 1,5 dB.</p></div>`}
@@ -237,6 +241,8 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#rtaView'
  else if(r==='pkhi'){PK.hi=+t.value;render()}
  else if(r==='pkn'){PK.npos=+t.value;render()}
  else if(r==='pks'){PK.secs=+t.value}
+ else if(r==='pkmmm'){PK.mmm=t.checked;PK.data={};PK.pos=0;PK.msg='';render()}
+ else if(r==='pkms'){PK.mmmSecs=+t.value}
  else if(r==='pklv'){PK.lv=t.checked}});
 // trascinamento dei punti della curva
 let drag=null;

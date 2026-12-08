@@ -31,7 +31,7 @@
     const filters = {}, mixers = {}, processors = {}, pipeline = [];
     const addF = (name, f, chs) => { filters[name] = f; pipeline.push({ type: 'Filter', channels: chs, names: [name] }); };
     // canali interni: 8, oppure 13 se ci sono sub in più (S2..S6 = 8..12)
-    const NI = (cfg.Sup || []).some(x => x.Ch >= 8) ? 13 : 8; let chN = 8;
+    const NI = (cfg.Sup || []).some(x => x.Ch >= 8) ? 13 : 8; let chN = 8, artSum = null;
     const upOn = !cfg.Bypass && cfg.Upmix === 'on';
     // 1) ingresso -> 8 canali RoomCurve, con la matrice (passante, riduzione 7.1->5.1, oppure upmix)
     const M = cfg.Bypass ? null : (upOn ? cfg.MatUp : cfg.MatPass);
@@ -59,7 +59,26 @@
       }
       // 3) gestione dei bassi: ogni canale manda una copia filtrata al sub
       const ch = k => (cfg.Ch || [])[k] || {};
-      if (cfg.BmOn) {
+      // bassi per canale (come Dirac ART): ogni canale porta i suoi bassi a più casse, un FIR per ogni coppia canale -> cassa
+      const art = cfg.BmOn && cfg.Art && cfg.Art.Taps && o.artFirPath ? cfg.Art : null, pairs = [];
+      if (art) art.Taps.forEach((row, j) => (row || []).forEach((t, s) => { if (t && t.length && o.artFirPath(j, s)) pairs.push({ j, s }); }));
+      if (art && pairs.length) {
+        const srcs = [...new Set(pairs.map(p => p.j))], NP = 16 + pairs.length;
+        mixers.rc_copie_bassi = { description: 'Copia dei bassi di ogni canale / per-channel bass copies', channels: { in: 8, out: 16 },
+          mapping: [...Array.from({ length: 8 }, (_, k) => k === 3 ? null : { dest: k, sources: [{ channel: k, gain: 0, inverted: false }] }).filter(Boolean),
+            ...srcs.map(j => ({ dest: 8 + j, sources: [{ channel: j, gain: 0, inverted: false }] }))] };
+        pipeline.push({ type: 'Mixer', name: 'rc_copie_bassi' });
+        for (const j of srcs) {
+          if (j === 3) (cfg.BmLfe || []).forEach((c, i) => addF('rc_LFE_passa_basso' + (i + 1), free(c), [11]));
+          else { (ch(j).BmHp || cfg.BmHp || []).forEach((c, i) => addF(`rc_${RC[j]}_passa_alto${i + 1}`, free(c), [j])); (ch(j).BmLp || cfg.BmLp || []).forEach((c, i) => addF(`rc_${RC[j]}_bassi${i + 1}`, free(c), [8 + j])); }
+          (art.Pre || []).forEach((c, i) => addF(`rc_${RC[j]}_bassi_profilo${i + 1}`, free(c), [8 + j]));
+        }
+        mixers.rc_art_copie = { description: 'Un canale per ogni coppia canale -> cassa / one channel per source -> speaker pair', channels: { in: 16, out: NP },
+          mapping: [...Array.from({ length: 8 }, (_, k) => ({ dest: k, sources: [{ channel: k, gain: 0, inverted: false }] })), ...pairs.map((p, i) => ({ dest: 16 + i, sources: [{ channel: 8 + p.j, gain: 0, inverted: false }] }))] };
+        pipeline.push({ type: 'Mixer', name: 'rc_art_copie' });
+        pairs.forEach((p, i) => addF(`rc_art_${RC[p.j]}_a_${RC[p.s] || ('S' + (p.s - 6))}`, { type: 'Conv', parameters: { type: 'Wav', filename: o.artFirPath(p.j, p.s) } }, [16 + i]));
+        artSum = { NP, pairs };
+      } else if (cfg.BmOn) {
         const bass = [];
         for (let k = 0; k < used; k++) if (k !== 3 && !ch(k).Large) bass.push(k);
         if (bass.length) {
@@ -89,6 +108,14 @@
         const fp = c.Fir && o.firPath ? o.firPath(k) : null;
         if (fp) addF(`rc_${RC[k]}_fir`, { type: 'Conv', parameters: { type: 'Wav', filename: fp } }, [k]);
       }
+      // 4a) bassi per canale: le coppie (già filtrate) si sommano nelle casse vere, dopo la catena di ogni cassa (come nel motore)
+      if (artSum) {
+        const NA = artSum.pairs.some(p => p.s >= 8) ? 13 : 8;
+        mixers.rc_art_somma = { description: 'Bassi di ogni canale sommati nelle casse / per-channel bass summed into the speakers', channels: { in: artSum.NP, out: NA },
+          mapping: Array.from({ length: NA }, (_, k) => ({ dest: k, sources: [...(k < 8 ? [{ channel: k, gain: 0, inverted: false }] : []), ...artSum.pairs.map((p, i) => p.s === k ? { channel: 16 + i, gain: 0, inverted: false } : null).filter(Boolean)] })).filter(m => m.sources.length) };
+        pipeline.push({ type: 'Mixer', name: 'rc_art_somma' });
+        chN = NA;
+      }
       // 4b) bassi attivi e sub in più: l'uscita del sub (già corretta) esce anche da altre casse o da altri sub,
       //     con livello, ritardo e polarità propri (i sub in più sono i canali interni 8..12)
       const sup = (cfg.Sup || []).filter(x => (x.Ch < used || x.Ch >= 8) && x.Ch !== 3 && x.Gain);
@@ -109,7 +136,7 @@
         chN = NI;
       }
       // 5) modalità notte (compressore) e limitatore
-      const mains = [...Array.from({ length: used }, (_, k) => k), ...(chN > 8 ? sup.filter(x => x.Ch >= 8).map(x => x.Ch) : [])];
+      const mains = [...Array.from({ length: used }, (_, k) => k), ...(chN > 8 ? [...new Set([...sup.filter(x => x.Ch >= 8).map(x => x.Ch), ...(artSum ? artSum.pairs.filter(p => p.s >= 8).map(p => p.s) : [])])] : [])];
       if (cfg.Night) {
         processors.rc_notte = { type: 'Compressor', parameters: { channels: chN, attack: 0.01, release: 0.35, threshold: -32, factor: 4, makeup_gain: 0, monitor_channels: mains, process_channels: mains } };
         pipeline.push({ type: 'Processor', name: 'rc_notte' });

@@ -3,6 +3,8 @@
 **Free, open-source room correction for home theaters, hi-fi and recording studios (2.0 / 2.1 / 5.1 / 7.1): Windows, Linux and macOS.**
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
+⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
+
 🌐 **Website / Sito: https://orlandinialle12.github.io/RoomCurve/**  
 🎬 **Video (2 min): https://youtu.be/2_7ZOTZV48c**  
 💬 **Discord: [https://discord.gg/nB8nzaXsCv](https://discord.gg/nB8nzaXsCv)**: chat, setup help, graphs / aiuto, grafici, novità  
