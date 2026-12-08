@@ -97,6 +97,63 @@
     }
     return out;
   }
+  /* ---------- gamma alta (sopra 4-8 kHz) ----------
+     Sopra gli 8 kHz la lunghezza d'onda è sotto i 4 cm: spostando il microfono di pochi centimetri picchi e buchi cambiano del tutto.
+     Per questo in alto: smussamento più largo (da 1/6 fino a 1/2 ottava), punto principale che pesa di più, correzione dolce. */
+  const HF = { s0: 4000, s1: 8000, s2: 12000, w0: 5000, w1: 10000, mainBoost: 4, boostF: 6000, boostMax: 3, cutF: 8000, cutMax: 6, qF: 5000, qMax: 2 };
+  const ramp = (f, a, b) => f <= a ? 0 : f >= b ? 1 : LOG2(f / a) / LOG2(b / a);
+  // frazione d'ottava dello smussamento a ogni frequenza: 'base' fino a 4 kHz, 1/3 a 8 kHz, 1/2 da 12 kHz in su (mai più stretta di 'base')
+  function smoothFrac(f, base) {
+    if (f <= HF.s0) return base;
+    const fr = f < HF.s1 ? base + (3 - base) * ramp(f, HF.s0, HF.s1) : 3 + (2 - 3) * ramp(f, HF.s1, HF.s2);
+    return Math.min(base, fr);
+  }
+  function smoothHF(mag, base = 6) {
+    const out = [];
+    for (let i = 0; i < mag.length; i++) {
+      const w = Math.max(1, Math.round(48 / smoothFrac(GRID[i], base) / 2));
+      let s = 0, n = 0;
+      for (let j = Math.max(0, i - w); j <= Math.min(mag.length - 1, i + w); j++) { s += Math.pow(10, mag[j] / 10); n++; }
+      out.push(10 * Math.log10(s / n));
+    }
+    return out;
+  }
+  // quanto pesa in più il punto principale: 1× fino a 5 kHz, sale fino a 4× a 10 kHz
+  const mainBoostAt = f => 1 + (HF.mainBoost - 1) * ramp(f, HF.w0, HF.w1);
+  // media in potenza di più punti con pesi; 'main' = indice (nella lista) del punto principale, che in alto pesa di più
+  function averageW(list, w, main = 0) {
+    if (!list.length) return [];
+    return GRID.map((f, i) => { let s = 0, t = 0; const mb = mainBoostAt(f); list.forEach((m, k) => { const q = (w[k] ?? 1) * (k === main ? mb : 1); s += q * Math.pow(10, m[i] / 10); t += q; }); return 10 * Math.log10(s / t); });
+  }
+  /* finestra che si accorcia salendo in frequenza (FDW): 300 ms fino a 200 Hz (si vedono i modi della stanza), poi sempre meno
+     fino a 8 cicli da 3 kHz in su (minimo 2 ms): in alto conta il suono diretto della cassa, non le riflessioni tardive.
+     Restituisce la differenza da sommare alla risposta a finestra lunga: l'equilibrio generale (media su un'ottava) resta quello
+     della risposta in stanza, così le curve obiettivo valgono ancora; cambiano solo i dettagli (picchi e buchi). */
+  const FDW_T = [300, 160, 80, 40, 20, 10, 5, 3, 2];
+  function fdwTime(f) { if (f <= 200) return 300; const cyc = f >= 3000 ? 8 : Math.exp(Math.log(60) + (Math.log(8) - Math.log(60)) * LOG2(f / 200) / LOG2(3000 / 200)); return Math.max(2, Math.min(300, cyc / f * 1000)); }
+  function fdwDelta(ir, fs) {
+    const { k } = peakIndex(ir), st = Math.max(0, k - Math.round(fs * 0.001)), fin = Math.round(fs * 0.0005);
+    const N = pow2(Math.max(Math.round(fs * 0.3), fs / 2));
+    const mags = FDW_T.map(T => {
+      const L = Math.min(ir.length - st, Math.round(fs * T / 1000)), fo = Math.max(1, Math.round(L * 0.5));
+      const re = new Float64Array(N), im = new Float64Array(N);
+      for (let i = 0; i < L; i++) { let w = 1; if (i < fin) w = 0.5 - 0.5 * Math.cos(Math.PI * i / fin); if (i > L - fo) w *= 0.5 + 0.5 * Math.cos(Math.PI * (i - (L - fo)) / fo); re[i] = ir[st + i] * w; }
+      fft(re, im);
+      return GRID.map(f => { const x = f * N / fs, i0 = Math.floor(x), t = x - i0; const a = re[i0] * (1 - t) + re[i0 + 1] * t, b = im[i0] * (1 - t) + im[i0 + 1] * t; return 10 * Math.log10(a * a + b * b + 1e-24); });
+    });
+    const fd = GRID.map((f, i) => {
+      const T = fdwTime(f); let j = 0; while (j < FDW_T.length - 1 && FDW_T[j + 1] >= T) j++;
+      if (j >= FDW_T.length - 1 || FDW_T[j] === T) return mags[j][i];
+      const t = Math.log(FDW_T[j] / T) / Math.log(FDW_T[j] / FDW_T[j + 1]); return mags[j][i] * (1 - t) + mags[j + 1][i] * t;
+    });
+    const lg = mags[0], fdS = smooth(fd, 1), lgS = smooth(lg, 1);
+    return GRID.map((f, i) => f <= 200 ? 0 : (fd[i] - fdS[i]) - (lg[i] - lgS[i]));
+  }
+
+  // limiti della correzione a ogni frequenza: in alto al massimo +3 dB e -6 dB
+  const boostCap = (f, mb) => f >= HF.boostF ? Math.min(mb, HF.boostMax) : mb;
+  const cutCap = (f, mc) => f >= HF.cutF ? Math.min(mc, HF.cutMax) : mc;
+
   // media di più posizioni (potenza), la prima posizione pesa di più
   function average(list, firstWeight = 2) {
     if (!list.length) return [];
@@ -152,7 +209,7 @@
   /* ---------- EQ parametrica automatica ---------- */
   function autoPEQ(meas, opts) {
     const fs = opts.fs || 48000, maxF = opts.maxFilters || 10, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 12;
-    const sm = smooth(meas, 6);
+    const sm = opts.isSub ? smooth(meas, 6) : smoothHF(meas, 6);
     const tgt = GRID.map(f => target(opts.target, opts.custom, f));
     const ref = opts.isSub ? [40, 100] : [300, 2000];
     const off = bandMean(sm, ref[0], ref[1]) - bandMean(tgt, ref[0], ref[1]);
@@ -162,7 +219,8 @@
     if (opts.fixedRange) { /* tende impostate a mano: nessun rilevamento automatico */ }
     else if (!opts.isSub) {
       for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0; for (let j = i - 48; j <= i; j++) d += sm[j] - T[j]; if (d / 49 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
-      for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length; i++) if (sm[i] < T[i] - 8) { hi = Math.min(hi, GRID[i] / 1.12); break; }
+      // caduta naturale del tweeter: un terzo d'ottava intero sotto l'obiettivo di 8 dB (un buco stretto della stanza o della media non ferma la correzione)
+      for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length - 16; i++) { let d = 0; for (let j = i; j < i + 16; j++) d += sm[j] - T[j]; if (d / 16 < -8) { hi = Math.min(hi, GRID[i] / 1.12); break; } }
     } else if (opts.isSub) { hi = Math.min(hi, opts.subMax || 160); for (let i = GRID.findIndex(f => f >= 50); i > 24; i--) { let d = 0; for (let j = i - 24; j <= i; j++) d += sm[j] - T[j]; if (d / 25 < -8) { lo = Math.max(lo, GRID[i] * 1.12); break; } } }
     const inR = GRID.map(f => f >= lo && f <= hi);
     const filters = [];
@@ -178,14 +236,18 @@
       const bw = Math.max(1 / 24, (b - a) / 48);
       if (sgn < 0 && bw < 1 / 3) { inR[bi] = false; continue; } // buchi stretti: non si riempiono
       const r = Math.pow(2, bw);
-      const f = { on: true, type: 'peaking', f: Math.round(GRID[bi] * 10) / 10, g: Math.max(-maxCut, Math.min(maxBoost, -e[bi])), q: Math.max(0.5, Math.min(GRID[bi] < 300 ? 12 : 6, Math.sqrt(r) / (r - 1))) };
+      // tagli anche stretti (risonanze della stanza), aumenti solo larghi (Q fino a 3): un buco stretto è una cancellazione e non si riempie
+      const fb = GRID[bi], qTop = Math.min(fb < 300 ? 12 : fb >= HF.qF ? HF.qMax : 6, sgn > 0 ? 99 : 3); // in alto solo campane larghe
+      const f = { on: true, type: 'peaking', f: Math.round(fb * 10) / 10, g: Math.max(-cutCap(fb, maxCut), Math.min(boostCap(fb, maxBoost), -e[bi])), q: Math.max(0.5, Math.min(qTop, Math.sqrt(r) / (r - 1))) };
       filters.push(f);
       // affinamento: piccoli passi su guadagno, frequenza e Q
       for (let pass = 0; pass < 3; pass++) for (const x of filters) for (const [k, steps] of [['g', [0.5, -0.5]], ['f', [1.03, 0.97]], ['q', [1.15, 0.87]]]) {
         let best = cost();
         for (const s of steps) {
-          const old = x[k]; x[k] = k === 'g' ? Math.max(-maxCut, Math.min(maxBoost, old + s)) : old * s;
-          if (k === 'q') x[k] = Math.max(0.4, Math.min(15, x[k]));
+          const old = x[k]; x[k] = k === 'g' ? Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), old + s)) : old * s;
+          if (k === 'q') x[k] = Math.max(0.4, Math.min(x.f >= HF.qF ? HF.qMax : x.g > 0 ? 3 : 15, x[k]));
+          if (k === 'f' && x.f > 19000) x.f = 19000;
+          if (k === 'f') x.g = Math.max(-cutCap(x.f, maxCut), Math.min(boostCap(x.f, maxBoost), x.g));
           const c = cost(); if (c < best - 1e-6) best = c; else x[k] = old;
         }
       }
@@ -200,10 +262,10 @@
     const fs = opts.fs || 48000, taps = opts.taps || 8192, maxBoost = opts.maxBoost ?? 3, maxCut = opts.maxCut ?? 15;
     const peq = autoPEQ(meas, { ...opts, maxFilters: 0 });
     const lo = peq.range[0], hi = peq.range[1];
-    const sm = smooth(meas, opts.isSub ? 3 : 6);
-    // correzione desiderata sulla griglia, sfumata ai bordi dell'intervallo
+    const sm = opts.isSub ? smooth(meas, 3) : smoothHF(meas, 6);
+    // correzione desiderata sulla griglia, sfumata ai bordi dell'intervallo (in alto: al massimo +3 / -6 dB)
     const C = GRID.map((f, i) => {
-      let c = Math.max(-maxCut, Math.min(maxBoost, peq.target[i] - sm[i]));
+      let c = Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), peq.target[i] - sm[i]));
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / lo) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
       return c * Math.min(fadeLo, fadeHi);
     });
@@ -814,7 +876,7 @@
   }
   // risonanze assiali teoriche di una stanza rettangolare (f = c / 2L · n)
   function roomModes(L, W, H, fmax) { const c = 343, out = []; [['lunghezza', L], ['larghezza', W], ['altezza', H]].forEach(([nm, d]) => { if (!(d > 0)) return; for (let n = 1; n < 6; n++) { const fr = c / (2 * d) * n; if (fr <= (fmax || 200)) out.push({ f: Math.round(fr * 10) / 10, dim: nm, n }); } }); return out.sort((a, b) => a.f - b.f); }
-  const api = { waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, polaritySign, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

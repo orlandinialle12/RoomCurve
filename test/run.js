@@ -244,5 +244,48 @@ console.log('3.6: QR, decadimento, risonanze');
   const md = CAL.roomModes(5, 4, 2.7, 200); ok(Math.abs(md[0].f - 34.3) < 0.1 && md[0].dim === 'lunghezza', 'risonanze: 343/(2·5 m) = 34,3 Hz');
 }
 
+console.log('3.6.7: alti (sopra 8 kHz), finestra FDW, aumenti larghi, margine anti-saturazione');
+{
+  const CAL = require('../app/calmath.js'), G = CAL.GRID, fs = 48000;
+  // peaking "matched": centro esatto e risposta uguale a 44,1 / 48 / 96 kHz anche in alto
+  const an = (f, f0, q, g) => { const A = 10 ** (g / 40), x = f / f0, u = (1 - x * x) ** 2; return 10 * Math.log10((u + (A * x / q) ** 2) / (u + (x / (A * q)) ** 2)); };
+  for (const [f0, q, g] of [[1000, 2, -6], [10000, 1.4, 3], [12000, 1.4, -5], [15000, 0.8, 2]]) {
+    let e = 0; for (const fr of [44100, 48000, 96000]) for (let f = 20; f < 18000; f *= 1.03) e = Math.max(e, Math.abs(DSP.peqResponse([{ type: 'peaking', f: f0, g, q }], [f], fr)[0] - an(f, f0, q, g)));
+    ok(e < 0.6, `peaking ${f0} Hz Q${q} ${g} dB: uguale al filtro analogico a 44,1/48/96 kHz (errore ${e.toFixed(2)} dB)`);
+    near(DSP.peqResponse([{ type: 'peaking', f: f0, g, q }], [f0], 44100)[0], g, 0.01, `peaking ${f0} Hz: guadagno giusto al centro anche a 44,1 kHz`);
+  }
+  ok(DSP.matchedPeak(1000, 1, 0, fs) === null && DSP.matchedPeak(23600, 1, 3, fs) === null, 'peaking: 0 dB o oltre Nyquist usano la formula classica');
+  // misura finta: cassa piatta, 9 punti con buchi stretti diversi sopra i 6 kHz (come succede spostando il microfono)
+  const flat = G.map(() => 0), dip = (m, fc, d) => m.map((v, i) => v - d * Math.exp(-((Math.log2(G[i] / fc)) ** 2) / (2 * 0.02 ** 2)));
+  const pts = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(j => dip(flat, 6500 * Math.pow(2, j / 7), 25));
+  const avg = CAL.averageW(pts, [2, 1, 1, 1, 1, 1, 1, 1, 1], 0);
+  ok(CAL.mainBoostAt(3000) === 1 && CAL.mainBoostAt(12000) === 4, 'media: il punto 1 pesa normale fino a 5 kHz e 4 volte di più da 10 kHz');
+  const sm = CAL.smoothHF(avg, 6); let mx = 0; G.forEach((f, i) => { if (f > 7000 && f < 18000) mx = Math.max(mx, Math.abs(sm[i])); });
+  ok(mx < 3, `alti: i buchi stretti dei singoli punti spariscono nello smussamento largo (resta ${mx.toFixed(1)} dB)`);
+  const opts = { target: 'flat', fs, maxBoost: 3, maxCut: 12, maxFilters: 12, fmin: 20, fmax: 20000 };
+  const old1 = dip(flat, 9000, 30), r = CAL.autoPEQ(old1, opts);
+  ok(r.range[1] >= 19000, `alti: un buco stretto a 9 kHz non ferma la correzione sopra (fine a ${Math.round(r.range[1])} Hz)`);
+  const roll = G.map(f => f > 14000 ? -12 * Math.log2(f / 14000) * 3 : 0), r2 = CAL.autoPEQ(roll, opts);
+  ok(r2.range[1] < 17000 && r2.range[1] > 13000, `alti: la caduta vera del tweeter ferma la correzione (fine a ${Math.round(r2.range[1])} Hz)`);
+  const bumpy = G.map(f => f > 6000 ? 5 * Math.sin(Math.log2(f / 6000) * 9) - 4 : 0), p3 = CAL.autoPEQ(bumpy, opts);
+  ok(p3.filters.filter(x => x.f >= 5000).every(x => x.q <= 2 && x.g <= 3 && x.g >= -6), 'PEQ sopra 5 kHz: solo campane larghe (Q ≤ 2), al massimo +3 / −6 dB');
+  ok(p3.filters.filter(x => x.g > 0).every(x => x.q <= 3), 'PEQ: gli aumenti sono sempre larghi (Q ≤ 3), i tagli possono essere stretti');
+  const f3 = CAL.designFIR(bumpy, opts); ok(f3.correction.every((c, i) => G[i] < 8000 || (c <= 3.001 && c >= -6.001)), 'FIR sopra 8 kHz: correzione tra −6 e +3 dB');
+  const big = CAL.designFIR(G.map(f => f > 9000 ? -6 : 0), { ...opts, maxBoost: 9 }); ok(Math.max(...big.correction.filter((c, i) => G[i] > 7000)) <= 3.001, 'FIR: anche con «Aumento max» a 9 dB, sopra i 6 kHz alza al massimo 3 dB');
+  // finestra FDW: una riflessione a 4 ms crea un pettine in alto; con la finestra corta i dettagli seguono il suono diretto
+  const ir = new Float32Array(fs * 0.4); ir[960] = 1; ir[960 + Math.round(fs * 0.004)] = 0.6;
+  const d = CAL.fdwDelta(ir, fs), long = CAL.response(ir, fs, 900).mag, fd = long.map((v, i) => v + d[i]);
+  const rip = m => { let a = 1e9, b = -1e9; G.forEach((f, i) => { if (f > 4000 && f < 16000) { a = Math.min(a, m[i]); b = Math.max(b, m[i]); } }); return b - a; };
+  ok(d.every((v, i) => G[i] > 200 || v === 0), 'FDW: sotto i 200 Hz la risposta resta quella completa (modi della stanza)');
+  ok(rip(fd) < rip(long) / 3, `FDW: in alto il pettine della riflessione si riduce (da ${rip(long).toFixed(1)} a ${rip(fd).toFixed(1)} dB)`);
+  ok(Math.abs(CAL.fdwTime(100) - 300) < 1e-9 && Math.abs(CAL.fdwTime(10000) - 2) < 1e-9 && Math.abs(CAL.fdwTime(3000) - 8 / 3) < 0.01, 'FDW: 300 ms sotto 200 Hz, 8 cicli da 3 kHz, minimo 2 ms');
+  // margine anti-saturazione
+  const pr = DSP.defPreset(); pr.ch[0].gain = 2; pr.ch[0].peq = [{ type: 'peaking', f: 60, g: 3, q: 2 }];
+  near(DSP.headroomDb(pr, { layout: '5.1', fs }), 5, 0.01, 'margine: +2 dB di livello e +3 dB di EQ = volume giù di 5 dB');
+  pr.limiter.auto = false; ok(DSP.headroomDb(pr, { layout: '5.1', fs }) === 0, 'margine: spento = nessun abbassamento');
+  const pr2 = DSP.defPreset(); pr2.ch[1].gain = -3; ok(DSP.headroomDb(pr2, { layout: '5.1', fs }) === 0, 'margine: solo tagli = nessun abbassamento');
+  const h = new Float32Array(256); h[0] = 1.5; near(DSP.headroomDb(DSP.defPreset(), { layout: '2.0', fs, fir: [h] }), 4, 0.01, 'margine: conta anche il FIR (×1,5 = +3,5 dB, arrotondato in su a 4)');
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);

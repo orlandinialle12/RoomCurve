@@ -1,6 +1,8 @@
 /* RoomCurve - interfaccia del DSP: preset, canali, ritardi, EQ con grafico, gestione bassi, modalità casa */
 {
 const A=window.__app,DSP=window.CinemaDSP,CAL=window.CinemaCal;
+// testo del margine automatico: di quanto è abbassato il volume perché EQ e livelli non facciano saturare l'uscita
+function hrText(p){if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare (il limitatore lo ferma, ma si sente).';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto alzano al massimo EQ, livelli e FIR, così l'uscita non satura mai. Se serve, alza il volume generale.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
 const {$,esc,uid,clamp}=A;
 const GRID=CAL.GRID;
 const TYPES=[['peaking','Picco'],['lowshelf','Shelf bassi'],['highshelf','Shelf alti'],['highpass','Passa-alto'],['lowpass','Passa-basso'],['notch','Notch']];
@@ -90,7 +92,9 @@ ${subsPanel(p)}
  <div class="f3"><div><label class="lbl" for="hmD">Dialoghi più chiari (dB sul centrale)</label><input id="hmD" type="number" min="0" max="9" step="0.5" value="${p.dialog||0}"></div>
  <div><label class="lbl" for="hmU">Stereo su ${A.D.dsp.layout}</label><select id="hmU"><option value="off"${p.upmix==='off'?' selected':''}>Spento</option><option value="auto"${p.upmix==='auto'?' selected':''}>Automatico per lo stereo</option><option value="on"${p.upmix==='on'?' selected':''}>Sempre</option></select></div>
  <div><label class="lbl" for="lmC">Limitatore (dBFS)</label><input id="lmC" type="number" min="-12" max="0" step="0.5" value="${p.limiter.ceil}"></div></div>
- <label class="chk" for="lmOn"><input type="checkbox" id="lmOn"${p.limiter.on?' checked':''}>Limitatore di sicurezza sull'uscita</label></div></div>`;
+ <label class="chk" for="lmOn"><input type="checkbox" id="lmOn"${p.limiter.on?' checked':''}>Limitatore di sicurezza sull'uscita</label>
+ <label class="chk" for="lmA"><input type="checkbox" id="lmA"${p.limiter.auto!==false?' checked':''}>Margine automatico contro la saturazione</label>
+ <p class="note" id="hrNote">${hrText(p)}</p></div></div>`;
  renderPeq();requestAnimationFrame(graph);
 }
 function renderPeq(){const c=P().ch[sel];
@@ -144,7 +148,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#dspView'
   else if(f==='q')fl.q=['highpass','lowpass'].includes(fl.type)?20*Math.log10(clamp(+v||0.707,0.1,20)):clamp(+v||1,0.1,20);else fl[f]=+v;commit()}
  else if(t.id==='bmOn'){p.bm.on=t.checked;commit()}else if(t.id==='hasSub'){p.noSub=!t.checked;if(p.noSub)p.bm.on=false;commit();render()}else if(t.id==='bmX'){p.bm.xover=clamp(+v||80,40,200);commit()}else if(t.id==='bmG'){p.bm.subGain=clamp(+v,-10,10)-(p.bm.lfeTrim??10);commit()}else if(t.id==='bmT'){const o=p.bm.lfeTrim??10,n=clamp(+v,0,15),d=n-o;p.bm.lfeTrim=n;if(p.ch[3])p.ch[3].gain=Math.round(((+p.ch[3].gain||0)+d)*10)/10;p.bm.subGain=(+p.bm.subGain||0)-d;commit();render()}else if(t.id==='bmL'){p.bm.lfeLpf=clamp(+v||120,60,200);commit()}
  else if(t.id==='hmN'){p.night=t.checked;commit()}else if(t.id==='hmD'){p.dialog=clamp(+v||0,0,9);commit()}else if(t.id==='hmU'){p.upmix=v;commit()}
- else if(t.id==='lmOn'){p.limiter.on=t.checked;commit()}else if(t.id==='lmC'){p.limiter.ceil=clamp(+v,-12,0);commit()}
+ else if(t.id==='lmOn'){p.limiter.on=t.checked;commit()}else if(t.id==='lmA'){p.limiter.auto=t.checked;commit();setTimeout(()=>{const n=document.getElementById('hrNote');if(n)n.textContent=hrText(p)},400)}else if(t.id==='lmC'){p.limiter.ceil=clamp(+v,-12,0);commit()}
  else if(t.dataset.sx){const L=t.dataset.sx==='sub'?p.subs.list:p.bassSup,o=L[+t.dataset.i],f=t.dataset.f;if(!o)return;o[f]=f==='inv'?t.checked:f==='gainDb'?clamp(+v||0,-30,12):clamp(+v||0,0,100);commit()}
  else if(t.id==='subOwn'){p.subOwn=clamp(+v||0,0,50);commit()}
  else return;

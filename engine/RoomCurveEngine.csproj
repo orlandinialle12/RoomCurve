@@ -16,7 +16,7 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>true</TieredPGO>
     <Optimize>true</Optimize>
-    <Version>3.6.6</Version>
+    <Version>3.6.7</Version>
     <Product>RoomCurve</Product>
     <Company>RoomCurve contributors</Company>
   </PropertyGroup>

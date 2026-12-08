@@ -74,10 +74,13 @@ let loudKey='',loudT=null;
 function abOff(){if(D.dsp.on||D.abMatch===false)return 0;const c=curPreset().calib;return c&&isFinite(c.eqLevel)?Math.max(-10,Math.min(3,+c.eqLevel)):0}
 const beforeMode=()=>!!D&&!D.dsp.on&&!E.measuring;
 function neutral(p){return{...p,ch:p.ch.map(c=>({...c,peq:[],geq:null})),bassSup:[],bassMimo:false,useFir:false,dialog:0}}
-const outVol=()=>D.vol+abOff();
+// margine automatico contro la saturazione: calcolato a ogni compilazione sul profilo completo (vale anche con "Prima")
+let HR=0;
+const outVol=()=>D.vol+abOff()-HR;
 async function compile(){
  const bf=beforeMode(),p=bf?neutral(curPreset()):profiled(curPreset()),fs=(E.st&&E.st.output&&E.st.output.rate)||48000;
  const fir=p.useFir?await loadFir(p.id):null;
+ try{const full=profiled(curPreset()),ff=full.useFir?(fir&&!bf?fir:await loadFir(full.id)):null;HR=DSP.headroomDb(full,{layout:D.dsp.layout,fs,fir:ff})}catch(e){HR=0}
  return DSP.engineConfig(p,{layout:D.dsp.layout,fs,dspOn:bf?true:D.dsp.on,vol:outVol(),mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
   // misura di un sub in più: il segnale LFE va solo a lui, sull'uscita scelta in Calibra
   bypassSub:E.measSub||0,subOut:E.measSub&&D.calib.subs&&D.calib.subs.out?[[D.calib.subs.out[E.measSub-8],E.measSub]]:undefined})}
@@ -291,7 +294,7 @@ async function vibStart(){if(VIB){vibStop();return}if(!E.running){toast('Prima a
  VIB={o,M,t0,T,tm:setInterval(()=>{const t=TC.currentTime-t0;if(t>T){vibStop();return}$('#vibF').textContent=t<0?'':Math.round(20*Math.pow(6,Math.max(0,t)/T))+' Hz'},100)};$('#bVib').textContent='Ferma il test';$('#bVib').classList.add('act')}
 function vibStop(){if(!VIB)return;clearInterval(VIB.tm);try{VIB.o.stop()}catch(e){}try{VIB.M.disconnect()}catch(e){}VIB=null;$('#vibF').textContent='';$('#bVib').textContent='Avvia (bassi da 20 a 120 Hz, 1 minuto)';$('#bVib').classList.remove('act')}
 /* ---------- novità della versione: la prima volta che si apre una versione nuova ---------- */
-const NEWS={'3.6.6':['Profili: «Azzera» ora rimette subito bassi, alti e dialoghi ai valori di partenza (prima i cursori restavano dove erano).'],
+const NEWS={'3.6.7':['<b>Alti più corretti</b>: sopra gli 8 kHz la correzione ora segue l\'andamento generale (media su 1/3–1/2 ottava, punto 1 più importante) e non si ferma più per un buco stretto in mezzo agli acuti. In alto alza al massimo 3 dB e abbassa al massimo 6.','<b>Finestra che si accorcia con la frequenza</b>: in alto conta il suono diretto della cassa, non le riflessioni delle pareti; sotto i 200 Hz resta tutta la stanza.','<b>EQ più sicura</b>: gli aumenti sono sempre larghi (i buchi stretti sono cancellazioni e non si riempiono), i tagli restano precisi; i filtri hanno la stessa forma a 44,1, 48 e 96 kHz.','<b>Margine automatico contro la saturazione</b> (DSP › Ascolto in casa): il volume scende di quanto alzano al massimo EQ, livelli e FIR, così l\'uscita non satura mai.'],'3.6.6':['Profili: «Azzera» ora rimette subito bassi, alti e dialoghi ai valori di partenza (prima i cursori restavano dove erano).'],
  '3.6.5':['Aggiornamenti: «Installa» ora aspetta che RoomCurve e il motore audio siano chiusi davvero prima di installare, così al riavvio si apre la versione nuova (prima a volte si riapriva quella vecchia).'],
  '3.6.4':['Consigli per la stanza più leggeri: i rimbombi simili sono raccolti in un solo riquadro (es. «Rimbombi rilevati: 78 Hz · 92 Hz · 116 Hz»), con la spiegazione una volta sola; lo stesso per i buchi dei bassi.'],
  '3.6.3':['Calibra › Misure: i punti hanno i numeri cliccabili sotto il disegno (✓ = misurato) per sceglierli, rimisurarli o cancellarli; ogni numero spiega dove mettere il microfono. «Regola automaticamente» ora avvisa se la correzione non è avviata o se il microfono non sente una cassa. CamillaDSP su Windows segnato come sperimentale, con le impostazioni di VB-CABLE da controllare.'],
@@ -534,7 +537,7 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return
  if(k==='m'||k==='M')cl('[data-a="mute"]');else if(k==='b'||k==='B')cl('#bAB');else if(k==='+'||k==='=')cl('[data-a="v-up"]');else if(k==='-'||k==='_')cl('[data-a="v-dn"]');
  else if(k==='s'||k==='S')cl('.swapb');else if(k==='1'||k==='2'||k==='3')cl(`.top [data-a="prof"][data-v="${['film','music','night'][+k-1]}"]`)});
 
-window.__app={explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
+window.__app={get HR(){return HR},explain,errHtml,guideOn,test,stopTest,profiled,applyVol,camMode,viaVirt,get PLAT(){return PLAT},wch,chList,LAYOUTS,get AC(){return AC},get D(){return D},get E(){return E},sinkCtx,save,ev,toast,esc,$,$$,uid,clamp,LBL,audio,applyDSP,curPreset,setPreset,saveFir,loadFir,FIRS,X,
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 (async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);

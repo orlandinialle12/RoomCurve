@@ -15,7 +15,7 @@
       id: Math.random().toString(36).slice(2, 9), name: name || 'Predefinito',
       ch: Array.from({ length: CH }, defChannel),
       bm: { on: false, xover: 80, subGain: -10, lfeLpf: 120, lfeTrim: 10 },
-      limiter: { on: true, ceil: -1 },
+      limiter: { on: true, ceil: -1, auto: true }, // auto: margine automatico contro la saturazione (vedi headroomDb)
       night: false, dialog: 0, upmix: 'off'
     };
   }
@@ -30,14 +30,35 @@
     return o;
   }
 
-  /* --- risposta in frequenza dei filtri, identica a Web Audio (per grafici e calcoli) --- */
+  /* --- peaking "matched" (poli come il filtro analogico, zeri scelti per avere il guadagno giusto a 0 Hz, al centro e a Nyquist).
+     La formula classica (RBJ, bilineare) stringe e deforma la campana sopra gli 8-10 kHz e cambia con la frequenza di campionamento;
+     questa segue il filtro analogico fino quasi a Nyquist, così 44,1, 48 e 96 kHz suonano uguali. Sotto qualche kHz le due coincidono. */
+  function matchedPeak(f, q, g, fs) {
+    if (!(f > 0 && q > 0 && fs > 0) || !g || f >= fs * 0.49) return null;
+    const A = Math.pow(10, g / 40), G2 = Math.pow(10, g / 10), w0 = 2 * Math.PI * f / fs;
+    const z = 1 / (2 * q * A); // smorzamento dei poli: denominatore analogico s^2 + s/(A·Q) + 1
+    const e = Math.exp(-z * w0), a2 = e * e;
+    const a1 = z <= 1 ? -2 * e * Math.cos(w0 * Math.sqrt(1 - z * z)) : -2 * e * Math.cosh(w0 * Math.sqrt(z * z - 1));
+    const A0 = (1 + a1 + a2) ** 2, A1 = (1 - a1 + a2) ** 2, A2 = -4 * a2;
+    const T = W => { const x = W / w0, u = (1 - x * x) ** 2; return (u + (A * x / q) ** 2) / (u + (x / (A * q)) ** 2); }; // |H analogico|^2
+    const p1 = Math.sin(w0 / 2) ** 2, p0 = 1 - p1, p2 = 4 * p0 * p1;
+    const B0 = A0, B1 = A1 * T(Math.PI);
+    const B2 = (G2 * (A0 * p0 + A1 * p1 + A2 * p2) - B0 * p0 - B1 * p1) / p2;
+    const s0 = Math.sqrt(B0), s1 = Math.sqrt(B1), b1 = (s0 - s1) / 2, P = (s0 + s1) / 2, d = P * P + B2;
+    if (!(d >= 0) || !isFinite(d)) return null;
+    const b0 = (P + Math.sqrt(d)) / 2, b2 = P - b0;
+    const c = [b0, b1, b2, 1, a1, a2];
+    return c.every(isFinite) ? c : null;
+  }
+
+  /* --- risposta in frequenza dei filtri (per grafici e calcoli: è la stessa formula che usa il motore) --- */
   function biquadCoefs(type, f, q, g, fs) {
     const w0 = 2 * Math.PI * f / fs, cw = Math.cos(w0), sw = Math.sin(w0), A = Math.pow(10, g / 40);
     let b0, b1, b2, a0, a1, a2, al;
     switch (type) {
       case 'lowpass': al = sw / (2 * Math.pow(10, q / 20)); b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = b0; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; break;
       case 'highpass': al = sw / (2 * Math.pow(10, q / 20)); b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = b0; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; break;
-      case 'peaking': al = sw / (2 * q); b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; break;
+      case 'peaking': { const m = matchedPeak(f, q, g, fs); if (m) return m; al = sw / (2 * q); b0 = 1 + al * A; b1 = -2 * cw; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw; a2 = 1 - al / A; break; }
       case 'notch': al = sw / (2 * q); b0 = 1; b1 = -2 * cw; b2 = 1; a0 = 1 + al; a1 = -2 * cw; a2 = 1 - al; break;
       case 'lowshelf': { al = sw / 2 * Math.SQRT2; const s = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) - (A - 1) * cw + s); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - s); a0 = (A + 1) + (A - 1) * cw + s; a1 = -2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - s; break; }
       case 'highshelf': { al = sw / 2 * Math.SQRT2; const s = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) + (A - 1) * cw + s); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - s); a0 = (A + 1) - (A - 1) * cw + s; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - s; break; }
@@ -135,7 +156,31 @@
       Night: !!p.night, LimOn: p.limiter ? p.limiter.on !== false : true, LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
   }
 
-  const api = { CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS };
+  /* --- margine automatico contro la saturazione (headroom) ---
+     Somma per ogni cassa livello + EQ + FIR (+ dialoghi sul centrale) e trova il punto più alto sopra 0 dB: il volume generale
+     scende di quanto serve perché un segnale a 0 dBFS non saturi mai, prima ancora del limitatore. Si calcola sul profilo completo
+     (anche con "Prima" acceso), così il confronto Prima/Dopo resta alla pari. Non conta la somma dei bassi reindirizzati al sub. */
+  const HR_F = []; for (let f = 20; f <= 20001; f *= Math.pow(2, 1 / 6)) HR_F.push(f);
+  const firPk = new WeakMap();
+  function firPeakDb(h, fs) {
+    if (!h || !h.length) return null; let v = firPk.get(h); if (v) return v;
+    v = HR_F.map(f => { const w = 2 * Math.PI * f / fs; let re = 0, im = 0; for (let n = 0; n < h.length; n++) { const x = h[n]; if (x) { re += x * Math.cos(w * n); im -= x * Math.sin(w * n); } } return 10 * Math.log10(re * re + im * im + 1e-30); });
+    firPk.set(h, v); return v;
+  }
+  function headroomDb(p, o) {
+    p = normPreset(p); o = o || {};
+    if (p.limiter && p.limiter.auto === false) return 0;
+    const fs = o.fs || 48000, CL = LAYOUTS[o.layout || '5.1'] || LAYOUTS['5.1'], anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo);
+    let top = 0;
+    for (const k of CL) {
+      const c = p.ch[k]; if (!c || c.mute || (anySolo && !c.solo) || (p.noSub && k === 3)) continue;
+      const g = (+c.gain || 0) + (k === 2 ? (+p.dialog || 0) : 0), eq = peqResponse(allPeq(c), HR_F, fs), fr = o.fir && o.fir[k] ? firPeakDb(o.fir[k], fs) : null;
+      for (let i = 0; i < HR_F.length; i++) top = Math.max(top, g + eq[i] + (fr ? fr[i] : 0));
+    }
+    return Math.min(18, Math.ceil(top * 2) / 2);
+  }
+
+  const api = { CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);
