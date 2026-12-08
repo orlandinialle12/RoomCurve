@@ -445,7 +445,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
    if(D.ui!=='expert'&&/^(dsp|rta)$/.test(curView()))location.hash='motore';save();renderSettings();renderStatus();break;
   case'sum-open':window.__calGo&&window.__calGo('esp');location.hash='calibrazione';break;
   case'g-go':guideGo(+b.dataset.v);break;
-  case'tone-reset':{const f=D.profile||'film';D.tone[f]={b:0,t:0,d:f==='night'?3:0};$('#tones').__h='';save();applyDSP();break}
+  case'tone-reset':{const f=D.profile||'film';D.tone[f]={b:0,t:0,d:f==='night'?3:0};try{document.activeElement&&document.activeElement.blur()}catch(e){}$('#tones').__h='';renderTones();save();applyDSP();toast('Bassi, alti e dialoghi azzerati');break}
   case'vlc-copy':try{await navigator.clipboard.writeText(b.dataset.v);toast('Copiato: '+b.dataset.v+' s (in VLC si scrive in secondi)')}catch(e){toast('Valore: '+b.dataset.v+' s')}break;
   case'vib':vibStart();break;
   case'news-ok':$('#modal').hidden=true;$('#modal').classList.remove('welcome');break;
