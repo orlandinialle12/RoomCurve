@@ -1,0 +1,45 @@
+name: Bug report / Segnalazione errore
+description: Something doesn't work as expected / Qualcosa non funziona come dovrebbe
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! English or Italian are both fine. / Grazie della segnalazione! Va bene sia inglese che italiano.
+  - type: input
+    id: version
+    attributes:
+      label: RoomCurve version / Versione
+      description: Shown at the bottom of Settings / In fondo a Impostazioni
+      placeholder: "3.6.6"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system / Sistema operativo
+      options: [Windows 11, Windows 10, macOS (Apple Silicon), macOS (Intel), Linux]
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Audio engine / Motore audio
+      options: [Built-in (Windows), CamillaDSP, Export only / Solo esportazione, "Don't know / Non so"]
+  - type: input
+    id: setup
+    attributes:
+      label: Speakers, sound card and microphone / Diffusori, scheda audio e microfono
+      placeholder: "5.1, 2 subs, HDMI to Denon AVR, UMIK-1"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Cosa è successo?
+      description: What you did, what you expected, what you got / Cosa hai fatto, cosa ti aspettavi, cosa è successo
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or log / Schermate o log
+      description: Drag images here. Even better, attach the help package from Settings → Getting help → Make the help package. / Trascina qui le immagini. Meglio ancora, allega il pacchetto da Impostazioni → Chiedere aiuto → Prepara il pacchetto per l'aiuto.

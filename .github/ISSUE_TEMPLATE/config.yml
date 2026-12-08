@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and help / Domande e aiuto
+    url: https://github.com/orlandinialle12/RoomCurve/discussions/categories/q-a
+    about: Setup help, sound card, routing, microphone / Aiuto per installazione, scheda audio, microfono
+  - name: Ideas / Idee
+    url: https://github.com/orlandinialle12/RoomCurve/discussions/categories/ideas
+    about: Suggest a new feature / Proponi una nuova funzione
+  - name: Facebook group / Gruppo Facebook
+    url: https://www.facebook.com/groups/1474232074906003
+    about: Measurements, news and chat / Misure, novità e chiacchiere

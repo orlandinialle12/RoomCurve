@@ -4,10 +4,12 @@
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
 🌐 **Website / Sito: https://orlandinialle12.github.io/RoomCurve/**  
+🎬 **Video (2 min): https://youtu.be/2_7ZOTZV48c**  
+💬 **Questions and ideas / Domande e idee: [GitHub Discussions](../../discussions)**  
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 
-> 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: please open an
-> [issue](../../issues).
+> 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
+> [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
 
 ## Download
 
