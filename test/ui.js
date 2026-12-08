@@ -160,6 +160,16 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5b) CamillaDSP: «Canali ingresso» si salva (bug 3.6.12)');
+  {
+    const { pg, errs } = await open('it');
+    const v = await pg.evaluate(async () => { const s = document.createElement('select'); s.id = 'cInCh'; s.innerHTML = '<option>2</option><option>6</option><option>8</option>'; s.value = '6'; document.body.appendChild(s);
+      s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); s.remove(); return window.__app.D.cam.inCh; });
+    ok(v === 6, 'scegliendo 6 canali in ingresso resta 6 (era ' + v + ')');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
