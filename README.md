@@ -3,6 +3,9 @@
 **Free, open-source room correction for home theaters, hi-fi and recording studios (2.0 / 2.1 / 5.1 / 7.1): Windows, Linux and macOS.**
 Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is corrected in real time.
 
+<p align="center"><img src="docs/img/en-curve.jpg" width="49%" alt="Measured response of the left and right speakers before and after correction, with the target curve"> <img src="docs/img/en-semplice.jpg" width="49%" alt="Main screen: correction running, listening profiles and room score from 78 to 99"></p>
+<p align="center"><sub>Left: measurement (thin) and after correction (thick) against the target curve. Right: main screen, room score 78 → 99.</sub></p>
+
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
 🌐 **Website / Sito: https://orlandinialle12.github.io/RoomCurve/**  
@@ -143,7 +146,7 @@ nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
 Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma e installazione in italiano e inglese.
 
 ## License / Licenza
-GPL-3.0 (from version 3.6.2; earlier versions were MIT), see `LICENSE.txt`. You can use, change and share RoomCurve; anyone who distributes a modified version must publish its source code under the same licence. / Puoi usare, modificare e condividere RoomCurve; chi distribuisce una versione modificata deve pubblicarne il codice con la stessa licenza. Third-party components in `THIRD-PARTY.txt`.
+GPL-3.0-or-later (from version 3.6.2; earlier versions were MIT), see `LICENSE.txt`. Copyright (C) 2026 orlandinialle12 and RoomCurve contributors. You can use, change and share RoomCurve; anyone who distributes a modified version must publish its source code under the same licence. / Puoi usare, modificare e condividere RoomCurve; chi distribuisce una versione modificata deve pubblicarne il codice con la stessa licenza. Third-party components in `THIRD-PARTY.txt`.
 VB-CABLE is not included: it is a product of VB-Audio Software.
 RoomCurve is not affiliated with Dirac or Dolby.
 
