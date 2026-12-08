@@ -116,10 +116,12 @@
     }
     const pass = I(); for (let k = 0; k < (n7 ? 8 : 6); k++) pass[k][k] = 1;
     if (!n7) { pass[4][6] = Math.SQRT1_2; pass[5][7] = Math.SQRT1_2; }
-    const up = I(); up[0][0] = 1; up[1][1] = 1; up[2][0] = .35; up[2][1] = .35; up[4][0] = .5; up[4][1] = -.5; up[5][1] = .5; up[5][0] = -.5;
-    if (n7) { up[6][0] = .35; up[6][1] = -.35; up[7][1] = .35; up[7][0] = -.35; }
-    if (upStyle === 'center') { for (const k of [4, 5, 6, 7]) up[k][0] = up[k][1] = 0; up[0][0] = up[1][1] = 0.85; }
-    else if (upStyle === 'amb') { up[2][0] = up[2][1] = 0; }
+    // matrice fissa (CamillaDSP su Linux/Mac; il motore di Windows usa l'estrazione adattiva, vedi engine/Dsp.cs Upmixer)
+    // voce: il centrale prende L+R e i frontali perdono metà della parte comune (voce davanti a -6 dB, centrale +7,6 dB sopra)
+    // ambienza: L-R con la stessa polarità nei due surround (mai in controfase), poi ritardi diversi a sinistra e a destra
+    const up = I(), cen = upStyle !== 'amb', amb = upStyle !== 'center';
+    if (cen) { up[0][0] = up[1][1] = 0.75; up[0][1] = up[1][0] = -0.25; up[2][0] = up[2][1] = 0.6; } else { up[0][0] = up[1][1] = 1; }
+    if (amb) { up[4][0] = up[5][0] = .5; up[4][1] = up[5][1] = -.5; if (n7) { up[6][0] = up[7][0] = .35; up[6][1] = up[7][1] = -.35; } }
     return { pass, up };
   }
   // sub in più del preset: [{ch: 8.., out: canale della scheda (da 0), gainDb, delayMs, inv}]
@@ -143,7 +145,7 @@
       return { Gain: g, DelayMs: +c.delay || 0, Peq: allPeq(c).filter(f => f.on !== false).map(f => coef(f.type, f.f, f.q, f.g)), Fir: o.firB64 && o.firB64[k] ? o.firB64[k] : null,
         BmHp: hasX ? lr4('highpass', xo, fs) : null, BmLp: hasX ? lr4('lowpass', xo, fs) : null, Large: xo === 'large' };
     });
-    return { Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpPost: [coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12,
+    return { Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, UpStyle: p.upStyle || 'full', UpAdaptive: !!(lay === '5.1' || lay === '7.1'), UpPost: [coef('highpass', 90, BW_DB, 0), coef('lowpass', 7000, BW_DB, 0)], UpPostDelayMs: 12, UpDelayMs: [0, 0, 0, 0, 12, 17, 20, 25],
       BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
       Sup: [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)

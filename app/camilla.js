@@ -53,7 +53,8 @@
       // 2) surround creati dall'upmix: ritardo e passa-basso, come nel motore
       if (upOn) {
         const sur = [4, 5, 6, 7].filter(k => k < used);
-        if (cfg.UpPostDelayMs) addF('rc_upmix_ritardo', { type: 'Delay', parameters: { delay: cfg.UpPostDelayMs, unit: 'ms', subsample: false } }, sur);
+        // ritardi diversi a sinistra e a destra: i due surround non suonano identici (più ampiezza, niente effetto "in testa")
+        for (const k of sur) { const d = cfg.UpDelayMs ? cfg.UpDelayMs[k] : cfg.UpPostDelayMs; if (d) addF('rc_upmix_ritardo_' + RC[k], { type: 'Delay', parameters: { delay: d, unit: 'ms', subsample: false } }, [k]); }
         (cfg.UpPost || []).forEach((c, i) => addF('rc_upmix_lp' + (i + 1), free(c), sur));
       }
       // 3) gestione dei bassi: ogni canale manda una copia filtrata al sub

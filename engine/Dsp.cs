@@ -162,6 +162,126 @@ public sealed class Dynamics
 }
 
 // Configurazione inviata dall'interfaccia
+// Upmix stereo -> 5.1/7.1 adattivo, frequenza per frequenza (STFT, 1024 punti, metà sovrapposti, finestra seno: latenza 1024 campioni).
+// Per ogni banda stima quanto L e R sono uguali e in fase (sorgente al centro: la voce) e quanto sono scorrelati (ambienza):
+//  - la parte al centro si toglie da L e R e va al centrale  (stili 'full' e 'center')
+//  - la parte scorrelata di L e di R va ai surround del suo lato, mai in controfase  (stili 'full' e 'amb')
+// Sotto i 90 Hz tutto resta davanti (poi ci pensa la gestione dei bassi).
+public sealed class Upmixer
+{
+    public const int N = 1024, H = N / 2;
+    readonly Fft fft = new(N);
+    readonly double[] win = new double[N], inL = new double[N], inR = new double[N];
+    readonly double[][] acc = new double[8][], outQ = new double[8][];
+    readonly double[] pll = new double[N / 2 + 1], prr = new double[N / 2 + 1], plrRe = new double[N / 2 + 1], plrIm = new double[N / 2 + 1], wc = new double[N / 2 + 1], ga = new double[N / 2 + 1];
+    readonly double[] re = new double[N], im = new double[N];
+    readonly double[][] sr = new double[8][], si = new double[8][];   // spettri delle 8 uscite (metà positiva)
+    readonly bool cen, amb, n7; readonly int kLo; int pos;
+    public readonly double[][] Out = new double[8][];
+    public const double CenterGain = 1.41421356, SideAmb = 0.8, BackAmb = 0.55, Lambda = 0.7;
+    public Upmixer(double fs, string style, bool n7, int block)
+    {
+        cen = style != "amb"; amb = style != "center"; this.n7 = n7;
+        kLo = (int)Math.Ceiling(90.0 * N / fs);
+        for (int i = 0; i < N; i++) win[i] = Math.Sin(Math.PI * (i + 0.5) / N);
+        for (int k = 0; k < 8; k++) { acc[k] = new double[N]; outQ[k] = new double[H]; sr[k] = new double[N / 2 + 1]; si[k] = new double[N / 2 + 1]; Out[k] = new double[block]; }
+    }
+    public void Process(double[] l, double[] r, int n)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            inL[H + pos] = l[i]; inR[H + pos] = r[i];
+            for (int k = 0; k < 8; k++) Out[k][i] = outQ[k][pos];
+            if (++pos == H) { Frame(); pos = 0; }
+        }
+    }
+    void Frame()
+    {
+        for (int i = 0; i < N; i++) { re[i] = inL[i] * win[i]; im[i] = inR[i] * win[i]; }
+        Array.Copy(inL, H, inL, 0, H); Array.Copy(inR, H, inR, 0, H);
+        fft.Run(re, im, false);
+        for (int k = 0; k < 8; k++) { Array.Clear(sr[k]); Array.Clear(si[k]); }
+        for (int b = 0; b <= N / 2; b++)
+        {
+            int c = (N - b) & (N - 1);
+            // due segnali reali in una FFT: L = (Z[b] + conj Z[N-b]) / 2, R = (Z[b] - conj Z[N-b]) / 2i
+            double lr = (re[b] + re[c]) * 0.5, li = (im[b] - im[c]) * 0.5, rr = (im[b] + im[c]) * 0.5, ri = (re[c] - re[b]) * 0.5;
+            double a = Lambda, q = 1 - a;
+            pll[b] = a * pll[b] + q * (lr * lr + li * li); prr[b] = a * prr[b] + q * (rr * rr + ri * ri);
+            plrRe[b] = a * plrRe[b] + q * (lr * rr + li * ri); plrIm[b] = a * plrIm[b] + q * (li * rr - lr * ri);
+            double sum = pll[b] + prr[b] + 1e-20, cross = Math.Sqrt(plrRe[b] * plrRe[b] + plrIm[b] * plrIm[b]);
+            double coh = Math.Min(1, cross / Math.Sqrt(pll[b] * prr[b] + 1e-30));       // 1 = stesso suono nei due lati
+            double psi = Math.Max(0, 2 * plrRe[b] / sum);                                 // 1 = stesso suono, stesso livello, in fase (al centro)
+            double w = 0, g = 0;
+            if (b >= kLo)
+            {
+                if (cen) { w = psi * psi; w *= w; }                                       // solo le sorgenti davvero al centro
+                if (amb) g = Math.Sqrt(Math.Max(0, 1 - coh));
+            }
+            wc[b] = 0.6 * wc[b] + 0.4 * w; ga[b] = 0.6 * ga[b] + 0.4 * g; w = wc[b]; g = ga[b];
+            double cr = w * (lr + rr) * 0.5, ci = w * (li + ri) * 0.5;                    // la parte al centro
+            double fl = lr - cr, fli = li - ci, fr = rr - cr, fri = ri - ci;              // davanti, senza la parte al centro
+            sr[0][b] = fl; si[0][b] = fli; sr[1][b] = fr; si[1][b] = fri;
+            sr[2][b] = cr * 2 * CenterGain * 0.5; si[2][b] = ci * 2 * CenterGain * 0.5;
+            if (amb)
+            {
+                double s = g * SideAmb; sr[4][b] = fl * s; si[4][b] = fli * s; sr[5][b] = fr * s; si[5][b] = fri * s;
+                if (n7) { double t = g * BackAmb; sr[6][b] = fl * t; si[6][b] = fli * t; sr[7][b] = fr * t; si[7][b] = fri * t; }
+            }
+        }
+        // ritorno nel tempo: due uscite reali per ogni FFT inversa (A + iB)
+        for (int p = 0; p < 8; p += 2)
+        {
+            int a = p, bq = p + 1;
+            for (int b = 0; b <= N / 2; b++)
+            {
+                re[b] = sr[a][b] - si[bq][b]; im[b] = si[a][b] + sr[bq][b];
+                if (b > 0 && b < N / 2) { int c = N - b; re[c] = sr[a][b] + si[bq][b]; im[c] = -si[a][b] + sr[bq][b]; }
+            }
+            fft.Run(re, im, true);
+            var A = acc[a]; var Bq = acc[bq];
+            for (int i = 0; i < N; i++) { A[i] += re[i] * win[i]; Bq[i] += im[i] * win[i]; }
+        }
+        for (int k = 0; k < 8; k++) { Array.Copy(acc[k], 0, outQ[k], 0, H); Array.Copy(acc[k], H, acc[k], 0, H); Array.Clear(acc[k], H, H); }
+    }
+    // autoverifica (RoomCurveEngine.exe --test-upmix): dove finiscono voce al centro, suono tutto a sinistra e ambienza
+    public static bool SelfTest(Action<string> say)
+    {
+        const double fs = 48000; const int B = 480, len = 48000 * 3; bool ok = true;
+        var rnd = new Random(7);
+        double[] Band(int seed) { var r = new Random(seed); var x = new double[len]; double a = 0, b = 0; for (int i = 0; i < len; i++) { double w = r.NextDouble() * 2 - 1; a = 0.9 * a + w; b = 0.6 * b + a * 0.1; x[i] = a * 0.1 - b; } return x; }
+        (double[] o, double corr45) Run(string style, double[] L, double[] R)
+        {
+            var u = new Upmixer(fs, style, false, B); var e = new double[8]; double c45 = 0, n4 = 0, n5 = 0;
+            var bl = new double[B]; var br = new double[B];
+            for (int s0 = 0; s0 + B <= len; s0 += B)
+            {
+                Array.Copy(L, s0, bl, 0, B); Array.Copy(R, s0, br, 0, B); u.Process(bl, br, B);
+                if (s0 < 48000) continue;   // primo secondo: le stime si assestano
+                for (int k = 0; k < 8; k++) for (int i = 0; i < B; i++) e[k] += u.Out[k][i] * u.Out[k][i];
+                for (int i = 0; i < B; i++) { c45 += u.Out[4][i] * u.Out[5][i]; n4 += u.Out[4][i] * u.Out[4][i]; n5 += u.Out[5][i] * u.Out[5][i]; }
+            }
+            double ref0 = 0; for (int i = 48000; i < len; i++) ref0 += (L[i] * L[i] + R[i] * R[i]) / 2;
+            var db = new double[8]; for (int k = 0; k < 8; k++) db[k] = 10 * Math.Log10(e[k] / ref0 + 1e-12);
+            return (db, c45 / Math.Sqrt(n4 * n5 + 1e-30));
+        }
+        void Check(bool c, string m) { say((c ? "ok  " : "NO  ") + m); if (!c) ok = false; }
+        string F(double[] d) => $"L {d[0]:0.0} R {d[1]:0.0} C {d[2]:0.0} SL {d[4]:0.0} SR {d[5]:0.0} dB";
+        var v = Band(1); var z = new double[len]; var a1 = Band(2); var a2 = Band(3);
+        var (c1, _) = Run("center", v, v); say("voce al centro, stile center: " + F(c1));
+        Check(c1[2] > c1[0] + 15 && c1[2] > c1[1] + 15, "la voce esce dal centrale, almeno 15 dB sopra L e R");
+        Check(c1[4] < -60 && c1[5] < -60, "stile center: niente ai surround");
+        var (c2, _) = Run("full", v, z); say("suono tutto a sinistra, stile full: " + F(c2));
+        Check(c2[0] > 2.0 && c2[2] < c2[0] - 15 && c2[1] < c2[0] - 15, "un suono tutto a sinistra resta a sinistra");
+        var (c3, k3) = Run("amb", a1, a2); say($"ambienza (L e R scorrelati), stile amb: {F(c3)}, correlazione SL/SR {k3:0.00}");
+        Check(c3[4] > -6 && c3[5] > -6, "l'ambienza arriva ai surround");
+        Check(k3 > -0.2, "i due surround non sono in controfase");
+        Check(c3[2] < -60, "stile amb: niente al centrale");
+        var (c4, _) = Run("amb", v, v); say("voce al centro, stile amb: " + F(c4));
+        Check(c4[4] < c4[0] - 15, "la voce non finisce nei surround");
+        return ok;
+    }
+}
 public sealed class GraphConfig
 {
     public int Layout { get; set; } = 6;                 // canali usati: 6 (5.1) o 8 (7.1)
@@ -171,6 +291,9 @@ public sealed class GraphConfig
     public double[][] MatUp { get; set; }                // matrice quando l'upmix è attivo
     public double[][] UpPost { get; set; }               // filtro dei surround creati dall'upmix (biquad)
     public double UpPostDelayMs { get; set; } = 12;
+    public double[] UpDelayMs { get; set; }               // ritardo di ogni surround creato dall'upmix (diverso a destra e a sinistra)
+    public string UpStyle { get; set; } = "full";        // full | center | amb
+    public bool UpAdaptive { get; set; }                  // estrazione adattiva (STFT) al posto della matrice fissa
     public bool BmOn { get; set; }
     public double[][] BmHp { get; set; }                 // passa-alto dei principali
     public double[][] BmLp { get; set; }                 // passa-basso verso il sub
@@ -226,6 +349,7 @@ public sealed class Graph
     public double Master = 1;
     double curMaster = -1, upMix;          // volume e upmix cambiano con una rampa, mai di colpo
     readonly double[][] workU = new double[CH][];
+    readonly Upmixer upx;
     public void CopyStateFrom(Graph g) { curMaster = g.curMaster; upMix = g.upMix; }
 
     public Graph(GraphConfig c, double fs, int block)
@@ -233,10 +357,11 @@ public sealed class Graph
         cfg = c; this.fs = fs; B = block;
         for (int k = 0; k < CH; k++) { work[k] = new double[B]; tmp[k] = new double[B]; workU[k] = new double[B]; }
         mp = Fix(c.MatPass); mu = Fix(c.MatUp ?? c.MatPass);
+        if (c.UpAdaptive && c.Layout >= 6) upx = new Upmixer(fs, c.UpStyle ?? "full", c.Layout == 8, B);
         for (int k = 0; k < CH; k++)
         {
             upPost[k] = Chain.From(c.UpPost);
-            upDelay[k] = new DelayLine(); upDelay[k].SetDelay((int)Math.Round(c.UpPostDelayMs * fs / 1000));
+            upDelay[k] = new DelayLine(); upDelay[k].SetDelay((int)Math.Round((c.UpDelayMs != null && k < c.UpDelayMs.Length ? c.UpDelayMs[k] : c.UpPostDelayMs) * fs / 1000));
             var ch = c.Ch != null && k < c.Ch.Length ? c.Ch[k] : new ChannelConfig();
             bmHp[k] = Chain.From(ch.BmHp ?? c.BmHp);
             bmLp[k] = Chain.From(ch.BmLp ?? c.BmLp);
@@ -292,17 +417,20 @@ public sealed class Graph
         // 1) matrice (con passaggio graduale, ~40 ms, quando l'upmix si accende o si spegne)
         double upT = UpActive ? 1 : 0, u0 = upMix, step = 1.0 / 2048;
         bool blend = u0 != upT;
+        if (upx != null && (blend || upT == 1)) upx.Process(input[0], input[1], n);
         for (int k = 0; k < CH; k++)
         {
             var w = work[k]; Array.Clear(w, 0, n);
             if (k >= used) continue;
             var m = (blend || upT == 0) ? mp : mu;
-            for (int j = 0; j < IN; j++) { double g = m[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) w[i] += g * x[i]; }
+            if (upx != null && !blend && upT == 1) { if (k < 8) Array.Copy(upx.Out[k], w, n); }
+            else for (int j = 0; j < IN; j++) { double g = m[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) w[i] += g * x[i]; }
             if (!blend && upT == 1 && k >= 4) { upDelay[k].Process(w, n); upPost[k].Process(w, n); }
             if (blend)
             {
                 var wu = workU[k]; Array.Clear(wu, 0, n);
-                for (int j = 0; j < IN; j++) { double g = mu[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) wu[i] += g * x[i]; }
+                if (upx != null) { if (k < 8) Array.Copy(upx.Out[k], wu, n); }
+                else for (int j = 0; j < IN; j++) { double g = mu[k][j]; if (g == 0) continue; var x = input[j]; for (int i = 0; i < n; i++) wu[i] += g * x[i]; }
                 if (k >= 4) { upDelay[k].Process(wu, n); upPost[k].Process(wu, n); }
                 double u = u0;
                 for (int i = 0; i < n; i++) { u = upT > u ? Math.Min(upT, u + step) : Math.Max(upT, u - step); w[i] = w[i] * (1 - u) + wu[i] * u; }

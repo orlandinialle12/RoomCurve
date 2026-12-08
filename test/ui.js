@@ -96,8 +96,10 @@ function serve(meas) {
     ok(await pg.locator('#upStyleRow').isVisible(), 'con «Converti in 5.1» compaiono gli stili');
     await pg.click('[data-a="ups"][data-v="amb"]'); await settle(pg);
     let cfg = await lastCfg(pg); ok(cfg.MatUp[2][0] === 0 && cfg.MatUp[2][1] === 0 && cfg.MatUp[4][0] !== 0, 'stile «Solo ambienza»: niente al centrale, ambienza ai surround');
+    ok(cfg.UpStyle === 'amb' && cfg.UpAdaptive === true && Math.sign(cfg.MatUp[4][0]) === Math.sign(cfg.MatUp[5][0]), 'ambienza: stile al motore, estrazione adattiva, surround con la stessa polarità');
     await pg.click('[data-a="ups"][data-v="center"]'); await settle(pg);
     cfg = await lastCfg(pg); ok(cfg.MatUp[2][0] > 0 && cfg.MatUp[4][0] === 0, 'stile «Solo voce al centrale»: centrale sì, surround no');
+    ok(cfg.UpStyle === 'center' && cfg.MatUp[0][0] < 1 && cfg.MatUp[0][1] < 0, 'voce al centrale: stile al motore, e la voce si toglie anche da L e R');
     await pg.click('#upOff'); await settle(pg);
     ok(!(await pg.locator('#upStyleRow').isVisible()), 'con «Lascia in stereo» gli stili spariscono');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));

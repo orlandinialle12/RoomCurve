@@ -54,6 +54,8 @@ jobs:
           dotnet-version: 8.0.x
       - name: Il motore audio di Windows si compila
         run: dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o engine/bin/publish
+      - name: La conversione in 5.1 mette la voce al centrale e l'ambienza ai surround
+        run: engine/bin/publish/RoomCurveEngine.exe --test-upmix
       - uses: actions/setup-node@v4
         with:
           node-version: 20
