@@ -5,6 +5,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 
 🌐 **Website / Sito: https://orlandinialle12.github.io/RoomCurve/**  
 🎬 **Video (2 min): https://youtu.be/2_7ZOTZV48c**  
+💬 **Discord: [https://discord.gg/nB8nzaXsCv](https://discord.gg/nB8nzaXsCv)**: chat, setup help, graphs / aiuto, grafici, novità  
 💬 **Questions and ideas / Domande e idee: [GitHub Discussions](../../discussions)**  
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 

@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Discord (chat and help / chat e aiuto)
+    url: https://discord.gg/nB8nzaXsCv
+    about: Setup help, measurements and news in real time / Aiuto, misure e novità in tempo reale
   - name: Questions and help / Domande e aiuto
     url: https://github.com/orlandinialle12/RoomCurve/discussions/categories/q-a
     about: Setup help, sound card, routing, microphone / Aiuto per installazione, scheda audio, microfono
