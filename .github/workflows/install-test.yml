@@ -45,6 +45,26 @@ jobs:
           $log
           if (-not ($log -match 'interfaccia caricata')) { throw "interfaccia non caricata" }
           if ($log -match '\[console\]') { throw "errori nell'interfaccia (vedi registro)" }
+      - name: Aggiornamento con il programma aperto (come «Installa» nelle Opzioni)
+        shell: pwsh
+        run: |
+          $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
+          $p = Start-Process "$d\RoomCurve.exe" -PassThru
+          Start-Sleep 20
+          if ($p.HasExited) { throw "il programma non resta aperto" }
+          # un file tolto prima dell'aggiornamento deve tornare: prova che i file sono stati davvero sostituiti
+          Remove-Item "$d\LICENSE.electron.txt" -Force
+          $n0 = @(Select-String -Path "$env:APPDATA\RoomCurve\registro\*.log" -Pattern '\[avvio\]').Count
+          # stessi argomenti che usa il programma (main.js, installUpdate)
+          Start-Process .\RoomCurve-Windows.exe -ArgumentList '/S','--updated','--force-run' -Wait
+          for ($i = 0; $i -lt 60 -and !(Test-Path "$d\LICENSE.electron.txt"); $i++) { Start-Sleep 1 }
+          if (!(Test-Path "$d\LICENSE.electron.txt")) { throw "aggiornamento con il programma aperto: file non sostituiti" }
+          if (!$p.HasExited) { throw "aggiornamento: il programma vecchio è rimasto aperto" }
+          "file sostituiti e programma vecchio chiuso"
+          Start-Sleep 20
+          $n1 = @(Select-String -Path "$env:APPDATA\RoomCurve\registro\*.log" -Pattern '\[avvio\]').Count
+          if ($n1 -gt $n0) { "riaperto da solo dopo l'aggiornamento" } else { "::warning::il programma non si è riaperto da solo (sul server di prova può mancare il desktop dell'utente)" }
+          Get-Process RoomCurve -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Download degli aggiornamenti
         run: node test/updater-live.js
       - name: Disinstallazione

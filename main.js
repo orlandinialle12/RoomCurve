@@ -104,11 +104,12 @@ function createTray() {
 
 app.whenReady().then(() => {
   log('[avvio] RoomCurve ' + app.getVersion() + ' su ' + process.platform + ' ' + process.arch);
-  const up = pendingUpdate(); if (up && installUpdate(up.file).ok) return;
+  const failed = lastUpdateFailed(), up = pendingUpdate(); if (up && !failed && installUpdate(up.file).ok) return;
   LANG = readLang();
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'speaker-selection', 'audioCapture'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => ['media', 'speaker-selection', 'audioCapture'].includes(perm));
   createWindow(); createTray(); startEngine();
+  if (failed) setTimeout(() => offerManualUpdate(failed), 2500);
 });
 app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
 app.on('before-quit', () => { quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
@@ -321,19 +322,15 @@ function installUpdate(file) {
   try {
     if (!isFile(file)) return { ok: false, msg: 'file non trovato' };
     if (IS_WIN) {
-      // un piccolo aiutante aspetta che RoomCurve e il motore siano chiusi davvero, installa in silenzio e poi riapre la versione nuova
-      const ps1 = path.join(updDir(), 'aggiorna.ps1');
-      fs.writeFileSync(ps1, [
-        'param([string]$Setup, [string]$Exe, [string]$Pids)',
-        'foreach ($p in ($Pids -split ",")) { if ($p) { try { Wait-Process -Id ([int]$p) -Timeout 20 -ErrorAction SilentlyContinue } catch {}; try { Stop-Process -Id ([int]$p) -Force -ErrorAction SilentlyContinue } catch {} } }',
-        'Get-Process RoomCurveEngine, camilladsp -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue',
-        'Start-Sleep -Milliseconds 800',
-        'Start-Process -FilePath $Setup -ArgumentList "/S" -Wait',
-        'Start-Sleep -Milliseconds 500',
-        'if (-not (Get-Process RoomCurve -ErrorAction SilentlyContinue)) { Start-Process -FilePath $Exe }'
-      ].join('\r\n'), 'utf8');
-      const pids = [process.pid, eng && eng.pid, cam && cam.pid].filter(Boolean).join(',');
-      spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps1, '-Setup', file, '-Exe', process.execPath, '-Pids', pids], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      // l'installer stesso fa tutto, come gli aggiornamenti standard di Electron: aspetta che RoomCurve si chiuda (se serve lo chiude),
+      // installa in silenzio e riapre la versione nuova (--force-run). Niente script PowerShell: l'antivirus li blocca.
+      // Un segno su disco permette al prossimo avvio di capire se l'aggiornamento non è riuscito (vedi lastUpdateFailed).
+      let ver = ''; try { ver = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8')).version || ''; } catch (e) {}
+      try { fs.writeFileSync(path.join(updDir(), 'tentativo.json'), JSON.stringify({ version: ver, from: app.getVersion(), file, time: Date.now() })); } catch (e) {}
+      try { fs.unlinkSync(path.join(updDir(), 'aggiorna.ps1')); } catch (e) {}
+      const p = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: false });
+      p.on('error', err => log('[aggiornamento] avvio installer: ' + err.message));
+      p.unref();
     }
     else if (process.platform === 'linux' && process.env.APPIMAGE && /\.AppImage$/i.test(file)) {
       const t = process.env.APPIMAGE; fs.copyFileSync(file, t + '.nuovo'); fs.chmodSync(t + '.nuovo', 0o755); fs.renameSync(t + '.nuovo', t);
@@ -359,6 +356,24 @@ ipcMain.handle('update-download', async (e, o) => {
 ipcMain.handle('update-install', (e, file) => installUpdate(file));
 ipcMain.handle('update-ready', () => { try { const j = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8')); return newer(j.version, app.getVersion()) && isFile(j.file) ? j : null; } catch (e) { return null; } });
 // all'avvio: aggiornamento già scaricato e "da solo" attivo -> lo installa prima di aprire; vecchi file -> via
+// l'ultimo aggiornamento è riuscito? se dopo il tentativo la versione è ancora vecchia, non si riprova in silenzio (niente chiusure a ripetizione):
+// si propone l'installazione normale, con le sue finestre
+function lastUpdateFailed() {
+  try {
+    const f = path.join(updDir(), 'tentativo.json'), t = JSON.parse(fs.readFileSync(f, 'utf8')); fs.unlinkSync(f);
+    if (t.version && newer(t.version, app.getVersion())) { log('[aggiornamento] non riuscito: dopo il tentativo c\'è ancora la ' + app.getVersion() + ' (voleva la ' + t.version + ')'); return isFile(t.file) ? t : null; }
+    if (t.version) log('[aggiornamento] riuscito: ' + (t.from || '?') + ' -> ' + app.getVersion());
+  } catch (e) {}
+  return null;
+}
+async function offerManualUpdate(t) {
+  try {
+    const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', buttons: [T('Installa adesso', 'Install now'), T('Più tardi', 'Later')], defaultId: 0, cancelId: 1,
+      title: 'RoomCurve', message: T('L\'aggiornamento automatico alla versione ' + t.version + ' non è riuscito.', 'The automatic update to version ' + t.version + ' did not work.'),
+      detail: T('Apro l\'installazione normale: segui le finestre (se chiede di chiudere RoomCurve, rispondi OK). Le tue impostazioni e calibrazioni restano.', 'The normal setup will open: follow its windows (if it asks to close RoomCurve, answer OK). Your settings and calibrations are kept.') });
+    if (r.response === 0) { log('[aggiornamento] apro l\'installazione normale'); shell.openPath(t.file); }
+  } catch (e) { log('[aggiornamento] ' + e.message); }
+}
 function pendingUpdate() {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8'));
