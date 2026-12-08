@@ -175,12 +175,15 @@
     const fs = o.fs || 48000, CL = LAYOUTS[o.layout || '5.1'] || LAYOUTS['5.1'], anySolo = p.ch.some((c, k) => CL.includes(k) && c.solo);
     let top = 0;
     for (const k of CL) {
-      const c = p.ch[k]; if (!c || c.mute || (anySolo && !c.solo) || (p.noSub && k === 3)) continue;
+      // solo le casse principali: il sub spesso ha un livello alto voluto dalla curva (+10 dB) e il suo limitatore basta;
+      // contarlo abbasserebbe di 10 dB tutte le altre casse
+      const c = p.ch[k]; if (k === 3 || !c || c.mute || (anySolo && !c.solo)) continue;
       const g = (+c.gain || 0) + (k === 2 ? (+p.dialog || 0) : 0), eq = peqResponse(allPeq(c), HR_F, fs), fr = o.fir && o.fir[k] ? firPeakDb(o.fir[k], fs) : null;
       for (let i = 0; i < HR_F.length; i++) top = Math.max(top, g + eq[i] + (fr ? fr[i] : 0));
     }
-    return Math.min(18, Math.ceil(top * 2) / 2);
+    return Math.min(HR_MAX, Math.ceil(top * 2) / 2);
   }
+  const HR_MAX = 6;   // oltre, i picchi rari li prende il limitatore: abbassare di più fa sembrare tutto spento
 
   const api = { CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, parseREW, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

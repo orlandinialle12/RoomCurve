@@ -2,7 +2,7 @@
 {
 const A=window.__app,DSP=window.CinemaDSP,CAL=window.CinemaCal;
 // testo del margine automatico: di quanto è abbassato il volume perché EQ e livelli non facciano saturare l'uscita
-function hrText(p){if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare (il limitatore lo ferma, ma si sente).';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto alzano al massimo EQ, livelli e FIR, così l'uscita non satura mai. Se serve, alza il volume generale.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
+function hrText(p){if(p.limiter&&p.limiter.auto===false)return 'Spento: con EQ e livelli che alzano, un segnale al massimo può saturare (il limitatore lo ferma, ma si sente).';const h=A.HR||0;return h>0?`Volume abbassato di ${String(h).replace('.',',')} dB: è quanto la correzione alza al massimo sulle casse principali (al massimo 6 dB). Sub e toni del profilo non abbassano il resto: i rari picchi li ferma il limitatore.`:'Nessun abbassamento: EQ e livelli non alzano sopra 0 dB.'}
 const {$,esc,uid,clamp}=A;
 const GRID=CAL.GRID;
 const TYPES=[['peaking','Picco'],['lowshelf','Shelf bassi'],['highshelf','Shelf alti'],['highpass','Passa-alto'],['lowpass','Passa-basso'],['notch','Notch']];

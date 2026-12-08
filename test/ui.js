@@ -126,6 +126,10 @@ function serve(meas) {
     await pg.waitForTimeout(500);
     ok(await pg.evaluate(() => window.__app.HR) === 5, 'margine calcolato: +2 dB di livello e +3 dB di EQ = 5 dB');
     ok(await lastVol(pg) === -25, 'al motore arriva il volume abbassato del margine (−20 − 5 = ' + (await lastVol(pg)) + ')');
+    await pg.evaluate(async () => { const A = window.__app; A.D.profile = 'music'; A.D.tone.music = { b: 6, t: 0, d: 0 }; await A.applyDSP(); A.applyVol(); });
+    await pg.waitForTimeout(400);
+    ok(await pg.evaluate(() => window.__app.HR) === 5 && await lastVol(pg) === -25, 'bassi del profilo a +6: medi e alti non si abbassano (margine sempre 5 dB)');
+    await pg.evaluate(() => { window.__app.D.tone.music = { b: 0, t: 0, d: 0 }; });
     await pg.evaluate(async () => { const A = window.__app; A.curPreset().limiter.auto = false; await A.applyDSP(); A.applyVol(); });
     await pg.waitForTimeout(300);
     ok(await lastVol(pg) === -20, 'margine spento: volume come impostato');

@@ -284,6 +284,8 @@ console.log('3.6.7: alti (sopra 8 kHz), finestra FDW, aumenti larghi, margine an
   near(DSP.headroomDb(pr, { layout: '5.1', fs }), 5, 0.01, 'margine: +2 dB di livello e +3 dB di EQ = volume giù di 5 dB');
   pr.limiter.auto = false; ok(DSP.headroomDb(pr, { layout: '5.1', fs }) === 0, 'margine: spento = nessun abbassamento');
   const pr2 = DSP.defPreset(); pr2.ch[1].gain = -3; ok(DSP.headroomDb(pr2, { layout: '5.1', fs }) === 0, 'margine: solo tagli = nessun abbassamento');
+  const pr3 = DSP.defPreset(); pr3.ch[3].gain = 10; ok(DSP.headroomDb(pr3, { layout: '5.1', fs }) === 0, 'margine: il sub a +10 dB non abbassa le altre casse');
+  const pr4 = DSP.defPreset(); pr4.ch[0].gain = 12; ok(DSP.headroomDb(pr4, { layout: '5.1', fs }) === 6, 'margine: mai più di 6 dB');
   const h = new Float32Array(256); h[0] = 1.5; near(DSP.headroomDb(DSP.defPreset(), { layout: '2.0', fs, fir: [h] }), 4, 0.01, 'margine: conta anche il FIR (×1,5 = +3,5 dB, arrotondato in su a 4)');
 }
 
