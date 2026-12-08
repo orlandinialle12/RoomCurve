@@ -409,7 +409,9 @@ async function checkUpdate(){try{const i=await X.appInfo();
  const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{signal:c.signal,headers:{Accept:'application/vnd.github+json'}});if(!r.ok)return;const j=await r.json();
  if(j&&j.tag_name&&newer(j.tag_name,i.version)){const first=!UPD;UPD={v:j.tag_name.replace(/^v/,''),url:j.html_url||('https://github.com/'+REPO+'/releases/latest'),asset:updAsset(j,i)};
   if(first)toast('È disponibile RoomCurve '+UPD.v);updBox();
-  if(D.autoUpd!==false&&UPD.asset&&!UPS.state)updDownload(true)}}catch(e){}}
+  if(D.autoUpd!==false&&UPD.asset&&!UPS.state)updDownload(true);
+  // appena pubblicata, GitHub prepara ancora i file da scaricare: riprova tra 2 minuti invece che tra un'ora
+  if(!UPD.asset){clearTimeout(checkUpdate.t);checkUpdate.t=setTimeout(checkUpdate,120000)}}}catch(e){}}
 async function updDownload(auto){if(!UPD||!UPD.asset||UPS.state==='down')return;UPS.state='down';UPS.p=0;updBox();
  const r=await X.updateDownload({url:UPD.asset.url,name:UPD.asset.name,version:UPD.v,auto:!!auto});
  if(r&&r.ok){UPS.state='ready';UPS.file=r.file;toast('RoomCurve '+UPD.v+' è pronto da installare')}else{UPS.state='err';UPS.msg=r&&r.msg||''}
@@ -421,7 +423,7 @@ X.on('upd',m=>{UPS.p=m.p||0;const e=document.querySelector('[data-upp]');if(e)e.
 // avviso in cima alla pagina Correzione e riquadro in Opzioni
 function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${esc(UPD.v)}…</b> <span data-upp>${Math.round(UPS.p*100)}%</span>`
   :UPS.state==='ready'?`<b>RoomCurve ${esc(UPD.v)} è pronto.</b> <button data-a="upd-inst">Installa ora</button> <span class="note">${PLAT==='win32'||PLAT==='linux'?'Il programma si chiude e si riapre aggiornato (circa un minuto). Se non lo fai ora, si installa da solo al prossimo avvio. Il programma controlla gli aggiornamenti ogni ora anche se resta aperto.':'Si apre il file da installare.'}</span>`
-  :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':''}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
+  :`<b>È disponibile RoomCurve ${esc(UPD.v)}.</b> ${UPD.asset?'<button data-a="upd-get">Scarica e installa</button> ':'<span class="note">I file si stanno ancora preparando su GitHub: tra pochi minuti compare il pulsante per scaricarlo.</span> '}<button class="sm" data-a="upd">Novità</button>${UPS.state==='err'?` <span class="bad">Download non riuscito${UPS.msg?': '+esc(UPS.msg):''}</span>`:''}`;
  for(const id of ['updBox','updTop']){const b=$('#'+id);if(!b)continue;b.hidden=!UPD;b.innerHTML=html}}
 async function renderSettings(){$('#uiS').classList.toggle('act',D.ui!=='expert');$('#uiE').classList.toggle('act',D.ui==='expert');$('#sGuide').checked=guideOn();const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
