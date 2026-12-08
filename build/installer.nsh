@@ -1,4 +1,11 @@
 ; RoomCurve - lingua scelta nell'installazione (1040 = italiano, 1033 = inglese) e VB-CABLE dal sito ufficiale
+!macro customInit
+  ; prima di installare: chiude il motore audio di RoomCurve se e' ancora acceso (altrimenti i suoi file restano bloccati)
+  nsExec::Exec 'taskkill /F /IM RoomCurveEngine.exe /T'
+  Pop $0
+  Sleep 500
+!macroend
+
 !macro customInstall
   ; aggiornamento automatico (installazione silenziosa): lingua e VB-CABLE restano come sono
   ${If} ${Silent}
@@ -22,7 +29,7 @@
     Pop $0
     rcVbSkip:
   ${EndIf}
-  rcDone:
-  ; apre RoomCurve da solo alla fine dell'installazione (anche dopo un aggiornamento automatico)
+  ; installazione normale: apre RoomCurve alla fine. Aggiornamento silenzioso: lo riapre il programma stesso (o --force-run)
   Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+  rcDone:
 !macroend

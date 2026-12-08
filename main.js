@@ -320,7 +320,21 @@ const { newer, download } = require('./updater.js');
 function installUpdate(file) {
   try {
     if (!isFile(file)) return { ok: false, msg: 'file non trovato' };
-    if (IS_WIN) spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+    if (IS_WIN) {
+      // un piccolo aiutante aspetta che RoomCurve e il motore siano chiusi davvero, installa in silenzio e poi riapre la versione nuova
+      const ps1 = path.join(updDir(), 'aggiorna.ps1');
+      fs.writeFileSync(ps1, [
+        'param([string]$Setup, [string]$Exe, [string]$Pids)',
+        'foreach ($p in ($Pids -split ",")) { if ($p) { try { Wait-Process -Id ([int]$p) -Timeout 20 -ErrorAction SilentlyContinue } catch {}; try { Stop-Process -Id ([int]$p) -Force -ErrorAction SilentlyContinue } catch {} } }',
+        'Get-Process RoomCurveEngine, camilladsp -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue',
+        'Start-Sleep -Milliseconds 800',
+        'Start-Process -FilePath $Setup -ArgumentList "/S" -Wait',
+        'Start-Sleep -Milliseconds 500',
+        'if (-not (Get-Process RoomCurve -ErrorAction SilentlyContinue)) { Start-Process -FilePath $Exe }'
+      ].join('\r\n'), 'utf8');
+      const pids = [process.pid, eng && eng.pid, cam && cam.pid].filter(Boolean).join(',');
+      spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps1, '-Setup', file, '-Exe', process.execPath, '-Pids', pids], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    }
     else if (process.platform === 'linux' && process.env.APPIMAGE && /\.AppImage$/i.test(file)) {
       const t = process.env.APPIMAGE; fs.copyFileSync(file, t + '.nuovo'); fs.chmodSync(t + '.nuovo', 0o755); fs.renameSync(t + '.nuovo', t);
       spawn(t, [], { detached: true, stdio: 'ignore' }).unref();
