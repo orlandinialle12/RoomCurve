@@ -163,7 +163,15 @@ ipcMain.handle('save-bundle', async (e, b) => {
 ipcMain.on('get-lang', e => { e.returnValue = LANG; });
 ipcMain.on('set-lang', (e, l) => { if (l !== 'it' && l !== 'en') return; LANG = l; try { fs.mkdirSync(userDir(), { recursive: true }); fs.writeFileSync(langFile(), l); } catch (err) {} trayMenu(); });
 ipcMain.handle('engine-cmd', (e, o) => engineCmd(o));
-ipcMain.handle('cfg-load', () => { try { return fs.readFileSync(cfgFile(), 'utf8'); } catch (e) { return null; } });
+// impostazioni: se config.json manca o è rovinato si riprende l'ultima copia di sicurezza valida (cartella backup, una al giorno)
+ipcMain.handle('cfg-load', () => {
+  try { const s = fs.readFileSync(cfgFile(), 'utf8'); JSON.parse(s); return s; } catch (e) {}
+  try {
+    const bdir = path.join(userDir(), 'backup'), list = fs.readdirSync(bdir).filter(f => /^config-.*\.json$/.test(f)).sort().reverse();
+    for (const f of list) { try { const s = fs.readFileSync(path.join(bdir, f), 'utf8'); JSON.parse(s); log('[impostazioni] config.json mancante o rovinato: ripreso ' + f); return s; } catch (e) {} }
+  } catch (e) {}
+  return null;
+});
 ipcMain.handle('cfg-save', (e, s) => {
   try {
     const f = cfgFile(), bdir = path.join(userDir(), 'backup');
@@ -171,6 +179,23 @@ ipcMain.handle('cfg-save', (e, s) => {
     if (fs.existsSync(f)) { fs.mkdirSync(bdir, { recursive: true }); const b = path.join(bdir, 'config-' + today() + '.json'); if (!fs.existsSync(b)) fs.copyFileSync(f, b); }
     fs.writeFileSync(f + '.tmp', s); fs.renameSync(f + '.tmp', f); return true;
   } catch (err) { log('cfg-save ' + err.message); return false; }
+});
+// Opzioni › «Ripristina una copia»: le copie di sicurezza (una al giorno) da scegliere; quella attuale viene salvata prima
+ipcMain.handle('cfg-restore', async () => {
+  try {
+    const bdir = path.join(userDir(), 'backup'); let list = [];
+    try { list = fs.readdirSync(bdir).filter(f => /^config-\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse().slice(0, 6); } catch (e) {}
+    if (!list.length) { await dialog.showMessageBox(win, { type: 'info', message: T('Non ci sono ancora copie di sicurezza.', 'There are no backups yet.') }); return false; }
+    const lab = f => { const d = f.slice(7, 17), st = fs.statSync(path.join(bdir, f)); return d + ' (' + Math.max(1, Math.round(st.size / 1024)) + ' KB)'; };
+    const r = await dialog.showMessageBox(win, { type: 'question', buttons: [...list.map(lab), T('Annulla', 'Cancel')], cancelId: list.length, title: 'RoomCurve',
+      message: T('Quale copia delle impostazioni vuoi ripristinare?', 'Which settings backup do you want to restore?'),
+      detail: T('Ogni giorno RoomCurve salva una copia di impostazioni, slot e calibrazioni. Quelle attuali vengono messe da parte prima (backup/config-prima-del-ripristino.json), poi il programma si riavvia.', 'Every day RoomCurve saves a copy of settings, slots and calibrations. The current ones are set aside first (backup/config-prima-del-ripristino.json), then the app restarts.') });
+    if (r.response >= list.length) return false;
+    const src = path.join(bdir, list[r.response]); JSON.parse(fs.readFileSync(src, 'utf8'));
+    try { fs.copyFileSync(cfgFile(), path.join(bdir, 'config-prima-del-ripristino.json')); } catch (e) {}
+    fs.copyFileSync(src, cfgFile()); log('[impostazioni] ripristinata la copia ' + list[r.response]);
+    app.relaunch(); quitAll(); return true;
+  } catch (err) { log('[impostazioni] ripristino: ' + err.message); return false; }
 });
 ipcMain.handle('blob-save', (e, name, text) => { try { const d = path.join(userDir(), 'dati'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, path.basename(name)), text); return true; } catch (err) { return false; } });
 ipcMain.handle('blob-load', (e, name) => { try { return fs.readFileSync(path.join(userDir(), 'dati', path.basename(name)), 'utf8'); } catch (err) { return null; } });
@@ -318,6 +343,22 @@ ipcMain.on('remote-state', (e, st) => { if (st && typeof st === 'object') remSta
    Mac e .deb: apre il file scaricato (va trascinato/installato a mano). Con "da solo" si installa al prossimo avvio. */
 const updDir = () => path.join(userDir(), 'aggiornamenti');
 const { newer, download } = require('./updater.js');
+// L'installer va avviato solo quando RoomCurve è chiuso del tutto: se un suo processo (motore audio, finestre di Electron)
+// tiene aperti i file, l'installer non li può sostituire, rinuncia e riapre la versione vecchia. Si passa da cmd (niente file
+// di script, che l'antivirus può togliere): aspetta 3 secondi, poi l'installer stesso aspetta che RoomCurve sia sparito
+// (build/installer.nsh, customInit) e chiude a forza quello che resta.
+function launchAfterQuit(file, args) {
+  const q = s => '"' + s + '"';
+  const line = 'ping -n 4 127.0.0.1 >nul & start "" ' + q(file) + (args.length ? ' ' + args.join(' ') : '');
+  const p = spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', q(line)], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
+  p.on('error', err => log('[aggiornamento] avvio installer: ' + err.message));
+  p.unref();
+}
+function quitAll() {
+  quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {}
+  // il motore ha mezzo secondo per chiudersi da solo, poi si chiude a forza
+  setTimeout(() => { try { if (eng && eng.exitCode == null) eng.kill(); } catch (e) {} app.quit(); }, 500);
+}
 function installUpdate(file) {
   try {
     if (!isFile(file)) return { ok: false, msg: 'file non trovato' };
@@ -328,9 +369,7 @@ function installUpdate(file) {
       let ver = ''; try { ver = JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8')).version || ''; } catch (e) {}
       try { fs.writeFileSync(path.join(updDir(), 'tentativo.json'), JSON.stringify({ version: ver, from: app.getVersion(), file, time: Date.now() })); } catch (e) {}
       try { fs.unlinkSync(path.join(updDir(), 'aggiorna.ps1')); } catch (e) {}
-      const p = spawn(file, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore', windowsHide: false });
-      p.on('error', err => log('[aggiornamento] avvio installer: ' + err.message));
-      p.unref();
+      launchAfterQuit(file, ['/S', '--updated', '--force-run']);
     }
     else if (process.platform === 'linux' && process.env.APPIMAGE && /\.AppImage$/i.test(file)) {
       const t = process.env.APPIMAGE; fs.copyFileSync(file, t + '.nuovo'); fs.chmodSync(t + '.nuovo', 0o755); fs.renameSync(t + '.nuovo', t);
@@ -338,8 +377,7 @@ function installUpdate(file) {
     } else { shell.openPath(file); return { ok: true, manual: true }; }
     try { fs.unlinkSync(path.join(updDir(), 'pronto.json')); } catch (e) {}
     log('[aggiornamento] installo ' + path.basename(file));
-    quitting = true; engWanted = false; camStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {}
-    setTimeout(() => app.quit(), 400);
+    quitAll();
     return { ok: true };
   } catch (err) { log('[aggiornamento] ' + err.message); return { ok: false, msg: err.message }; }
 }
@@ -370,8 +408,8 @@ async function offerManualUpdate(t) {
   try {
     const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', buttons: [T('Installa adesso', 'Install now'), T('Più tardi', 'Later')], defaultId: 0, cancelId: 1,
       title: 'RoomCurve', message: T('L\'aggiornamento automatico alla versione ' + t.version + ' non è riuscito.', 'The automatic update to version ' + t.version + ' did not work.'),
-      detail: T('Apro l\'installazione normale: segui le finestre (se chiede di chiudere RoomCurve, rispondi OK). Le tue impostazioni e calibrazioni restano.', 'The normal setup will open: follow its windows (if it asks to close RoomCurve, answer OK). Your settings and calibrations are kept.') });
-    if (r.response === 0) { log('[aggiornamento] apro l\'installazione normale'); shell.openPath(t.file); }
+      detail: T('RoomCurve si chiude e si apre l\'installazione normale: segui le sue finestre. Le tue impostazioni e calibrazioni restano.', 'The normal setup will open: follow its windows (if it asks to close RoomCurve, answer OK). Your settings and calibrations are kept.') });
+    if (r.response === 0) { log('[aggiornamento] apro l\'installazione normale (dopo aver chiuso RoomCurve)'); if (IS_WIN) { launchAfterQuit(t.file, []); quitAll(); } else shell.openPath(t.file); }
   } catch (e) { log('[aggiornamento] ' + e.message); }
 }
 function pendingUpdate() {

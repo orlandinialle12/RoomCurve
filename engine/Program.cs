@@ -43,7 +43,7 @@ public static class Program
             if (!want || eng.Running || lastIn == null) return;
             jobs.Add(() => { if (want && !eng.Running) try { eng.Start(lastIn, lastOut, lastMode, lastAsio); } catch { } });
         }, null, 3000, 3000);
-        Emit(new { ev = "ready", version = "3.6.9" });
+        Emit(new { ev = "ready", version = (typeof(Program).Assembly.GetName().Version ?? new Version(0, 0)).ToString(3) });
         string line;
         while ((line = Console.In.ReadLine()) != null)
         {

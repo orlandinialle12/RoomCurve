@@ -1,9 +1,25 @@
 ; RoomCurve - lingua scelta nell'installazione (1040 = italiano, 1033 = inglese) e VB-CABLE dal sito ufficiale
 !macro customInit
-  ; prima di installare: chiude il motore audio di RoomCurve se e' ancora acceso (altrimenti i suoi file restano bloccati)
+  ; prima di installare: aspetta (fino a 15 s) che RoomCurve si chiuda da solo, poi chiude a forza quello che resta
+  ; (programma e motore audio): con un file ancora aperto l'installazione non puo' sostituirlo e fallisce
+  StrCpy $R9 0
+  rcWait:
+    nsExec::ExecToStack 'cmd /d /c tasklist /FI "IMAGENAME eq RoomCurve.exe" /NH | find /I "RoomCurve.exe"'
+    Pop $0
+    Pop $1
+    StrCmp $0 "0" 0 rcGone
+    IntOp $R9 $R9 + 1
+    IntCmp $R9 30 rcKill rcSleep rcKill
+    rcSleep:
+    Sleep 500
+    Goto rcWait
+  rcKill:
+    nsExec::Exec 'taskkill /F /IM RoomCurve.exe /T'
+    Pop $0
+  rcGone:
   nsExec::Exec 'taskkill /F /IM RoomCurveEngine.exe /T'
   Pop $0
-  Sleep 500
+  Sleep 800
 !macroend
 
 !macro customInstall

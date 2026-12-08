@@ -5,6 +5,7 @@ const CH = ['engine', 'tray', 'cam', 'upd', 'remote'];
 contextBridge.exposeInMainWorld('cabina', {
   engine: o => inv('engine-cmd', o),
   loadCfg: () => inv('cfg-load'),
+  restoreCfg: () => inv('cfg-restore'),
   saveCfg: s => inv('cfg-save', s),
   saveBlob: (n, t) => inv('blob-save', n, t),
   loadBlob: n => inv('blob-load', n),

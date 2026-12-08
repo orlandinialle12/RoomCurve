@@ -65,6 +65,37 @@ jobs:
           $n1 = @(Select-String -Path "$env:APPDATA\RoomCurve\registro\*.log" -Pattern '\[avvio\]').Count
           if ($n1 -gt $n0) { "riaperto da solo dopo l'aggiornamento" } else { "::warning::il programma non si è riaperto da solo (sul server di prova può mancare il desktop dell'utente)" }
           Get-Process RoomCurve -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Aggiornamento come lo avvia il programma (cmd, con RoomCurve ancora aperto)
+        shell: pwsh
+        run: |
+          # stessa riga di main.js (launchAfterQuit): cmd aspetta 3 s e avvia l'installer. Qui RoomCurve NON si chiude da solo:
+          # l'installer deve aspettarlo e poi chiuderlo lui (build/installer.nsh, customInit), e sostituire i file.
+          $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
+          $p = Start-Process "$d\RoomCurve.exe" -PassThru
+          Start-Sleep 20
+          if ($p.HasExited) { throw "il programma non resta aperto" }
+          Remove-Item "$d\LICENSE.electron.txt" -Force
+          $inst = (Resolve-Path .\RoomCurve-Windows.exe).Path
+          $line = 'ping -n 4 127.0.0.1 >nul & start "" "' + $inst + '" /S --updated --force-run'
+          Start-Process cmd.exe -ArgumentList '/d','/s','/c',('"' + $line + '"')
+          for ($i = 0; $i -lt 120 -and !(Test-Path "$d\LICENSE.electron.txt"); $i++) { Start-Sleep 1 }
+          if (!(Test-Path "$d\LICENSE.electron.txt")) { throw "aggiornamento avviato come dal programma: file non sostituiti" }
+          if (!$p.HasExited) { throw "aggiornamento: il programma vecchio è rimasto aperto" }
+          "file sostituiti anche con RoomCurve rimasto aperto: l'installer lo ha aspettato e chiuso"
+          Start-Sleep 15
+          Get-Process RoomCurve -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: "Impostazioni rovinate: si riprende la copia di sicurezza"
+        shell: pwsh
+        run: |
+          $u = "$env:APPDATA\RoomCurve"
+          New-Item -ItemType Directory -Force "$u\backup" | Out-Null
+          '{"vol":-31,"prova":"copia"}' | Set-Content "$u\backup\config-2026-01-01.json"
+          'rovinato {' | Set-Content "$u\config.json"
+          $p = Start-Process "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe" -PassThru
+          Start-Sleep 20
+          Get-Process RoomCurve -ErrorAction SilentlyContinue | Stop-Process -Force
+          $log = Get-Content "$u\registro\*.log" -Raw
+          if ($log -notmatch 'ripreso config-') { throw "la copia di sicurezza non è stata ripresa" } else { "copia di sicurezza ripresa" }
       - name: Download degli aggiornamenti
         run: node test/updater-live.js
       - name: Disinstallazione
