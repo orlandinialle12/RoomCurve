@@ -4,8 +4,9 @@ RoomCurve publishes its Windows installer (`RoomCurve-Windows.exe`) from this pu
 
 ## Status
 
-RoomCurve is applying to the [SignPath Foundation](https://signpath.org/) open-source program.
-Once the application is approved, Windows releases will use:
+RoomCurve applied to the [SignPath Foundation](https://signpath.org/) open-source program on 2026-12-09. The application was not approved at this time, as the project does not yet show enough public visibility for the Foundation program. RoomCurve will reapply once it has gained broader recognition. Until then, Windows releases are unsigned.
+
+If a future application is approved, Windows releases will use:
 
 > Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
