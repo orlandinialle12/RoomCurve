@@ -3,6 +3,13 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## Next version (coming soon)
+- FIR correction no longer fills narrow dips in the bass (wall/floor cancellations):
+  boosting them only wastes amplifier power and driver excursion. Broad dips are
+  still corrected and peaks are always cut.
+- The sub notes explain the numbers: how the DSP sub delay is built (left delay +
+  sub alignment) and that the sub "Level" already includes the +10 dB LFE level.
+
 ## 3.7.6 — 2026-12-09
 - Drop-down menus are readable on Windows (the open list was light grey on white);
   saved slots come first in the calibration menu, repeated names are numbered.

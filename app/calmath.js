@@ -263,9 +263,14 @@
     const peq = autoPEQ(meas, { ...opts, maxFilters: 0 });
     const lo = peq.range[0], hi = peq.range[1];
     const sm = opts.isSub ? smooth(meas, 3) : smoothHF(meas, 6);
+    // per gli aumenti conta la risposta lisciata a 1/2 ottava (media di potenza): un buco stretto (cancellazione, riflessione
+    // sulla parete dietro o sul pavimento) lì quasi sparisce, quindi non si riempie; i tagli seguono invece i picchi veri
+    const wide = smooth(meas, 2), wideB = smooth(meas, 1);   // nei bassi (sotto i 500 Hz) un'ottava intera: lì le cancellazioni sono più larghe
     // correzione desiderata sulla griglia, sfumata ai bordi dell'intervallo (in alto: al massimo +3 / -6 dB)
     const C = GRID.map((f, i) => {
-      let c = Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), peq.target[i] - sm[i]));
+      let want = peq.target[i] - sm[i];
+      if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : wide)[i]));
+      let c = Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), want));
       const fadeLo = Math.min(1, Math.max(0, LOG2(f / lo) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
       return c * Math.min(fadeLo, fadeHi);
     });

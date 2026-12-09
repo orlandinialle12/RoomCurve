@@ -351,5 +351,18 @@ console.log('3.7.0 bassi per canale (come Dirac ART)');
   ok(!D.engineConfig(p, { layout: '5.1', fs: 44100, art: true }).Art, 'bassi per canale: a una frequenza diversa dalla calibrazione si torna al metodo di sempre');
 }
 
+console.log('3.7.7 FIR: i buchi stretti nei bassi non si riempiono, quelli larghi sì');
+{
+  const CAL = require('../app/calmath.js'), G = CAL.GRID, o = { fs: 48000, taps: 8192, maxBoost: 3, maxCut: 12, fmin: 20, fmax: 20000, target: 'flat' };
+  const narrow = G.map(f => -12 * Math.exp(-Math.pow(Math.log2(f / 100) / 0.06, 2)));      // buco stretto (~1/10 d'ottava) a 100 Hz
+  const broad = G.map(f => -4 * Math.exp(-Math.pow(Math.log2(f / 100) / 0.8, 2)));         // avvallamento largo (~1,5 ottave)
+  const at = (r, f) => r.correction[G.findIndex(x => x >= f)];
+  const a = CAL.designFIR(narrow, o), b = CAL.designFIR(broad, o);
+  ok(at(a, 100) < 1, `FIR: buco stretto a 100 Hz quasi non riempito (+${at(a, 100).toFixed(1)} dB)`);
+  ok(at(b, 100) > 2, `FIR: avvallamento largo a 100 Hz alzato (+${at(b, 100).toFixed(1)} dB)`);
+  const peak = G.map(f => 8 * Math.exp(-Math.pow(Math.log2(f / 78) / 0.08, 2)));
+  ok(at(CAL.designFIR(peak, o), 78) < -5, 'FIR: il picco stretto a 78 Hz si taglia ancora');
+}
+
 console.log(`\n${n - fail}/${n} controlli superati`);
 process.exit(fail ? 1 : 0);
