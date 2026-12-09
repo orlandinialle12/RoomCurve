@@ -256,6 +256,24 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5g) Novità dopo un aggiornamento da una versione vecchia: finestra entro lo schermo e chiudibile');
+  {
+    const { pg, errs } = await open('it');
+    await pg.setViewportSize({ width: 1280, height: 600 });
+    const r = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      window.__app.news('3.7.7', '3.0.9'); await w(300);
+      const m = document.getElementById('mbox'), b = m.querySelector('[data-a="news-ok"]'), rb = b.getBoundingClientRect();
+      const n = m.querySelectorAll('.newsl li').length, inView = rb.bottom <= innerHeight && rb.top >= 0, fits = m.getBoundingClientRect().height <= innerHeight;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await w(100);
+      return { n, inView, fits, closed: document.getElementById('modal').hidden };
+    });
+    ok(r.n <= 8 && r.fits && r.inView, 'novità: al massimo 8 voci, finestra dentro lo schermo, «Ho capito» visibile (' + JSON.stringify(r) + ')');
+    ok(r.closed, 'novità: Esc chiude la finestra');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');

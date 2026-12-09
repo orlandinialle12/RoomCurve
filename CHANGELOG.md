@@ -3,6 +3,13 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.7.8 — 2026-12-09
+- The "What's new" window can always be closed: it never gets taller than the
+  screen, shows at most the last 8 items (with a link to the full changelog) and
+  closes with Esc. Updating from an old version used to show a list so long that
+  the button was off screen.
+- Automatic checks now also verify the syntax of every program file.
+
 ## 3.7.7 — 2026-12-09
 - FIR correction no longer fills narrow dips in the bass (wall/floor cancellations):
   boosting them only wastes amplifier power and driver excursion. Broad dips are
