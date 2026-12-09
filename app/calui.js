@@ -419,11 +419,14 @@ function compute(only){
   const P=PI.map(i=>{const p=M.positions[i];return{w:i===0?c.firstWeight:1,sub:p.ch[3],it:Object.fromEntries(ks.map(k=>[k,p.ch[k]]))}});
   if(P.length&&items.length){art=CAL.bassSupport(P,{fs,xover:c.bm.on?c.bm.xover:90,items});art.subs=xs;
    if(art.sup.length){const L=[],W=[];art.comb={};
-    M.positions.forEach((p,i)=>{if(!subPos(p)||!ks.every(k=>p.ch[k]))return;const h=CAL.withSupport(p.ch[3],art.sup.map(s=>({...s,h:p.ch[s.ch]})),fs,art.own);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)});
+    // la parte complessa delle misure (re/im) non ha la taratura del microfono che c'è nel modulo (mag): la somma va riportata
+    // sulla stessa scala del sub, altrimenti il livello del sub risultava sbagliato di molti dB (es. −19 dB con i bassi attivi)
+    const scl=(h,ref)=>{const d=[];GRID.forEach((f,j)=>{if(f>=25&&f<=200)d.push(ref.mag[j]-10*Math.log10(ref.re[j]*ref.re[j]+ref.im[j]*ref.im[j]+1e-24))});d.sort((x,y)=>x-y);const o=d.length?d[d.length>>1]:0;return{...h,mag:h.mag.map(v=>v+o)}};
+    M.positions.forEach((p,i)=>{if(!subPos(p)||!ks.every(k=>p.ch[k]))return;const h=scl(CAL.withSupport(p.ch[3],art.sup.map(s=>({...s,h:p.ch[s.ch]})),fs,art.own),p.ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)});
     // bassi MIMO: i filtri delle casse di supporto diventano FIR calcolati su tutti i punti (si tengono solo se migliorano)
     if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([art.sup,art.own,xoA,PI,M.date||0,measured().length]);
      if(key!==mimoKey){mimoKey=key;try{mimoRes=CAL.mimoRefine(P,art,{fs,xover:xoA})}catch(e){mimoRes=null}}
-     if(mimoRes&&mimoRes.better){art.mimo=mimoRes;L.length=0;W.length=0;PI.forEach((i,j)=>{art.comb[i]=mimoRes.comb[j];L.push(mimoRes.comb[j].mag);W.push(i===0?c.firstWeight:1)})}}
+     if(mimoRes&&mimoRes.better){art.mimo=mimoRes;L.length=0;W.length=0;PI.forEach((i,j)=>{const h=scl(mimoRes.comb[j],M.positions[i].ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)})}}
     avg[3]=GRID.map((_,i)=>{let s=0,w=0;L.forEach((m,j)=>{s+=W[j]*Math.pow(10,m[i]/10);w+=W[j]});return 10*Math.log10(s/w)});sm[3]=CAL.smooth(avg[3],3)}}}
  // allineamento del sub (o di tutti i sub insieme) con le casse frontali, su tutti i punti
  let sub=null;

@@ -3,6 +3,15 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.7.9 — 2026-12-09
+- Active bass (other speakers help the sub): the sub level was wrongly lowered by
+  about 20 dB, because the sub + speakers sum was computed on a different scale than
+  the calibrated measurements, so the bass disappeared. Save the slot again after
+  updating.
+- If the chosen output device is not connected, the Correction page now says
+  clearly that the correction is stopped and audio is not going through RoomCurve
+  (which is why Before and After sound the same).
+
 ## 3.7.8 — 2026-12-09
 - The "What's new" window can always be closed: it never gets taller than the
   screen, shows at most the last 8 items (with a link to the full changelog) and
