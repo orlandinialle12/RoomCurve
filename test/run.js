@@ -362,6 +362,11 @@ console.log('3.7.7 FIR: i buchi stretti nei bassi non si riempiono, quelli largh
   ok(at(b, 100) > 2, `FIR: avvallamento largo a 100 Hz alzato (+${at(b, 100).toFixed(1)} dB)`);
   const peak = G.map(f => 8 * Math.exp(-Math.pow(Math.log2(f / 78) / 0.08, 2)));
   ok(at(CAL.designFIR(peak, o), 78) < -5, 'FIR: il picco stretto a 78 Hz si taglia ancora');
+  // cassa con l'incrocio a 80 Hz: cade sotto i 70 Hz, ma tra 80 e 110 Hz la stanza fa un picco di +7 dB: va tagliato
+  const rp = G.map(f => (f < 70 ? -24 * Math.log2(70 / f) : 0) + 7 * Math.exp(-Math.pow(Math.log2(f / 95) / 0.25, 2)));
+  const rr = CAL.designFIR(rp, { ...o, fmin: 56 });
+  ok(at(rr, 95) < -5, `FIR: il picco di stanza a 95 Hz sopra la caduta della cassa si taglia (${at(rr, 95).toFixed(1)} dB)`);
+  ok(Math.max(...rr.correction.filter((c, i) => G[i] < 60)) <= 0.5, 'FIR: sotto la caduta della cassa nessun aumento');
 }
 
 console.log(`\n${n - fail}/${n} controlli superati`);

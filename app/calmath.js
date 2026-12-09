@@ -218,7 +218,7 @@
     let lo = opts.fmin || 20, hi = opts.fmax || 20000;
     if (opts.fixedRange) { /* tende impostate a mano: nessun rilevamento automatico */ }
     else if (!opts.isSub) {
-      for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0; for (let j = i - 48; j <= i; j++) d += sm[j] - T[j]; if (d / 49 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
+      for (let i = GRID.findIndex(f => f >= 150); i > 48; i--) { let d = 0, u = 0; for (let j = i - 48; j <= i; j++) d += sm[j] - T[j]; for (let j = i - 16; j <= i; j++) u += sm[j] - T[j]; if (d / 49 < -6 && u / 17 < -6) { lo = Math.max(lo, GRID[i] * 1.12); break; } } // e anche il terzo d'ottava più alto della finestra deve essere sotto: dei picchi della stanza sopra la caduta (es. 80–110 Hz) vanno corretti // caduta naturale: un'ottava intera sotto l'obiettivo, non un buco della stanza
       // caduta naturale del tweeter: un terzo d'ottava intero sotto l'obiettivo di 8 dB (un buco stretto della stanza o della media non ferma la correzione)
       for (let i = GRID.findIndex(f => f >= 4000); i < GRID.length - 16; i++) { let d = 0; for (let j = i; j < i + 16; j++) d += sm[j] - T[j]; if (d / 16 < -8) { hi = Math.min(hi, GRID[i] / 1.12); break; } }
     } else if (opts.isSub) { hi = Math.min(hi, opts.subMax || 160); for (let i = GRID.findIndex(f => f >= 50); i > 24; i--) { let d = 0; for (let j = i - 24; j <= i; j++) d += sm[j] - T[j]; if (d / 25 < -8) { lo = Math.max(lo, GRID[i] * 1.12); break; } } }
@@ -271,7 +271,8 @@
       let want = peq.target[i] - sm[i];
       if (want > 0) want = Math.min(want, Math.max(0, peq.target[i] - (f < 500 ? wideB : wide)[i]));
       let c = Math.max(-cutCap(f, maxCut), Math.min(boostCap(f, maxBoost), want));
-      const fadeLo = Math.min(1, Math.max(0, LOG2(f / lo) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
+      // i tagli (picchi della stanza) valgono pieni già dal limite basso e sfumano sotto; gli aumenti partono piano sopra il limite
+      const fadeLo = Math.min(1, Math.max(0, LOG2(f / (c < 0 ? lo / 1.26 : lo)) * 3)), fadeHi = Math.min(1, Math.max(0, LOG2(hi / f) * 3));
       return c * Math.min(fadeLo, fadeHi);
     });
     const N = 4 * pow2(taps);
