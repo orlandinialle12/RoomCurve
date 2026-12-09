@@ -511,7 +511,7 @@ async function exportSlot(n){
  if(old&&old.calib)await backupPreset(old,n);
  const base=old||A.curPreset(),p=DSP.normPreset(JSON.parse(JSON.stringify(base)));if(!old)p.id=A.uid();
  const tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Curva personalizzata'}).name.split(' (')[0];
- p.name=`Slot ${n+1} · curva ${tn}${c.mode==='mix'?' · fase mista':c.mode==='fir'?' · FIR':' · EQ'}`;
+ p.name=`Slot ${n+1} · ${tn}${c.mode==='mix'?' · fase mista':c.mode==='fir'?' · FIR':' · EQ'}`;
  const fir=[];for(let k=0;k<8;k++){const r=R.ch[k];const ch=p.ch[k];if(!r){fir.push(null);continue}
   ch.gain=r.trim;ch.delay=r.delay;ch.dist=null;ch.inv=!!r.inv;ch.peq=c.mode==='peq'?r.peq.map(f=>({...f})):[];ch.geq=null;fir.push(c.mode==='peq'?null:r.fir)}
  p.bassSup=R.art&&R.art.sup?R.art.sup.filter(x=>x.ch<8).map(x=>({...x})):[];
@@ -824,7 +824,7 @@ function vFil(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="panel adv"><h3>Vista</h3><div class="chks">${[['meas','Misura (media)'],['spread','Dispersione tra i punti'],['target','Obiettivo'],['pred','Dopo la correzione'],['curtain','Tende'],['snap','Istantanea'],['time','Risposta al gradino']].map(([k,l])=>`<label class="chk" style="margin:0"><input type="checkbox" data-view="${k}"${view[k]?' checked':''}> ${l}</label>`).join('')}</div>
    <div class="row"><button class="sm" data-c="snap">Scatta istantanea</button></div></div>
   <div class="panel t-room"><h3>Risultato</h3>${(R.warn||[]).map(w=>`<p class="note bad">⚠ ${esc(w)}</p>`).join('')}<table><thead><tr><th>Canale</th><th class="n">Livello</th><th class="n">Ritardo</th><th class="n">Diff. distanza</th></tr></thead><tbody>${Object.entries(R.ch).map(([k,r])=>`<tr><td>${A.LBL[k]}</td><td class="n tc">${r.trim>0?'+':''}${r.trim}</td><td class="n tc">${r.delay} ms</td><td class="n tc">${r.dist!=null?(r.dist>0?'+':'')+r.dist+' cm':'—'}</td></tr>`).join('')}</tbody></table><p class="note">Diff. distanza: di quanto ogni cassa è più vicina (−) a te rispetto alla più lontana, misurato al punto 1. I ritardi la compensano.</p></div>
-</div></div><div class="t-room">${roomPanel()}</div><div class="t-check"><div class="row" style="margin:0 0 10px"><button class="pri" data-c="saveimg">Salva immagine del risultato</button></div>${allPanel()}${decayPanel()}</div></div>${navBtnsInline()}`}
+</div></div><div class="t-room">${roomPanel()}</div><div class="t-check"><div class="row" style="margin:0 0 10px"><button class="pri" data-c="saveimg">Salva immagine del risultato</button><button data-c="copyimg" title="Copia il grafico prima/dopo negli appunti, con la firma RoomCurve">Copia grafico</button></div>${allPanel()}${decayPanel()}</div></div>${navBtnsInline()}`}
 function navBtnsInline(){return''}
 /* ---------- risultato in parole semplici, con un voto da 0 a 100 ---------- */
 function sumHtml(s,meta,live){if(!s)return'';const f=v=>(Math.round(v*10)/10).toFixed(1),L=[];
@@ -841,7 +841,7 @@ window.__sumHtml=sumHtml;
 const gKey=()=>C().same&&selG!=='sub'?'fr':selG;
 /* ---------- tutte le casse insieme (come "All SPL" di REW) ---------- */
 const av={sm:6,what:'both',pt:'avg',norm:false,hide:[]};
-function allPanel(){if(!R)return'';const ks=Object.keys(R.ch).map(Number),pts=measured();
+function allPanel(){if(!R)return'';const c=C(),ks=Object.keys(R.ch).map(Number),pts=measured();
  const o=(v,l,cur)=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${l}</option>`;
  return`<div class="panel allp adv"><h3>Tutte le casse · risposta in frequenza</h3>
   <div class="row avrow"><label class="lbl">Mostra</label><select data-av="what">${o('meas','Misura (prima della correzione)',av.what)}${o('pred','Dopo la correzione',av.what)}${o('both','Prima e dopo',av.what)}${M&&M.verify?o('ver','Verifica: calcolata e misurata',av.what):''}</select>
@@ -849,7 +849,7 @@ function allPanel(){if(!R)return'';const ks=Object.keys(R.ch).map(Number),pts=me
    <label class="lbl">Smussatura</label><select data-av="sm">${[[1,'1/1 ottava'],[3,'1/3 ottava'],[6,'1/6 ottava'],[12,'1/12 ottava'],[24,'1/24 ottava'],[48,'1/48 ottava']].map(([v,l])=>o(v,l,av.sm)).join('')}</select>
    <label class="chk" style="margin:0"><input type="checkbox" data-av="norm"${av.norm?' checked':''}> Allinea i livelli (confronta solo la forma)</label></div>
   <canvas id="cfAll" class="agraph" aria-label="Risposte in frequenza di tutte le casse"></canvas>
-  <div class="leg">${ks.map(k=>`<button class="sm avk${av.hide.includes(k)?'':' act'}" data-c="avk" data-k="${k}"><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</button>`).join('')}<span>${av.what==='ver'?'linea sottile: calcolata · linea spessa: misurata con la correzione (punto 1)':(av.what==='meas'?'linea: prima della correzione':'linea sottile: prima · linea spessa: dopo la correzione (con livelli e sub +10 dB)')+(av.what!=='meas'&&av.pt==='avg'?' · fascia: i singoli punti dopo la correzione':'')}</span></div>
+  <div class="leg">${ks.map(k=>`<button class="sm avk${av.hide.includes(k)?'':' act'}" data-c="avk" data-k="${k}"><i class="sw" style="background:${COL[k]}"></i> ${A.LBL[k]}</button>`).join('')}<span>${av.what==='ver'?'linea sottile: calcolata · linea spessa: misurata con la correzione (punto 1)':(av.what==='meas'?'linea: prima della correzione':`linea sottile: prima · linea spessa: dopo la correzione (con i livelli; il sub più alto di ${(+c.subOffset||0)>0?'+':''}${(+c.subOffset||0)} dB, il «Livello LFE»)`)+(av.what!=='meas'&&av.pt==='avg'?' · fascia: i singoli punti dopo la correzione':'')}</span></div>
   <p class="note">Tocca il nome di una cassa per nasconderla o mostrarla. "Dopo la correzione" è la risposta prevista dal calcolo sulla media dei punti, per questo è così liscia: la fascia colorata mostra quanto cambia da un posto all'altro. Il suono vero lo dice la Misura di verifica.</p>
   <div class="row" style="align-items:center"><button data-c="verify"${busy?' disabled':''}>Misura di verifica</button><span class="note" style="margin:0">Salva e attiva prima la calibrazione in uno slot, metti il microfono sul <b>punto 1</b> e avvia la correzione: ogni cassa viene rimisurata passando dalla correzione, come un film.${M&&M.verify?` Ultima verifica: ${new Date(M.verify.date).toLocaleString()}.`:''}</span></div>
   ${av.what==='ver'&&M&&M.verify?`<p class="note" id="avDev">${verDev()}</p>`:''}</div>`}
@@ -880,7 +880,7 @@ function decayPanel(){const chs=Object.keys(R.ch).map(Number).filter(k=>M.positi
  const pts=M.positions.map((p,i)=>p&&p.ch[dec.k]&&p.ch[dec.k].ir?i:-1).filter(i=>i>=0);if(!pts.includes(dec.pt))dec.pt=pts[0];
  const gm=A.D.geo&&A.D.geo.room,modes=gm?CAL.roomModes(gm.L,gm.W,gm.H,300):[];
  return`<div class="panel"><h3>Decadimento dei bassi</h3><div class="row decsel" style="margin:0 0 8px"><select data-dec="k" aria-label="Cassa">${chs.map(k=>`<option value="${k}"${k===dec.k?' selected':''}>${A.LBL[k]}</option>`).join('')}</select><select data-dec="pt" aria-label="Punto">${pts.map(i=>`<option value="${i}"${i===dec.pt?' selected':''}>Punto ${i+1}</option>`).join('')}</select></div>
-  <canvas id="cfDec" height="260" style="width:100%;height:260px;display:block" aria-label="Decadimento dei bassi"></canvas>
+  <canvas id="cfDec" height="260" style="width:100%;height:260px;display:block" aria-label="Decadimento dei bassi"></canvas><p class="note tc" id="decLeg" style="margin:2px 0 0"></p>
   <p class="note">Ogni riga è lo spettro 30 ms dopo la precedente (dalla più chiara alla più scura). Dove le righe restano alte a lungo c'è una risonanza della stanza: l'EQ, i bassi MIMO o un pannello la accorciano. Se tutto cala insieme è il normale riverbero.${modes.length?' Le tacche gialle sono le risonanze calcolate dalle misure della stanza.':''}</p></div>`}
 function drawDecay(){const cv=$('#cfDec');if(!cv||dec.k==null)return;const p=M.positions[dec.pt],m=p&&p.ch[dec.k];if(!m||!m.ir)return;
  const w=cv.width=cv.clientWidth*devicePixelRatio,h=cv.height=260*devicePixelRatio,g=cv.getContext('2d');g.scale(devicePixelRatio,devicePixelRatio);const W=w/devicePixelRatio,H=260;
@@ -891,7 +891,7 @@ function drawDecay(){const cv=$('#cfDec');if(!cv||dec.k==null)return;const p=M.p
  for(let d=0;d>=-40;d-=10){g.beginPath();g.moveTo(44,y(d));g.lineTo(W-12,y(d));g.stroke();g.fillText(d+' dB',4,y(d)+4)}
  const gm=A.D.geo&&A.D.geo.room;if(gm){g.fillStyle='#d9a441';for(const md of CAL.roomModes(gm.L,gm.W,gm.H,300))g.fillRect(x(md.f)-1,12,2,8)}
  wf.slices.forEach((sl,j)=>{const a=1-j/wf.slices.length*0.85;g.strokeStyle=`rgba(${Math.round(76+150*(1-a))},${Math.round(155*a+60)},${Math.round(232*a+40)},${a})`;g.lineWidth=j?1.3:2;g.beginPath();sl.db.forEach((d,i)=>{const X=x(wf.f[i]),Y=y(d);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()});
- g.fillStyle='#c2cad3';g.fillText('0 ms',W-60,18);g.fillText((wf.slices.at(-1).t|0)+' ms',W-60,32)}
+ const lg=$('#decLeg');if(lg)lg.textContent=`da 0 ms (più chiara) a ${wf.slices.at(-1).t|0} ms (più scura)`}
 function drawAll(){const cv=$('#cfAll');if(!cv||!R)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const ks=Object.keys(R.ch).map(Number).filter(k=>!av.hide.includes(k)),pt=av.pt==='avg'?null:M.positions[+av.pt];
@@ -1065,13 +1065,18 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
 
   case'tgall':{snapT();const src=c.groups[c.same&&selG!=='sub'?'fr':selG];for(const id of Object.keys(c.groups))if(id!==selG)c.groups[id]={...c.groups[id],base:src.base,pts:src.pts.map(p=>({...p}))};A.save();R=null;break}
   case'geosave':{const n=+(($('[data-g="slot"]')||{}).value||0);window.RCGeo.save(n);break}
-  case'saveimg':{const S=CAL.summary(R),cv1=$('#cfAll'),cv2=$('#cfDec'),W=1600,pad=40;
-   const hs=[cv1,cv2].filter(Boolean).map(c=>Math.round(c.height*(W-pad*2)/c.width));const H=170+hs.reduce((a,b)=>a+b+30,0);
+  case'saveimg':case'copyimg':{const S=CAL.summary(R),cv1=$('#cfAll'),cv2=$('#cfDec'),W=1600,pad=40;
+   const hs=[cv1,cv2].filter(Boolean).map(c=>Math.round(c.height*(W-pad*2)/c.width));const H=210+hs.reduce((a,b)=>a+b+30,0);
    const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');g.fillStyle='#15181d';g.fillRect(0,0,W,H);
    g.fillStyle='#f3f4f6';g.font='600 34px system-ui';g.fillText('RoomCurve · risultato della calibrazione',pad,62);
    g.font='20px system-ui';g.fillStyle='#98a2ae';g.fillText(new Date().toLocaleString('it-IT')+' · '+A.D.dsp.layout+' · '+measured().length+' punti · '+(MODES[c.mode]||c.mode).split(' (')[0]+' · curva '+(CAL.TARGETS[c.groups.fr.base]||{name:'a mano'}).name.split(' (')[0],pad,98);
    g.font='600 30px system-ui';g.fillStyle='#3ccf91';const cp=A.curPreset(),mm=cp.calib&&cp.calib.measured;g.fillText('Voto della stanza: '+S.scoreBefore+' → '+S.scoreAfter+' su 100 (calcolato)'+(mm?' · '+mm.score+' misurato':''),pad,142);
    let y=170;[cv1,cv2].filter(Boolean).forEach((c,i)=>{g.drawImage(c,pad,y,W-pad*2,hs[i]);y+=hs[i]+30});
+   // firma in basso a destra: chi vede il grafico su un forum sa da dove viene
+   g.font='600 20px system-ui';g.fillStyle='rgba(243,244,246,.55)';g.textAlign='right';g.fillText('RoomCurve · free room correction · github.com/orlandinialle12/RoomCurve',W-pad,H-18);g.textAlign='left';
+   if(t.dataset.c==='copyimg'){let ok=false;try{const blob=await new Promise(r=>o.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);ok=true}catch(e){}
+    if(!ok&&A.X.copyImage)ok=await A.X.copyImage(o.toDataURL('image/png')).catch(()=>false);
+    A.toast(ok?'Grafico copiato: incollalo su Facebook, Discord o in un forum (Ctrl+V)':'Non riesco a copiare: usa «Salva immagine del risultato»');return}
    const r=await (A.X.saveImage?A.X.saveImage('RoomCurve-risultato.png',o.toDataURL('image/png')):Promise.resolve(false));
    if(r)A.toast('Immagine salvata');else if(!A.X.saveImage)A.toast('Disponibile solo nel programma installato');return}
   case'chi':{snapT();const v=+t.dataset.v,g=c.same&&selG!=='sub'?Object.keys(c.groups).filter(x=>x!=='sub'):[selG];for(const id of g){c.groups[id].lo=null;c.groups[id].hi=v||null}A.save();R=null;msg=v?'Correzione solo fino a '+v+' Hz: sopra resta il suono delle casse':'Correzione su tutta la gamma';break}

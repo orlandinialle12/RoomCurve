@@ -351,7 +351,7 @@ button.pri{background:var(--blue);border-color:var(--blue);color:#07131f;font-we
 .top .fader{padding:0 4px 0 10px;gap:6px}.top .fader output{font-size:20px;min-width:5.2em}.top .fader button{min-height:30px;height:30px;min-width:32px;border-radius:7px}
 .top .fader #bMute{padding:0 10px}
 .slotq{display:flex;align-items:center;gap:8px;padding:0 4px 0 10px}.slotq span{font-size:11.5px;color:var(--mu)}
-.slotq select{height:30px;min-height:30px;border:0;background:var(--p2);border-radius:7px;max-width:240px;padding:0 6px}
+.slotq select{height:30px;min-height:30px;border:0;background:var(--p2);border-radius:7px;max-width:320px;padding:0 6px}
 @media(min-width:761px) and (max-width:1260px){.top{grid-template-columns:minmax(0,1fr) auto auto auto}.info{grid-area:1/1}.pill{grid-area:1/2}.slotq{grid-area:1/3}.fader{grid-area:1/4}.prof{grid-area:2/1/3/3;justify-self:end}.ab{grid-area:2/3/3/5;justify-self:end}}
 @media(max-width:760px){.slotq{grid-column:1/-1}}
 /* barra laterale: voce attiva più evidente e interruttore Semplice / Esperto in fondo */

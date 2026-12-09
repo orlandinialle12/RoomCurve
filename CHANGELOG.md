@@ -3,10 +3,18 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## Next version (coming soon)
-- Drop-down menus are readable on Windows (the open list was light grey on white).
-- The calibration menu in the top bar lists the saved slots first; repeated
-  preset names are numbered ("Default 2", "Default 3"…).
+## 3.7.6 — 2026-12-09
+- Drop-down menus are readable on Windows (the open list was light grey on white);
+  saved slots come first in the calibration menu, repeated names are numbered.
+- "Copy graph" in Result › Before and after: copies the before/after graph to the
+  clipboard with a small RoomCurve signature, ready for Facebook, Discord or forums.
+- Stricter room score: 100 only with an almost perfect response; the calculated
+  "after" score stops at 97 (the Verification measurement gives the real one).
+- Clearer screens: crossovers readable in full, shorter slot names, DSP distances
+  explained, the sub note on the before/after graph shows the real LFE level,
+  bass decay legend moved under the graph, Simple mode is leaner on the Correction page.
+- The microphone check in the Guide is ticked only when a microphone is chosen.
+- Default maximum volume is now +6 dB above the calibration level (was +12).
 
 ## 3.7.5 — 2026-12-09
 - Level-matched slot comparison (idea by hansbkk): on the RTA page, "Match the

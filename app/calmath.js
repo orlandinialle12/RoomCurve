@@ -766,9 +766,11 @@
     const vk = ks.includes(2) ? [2] : mains.filter(k => k <= 1);
     const voB = mean(vk.map(k => { const r = R.ch[k]; return r.target && dev(r.meas, r.target, 300, 4000); }));
     const voA = mean(vk.map(k => { const r = R.ch[k]; return r.target && r.pred && dev(r.pred, r.target, 300, 4000); }));
-    const sAcc = d => d == null ? null : Math.max(0, Math.min(100, 100 - 13 * (d - 1)));
-    const sBass = d => d == null ? null : Math.max(0, Math.min(100, 100 - 4 * (d - 6)));
-    const score = (a, b) => { const x = sAcc(a), y = sBass(b); return Math.round(x == null ? y : y == null ? x : 0.6 * x + 0.4 * y); };
+    // soglie severe: 100 solo con scarto medio ≤ 0,5 dB e bassi entro ±1,5 dB (3 dB picco-picco), cosa che una stanza vera non fa;
+    // il «dopo» è calcolato sulla media dei punti, quindi resta sotto il 97 (il voto vero lo dà la Misura di verifica)
+    const sAcc = d => d == null ? null : Math.max(0, Math.min(100, 100 - 15 * (d - 0.5)));
+    const sBass = d => d == null ? null : Math.max(0, Math.min(100, 100 - 3.5 * (d - 3)));
+    const score = (a, b, cap) => { const x = sAcc(a), y = sBass(b); const v = Math.round(x == null ? y : y == null ? x : 0.6 * x + 0.4 * y); return cap ? Math.min(cap, v) : v; };
     const art = R.art && R.art.sup && R.art.sup.length ? R.art : null;
     const trims = mains.map(k => R.ch[k].trim), delays = ks.map(k => R.ch[k].delay || 0);
     const r1 = v => v == null ? null : Math.round(v * 10) / 10;
@@ -777,7 +779,7 @@
       seatsBefore: art ? r1(art.before.sdSeats) : null, seatsAfter: art ? r1(art.after.sdSeats) : null,
       edtBefore: art && R.art.decay ? Math.round(art.before.edt) : null, edtAfter: art && R.art.decay ? Math.round(art.after.edt) : null,
       levelSpread: trims.length ? r1(Math.max(...trims) - Math.min(...trims)) : 0, maxDelay: r1(Math.max(0, ...delays)),
-      scoreBefore: score(accB, bassB), scoreAfter: score(accA, bassA)
+      scoreBefore: score(accB, bassB), scoreAfter: score(accA, bassA, 97)
     };
   }
 

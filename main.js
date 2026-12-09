@@ -1,5 +1,5 @@
 // RoomCurve - processo principale: finestra, icona nella barra, avvio automatico, motore audio (nativo su Windows, CamillaDSP su Linux e macOS)
-const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, shell, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -223,6 +223,8 @@ ipcMain.handle('get-login', () => app.getLoginItemSettings({ args: ['--nascosto'
 ipcMain.handle('app-info', () => ({ version: app.getVersion(), data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE }));
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });
+// grafico negli appunti (se la copia dal programma non riesce)
+ipcMain.handle('copy-image', (e, d) => { if (typeof d !== 'string' || !d.startsWith('data:image/png;base64,')) return false; clipboard.writeImage(nativeImage.createFromDataURL(d)); return true; });
 ipcMain.handle('open-url', (e, u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
 ipcMain.handle('vbcable-status', () => new Promise(res => {
   if (!IS_WIN) return res('na');

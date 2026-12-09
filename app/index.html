@@ -29,10 +29,11 @@
     <select id="eIn"></select>
     <label class="lbl" for="eOut">Uscita: scheda audio vera (multicanale, collegata all'impianto)</label>
     <select id="eOut"></select>
-    <label class="lbl" for="eMode">Collegamento alla scheda vera</label>
+    <div class="adv"><label class="lbl" for="eMode">Collegamento alla scheda vera</label>
     <select id="eMode"><option value="exclusive">WASAPI esclusivo (consigliato)</option><option value="asio">ASIO (driver della scheda)</option><option value="shared">WASAPI condiviso (passa dal mixer di Windows)</option></select>
     <p class="note good" id="asioRec" hidden></p>
     <div id="asioRow" hidden><label class="lbl" for="eAsio">Driver ASIO</label><select id="eAsio"></select></div>
+    </div>
     <p class="note adv">Esclusivo e ASIO: il suono arriva alla scheda senza passare dal mixer di Windows, con meno ritardo. Le misure passano dalla scheda virtuale con il DSP in passante. Se la scheda non li accetta, RoomCurve usa da solo il modo condiviso.</p>
     </div>
     <div id="camBox" hidden></div>
@@ -58,17 +59,17 @@
     <div id="sumMain"></div>
     <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl></div>
   </div>
-  <div class="panel"><h3>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>stereo → 5.1</span></h3><div class="met" data-met="in"></div></div>
+  <div class="panel adv"><h3>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>stereo → 5.1</span></h3><div class="met" data-met="in"></div></div>
   <div class="panel"><h3>Uscita (verso la scheda audio, dopo il DSP)</h3><div class="met" data-met="out"></div>
     <h3 class="sp">Prova canali · rumore rosa −20 dBFS</h3>
     <div class="row" id="tBtns" style="margin:0"></div>
     <div class="row"><button data-a="tcyc" id="bCyc">Ciclo automatico</button><button data-a="tstop">Ferma</button></div>
     <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP.</p>
-    <h3 class="sp">Test delle vibrazioni</h3>
+    <div class="adv"><h3 class="sp">Test delle vibrazioni</h3>
     <div class="row" style="margin:0;align-items:center"><button data-a="vib" id="bVib">Avvia (bassi da 20 a 120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
-    <p class="note">Un suono lento sale dai bassi più profondi: ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p>
+    <p class="note">Un suono lento sale dai bassi più profondi: ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p></div>
   </div>
-  <div class="panel" id="refPanel"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
+  <div class="panel adv" id="refPanel"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
   </div>
 </div></section>
 
@@ -117,8 +118,8 @@
     <label class="chk"><input type="checkbox" id="sAutoUpd"> Scarica gli aggiornamenti da solo e installali al prossimo avvio</label>
   </div>
   <div class="panel"><h3>Ascolto</h3>
-    <label class="lbl" for="sVolMax">Volume massimo (dB)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
-    <p class="note">Il volume non supera mai questo valore, neanche dal telefono o con i tasti rapidi.</p>
+    <label class="lbl" for="sVolMax">Volume massimo (dB sopra il livello della calibrazione)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
+    <p class="note">0 dB è il volume a cui è stata fatta la calibrazione. Il volume non supera mai questo valore, neanche dal telefono o con i tasti rapidi. Di serie +6 dB: più in alto molti film distorcono e le casse lavorano al limite.</p>
     <label class="chk"><input type="checkbox" id="sAbMatch"> Pareggia il volume tra Prima e Dopo e tra gli slot</label>
     <p class="note">Con la spunta «Prima» suona allo stesso volume medio di «Dopo» (voci e strumenti), così il confronto è onesto: senza, spesso sembra migliore solo perché è più forte.</p>
   </div>
