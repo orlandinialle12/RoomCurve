@@ -419,3 +419,7 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 8px;border
 .swapb:disabled{opacity:.4;cursor:not-allowed}
 /* note chiuse: due righe invece di una, così le frasi principali si leggono senza aprire */
 .note.clamp{-webkit-line-clamp:2}
+
+/* menu a tendina: su Windows l'elenco aperto usa i colori dell'opzione, non del menu: testo chiaro su fondo chiaro, quasi illeggibile */
+select option,select optgroup{background:var(--p);color:var(--ink)}
+select optgroup{color:var(--mu);font-style:normal}

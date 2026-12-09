@@ -264,7 +264,11 @@ function renderStatus(){if(!D)return;remotePush();queueMicrotask(()=>document.qu
  const pn=(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1];
  $('#iDsp').textContent=D.dsp.layout+(D.dsp.on?'':' · prima (senza EQ)');{const sw=$('.swapb');if(sw){const t=swapTarget();sw.disabled=!t;sw.title=t?'Passa a: '+(D.dsp.presets.find(p=>p.id===t)||{}).name:'Salva almeno 2 slot per confrontarli'}}
  // calibrazione attiva: menu rapido con gli slot (e gli altri preset) nella barra in alto
- {const sl=$('#slotSel');if(sl){const h=D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===D.dsp.cur?' selected':''}>${esc(q.name)}</option>`).join('');if(sl.__h!==h&&document.activeElement!==sl){sl.__h=h;sl.innerHTML=h}}}
+ {const sl=$('#slotSel');if(sl){
+  // prima gli slot salvati, poi gli altri preset; i nomi ripetuti (es. tanti «Predefinito») diventano «Predefinito 2», «Predefinito 3»…
+  const sv=savedSlots().map(x=>x.p),ids=new Set(sv.map(p=>p.id)),oth=D.dsp.presets.filter(p=>!ids.has(p.id)),cnt={};
+  const opt=q=>{const n=cnt[q.name]=(cnt[q.name]||0)+1;return`<option value="${esc(q.id)}"${q.id===D.dsp.cur?' selected':''}>${esc(q.name)}${n>1?' '+n:''}</option>`};
+  const h=sv.map(opt).join('')+(oth.length?(sv.length?`<optgroup label="Altri preset">`:'')+oth.map(opt).join('')+(sv.length?'</optgroup>':''):'');if(sl.__h!==h&&document.activeElement!==sl){sl.__h=h;sl.innerHTML=h}}}
  const pb=PROFILES.map(([k,l])=>`<button data-a="prof" data-v="${k}" class="${(D.profile||'film')===k?'act':''}">${l}</button>`).join('');
  if($('#prof').innerHTML!==pb)$('#prof').innerHTML=pb;if($('#profRow').innerHTML!==pb)$('#profRow').innerHTML=pb;
  const ab=$('#bAB'),ao=abOff();ab.classList.toggle('before',!D.dsp.on);
