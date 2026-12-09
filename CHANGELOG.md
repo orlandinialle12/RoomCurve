@@ -3,6 +3,21 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## Next version (coming soon)
+- Drop-down menus are readable on Windows (the open list was light grey on white).
+- The calibration menu in the top bar lists the saved slots first; repeated
+  preset names are numbered ("Default 2", "Default 3"…).
+
+## 3.7.5 — 2026-12-09
+- Level-matched slot comparison (idea by hansbkk): on the RTA page, "Match the
+  slot levels" measures pink noise with each saved slot and gives each one a small
+  volume trim, so the ⇄ button compares calibrations at the same volume.
+- Each profile can remember its slot (e.g. Film → all subs together,
+  Music → stereo subs).
+- Simpler CamillaDSP setup on Mac/Linux (ideas by Antonio): only the audio
+  backends of your system are listed, with download buttons for CamillaDSP and
+  BlackHole. Updated macOS "can't verify" instructions.
+
 ## 3.7.4 — 2026-12-08
 - Importing measurements now also accepts the RoomCurve project file
   (`progetto-roomcurve.json`) and switches to the seating layout the measurements
@@ -20,16 +35,16 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 - Clearer, neutral names for per-channel bass and active bass.
 
 ## 3.7.1 — 2026-12-08
-- Per-channel bass (ART-like) now also works on Mac and Linux via CamillaDSP.
+- Per-channel bass now also works on Mac and Linux via CamillaDSP.
 - Moving microphone (MMM) in the pink-noise calibration: one long measurement
   per channel while you slowly move the mic around your head.
 
 ## 3.7.0 — 2026-12-08
-- Per-channel bass, like Dirac ART (experimental, Windows engine): each channel
+- Per-channel bass (experimental, Windows engine): each channel
   sends its own bass to all subs and, if enabled, to the other speakers.
 - Independent subs: mark each sub as left / right / centre; left channels use
   only the left subs, right channels only the right ones.
-- Adds about 45 ms of latency to all audio.
+- When per-channel bass is on, it adds about 45 ms of latency to all audio.
 
 ## 3.6.13 — 2026-12-08
 - CamillaDSP (Mac/Linux): the "Input channels" choice is now really saved
@@ -38,7 +53,6 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 ## 3.6.12 — 2026-12-08
 - CamillaDSP (Mac/Linux): new "Input channels" choice (2, 6 or 8) next to
   "Output channels", for 6-channel virtual devices such as BlackHole 6ch.
-- Also includes 3.6.11 (volume fixes) and 3.6.10 (new 5.1 upmix).
 
 ## 3.6.11 — 2026-12-08
 - Volume fixes: the anti-clipping margin now looks only at the main speakers
@@ -46,11 +60,11 @@ All releases in one place, newest first. Full notes (English and Italian) are on
   and treble.
 
 ## 3.6.10 — 2026-12-08
-- Upmix to 5.1 rebuilt: the app detects, frequency by frequency, what is in
+- "Convert to 5.1" rebuilt: the app detects, frequency by frequency, what is in
   the centre (the voice) and what is ambience; surrounds get only the ambience.
 
 ## 3.6.9
-- "Upmix to 5.1" now also works with the Music profile (and the automatic
+- "Convert to 5.1" now also works with the Music profile (and the automatic
   profile). New Discord server button in Options › Getting help.
 
 ## 3.6.8
