@@ -83,7 +83,7 @@ From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-L
 `RoomCurve-Mac-AppleSilicon.dmg` / `RoomCurve-Mac-Intel.dmg` (macOS).
 On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Correction),
 pick the real sound card as output and press *Start the correction*.
-The Mac build has no paid Apple signature: the first time, right-click the app > Open (or System Settings > Privacy & Security > Open Anyway). If macOS still says it is damaged, run once in Terminal: `xattr -cr /Applications/RoomCurve.app`.
+The Mac build has no paid Apple signature, so macOS says it "can't verify" RoomCurve. The first time: click *Done*, then System Settings > Privacy & Security > *Open Anyway*; or run once in Terminal: `sudo xattr -cr /Applications/RoomCurve.app` (do the same for the `camilladsp` file if macOS blocks it).
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program and the installer are in English and Italian.
 
 ## How it is built
