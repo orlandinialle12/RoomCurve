@@ -344,7 +344,7 @@ ipcMain.on('remote-state', (e, st) => { if (st && typeof st === 'object') remSta
    Windows: installazione silenziosa e riavvio del programma; Linux (AppImage): sostituisce il file e riparte;
    Mac e .deb: apre il file scaricato (va trascinato/installato a mano). Con "da solo" si installa al prossimo avvio. */
 const updDir = () => path.join(userDir(), 'aggiornamenti');
-const { newer, download } = require('./updater.js');
+const { newer, download, verifySha256 } = require('./updater.js');
 // L'installer va avviato solo quando RoomCurve è chiuso del tutto: se un suo processo (motore audio, finestre di Electron)
 // tiene aperti i file, l'installer non li può sostituire, rinuncia e riapre la versione vecchia. Si passa da cmd (niente file
 // di script, che l'antivirus può togliere): aspetta 3 secondi, poi l'installer stesso aspetta che RoomCurve sia sparito
@@ -364,6 +364,11 @@ function quitAll() {
 function installUpdate(file) {
   try {
     if (!isFile(file)) return { ok: false, msg: 'file non trovato' };
+    // verifica l'integrità del file scaricato con il checksum SHA256, se disponibile
+    const j = loadPronto();
+    if (j && j.sha && isFile(j.sha)) {
+      if (!verifySha256(file, j.sha)) { log('[aggiornamento] checksum non corrispondente: installazione annullata'); return { ok: false, msg: 'checksum non corrispondente' }; }
+    }
     if (IS_WIN) {
       // l'installer stesso fa tutto, come gli aggiornamenti standard di Electron: aspetta che RoomCurve si chiuda (se serve lo chiude),
       // installa in silenzio e riapre la versione nuova (--force-run). Niente script PowerShell: l'antivirus li blocca.
@@ -388,7 +393,11 @@ ipcMain.handle('update-download', async (e, o) => {
     fs.mkdirSync(updDir(), { recursive: true });
     const dest = path.join(updDir(), path.basename(o.name));
     if (!isFile(dest)) await download(o.url, dest, p => send('upd', { p }));
-    fs.writeFileSync(path.join(updDir(), 'pronto.json'), JSON.stringify({ file: dest, version: o.version, auto: !!o.auto }));
+    // scarica anche il checksum SHA256 generato dal workflow di build, per verificare l'integrità prima di installare
+    const shaUrl = o.url + '.sha256';
+    const shaDest = dest + '.sha256';
+    try { await download(shaUrl, shaDest); } catch (err) { log('[aggiornamento] checksum non disponibile (' + err.message + ')'); }
+    fs.writeFileSync(path.join(updDir(), 'pronto.json'), JSON.stringify({ file: dest, version: o.version, auto: !!o.auto, sha: isFile(shaDest) ? shaDest : null }));
     log('[aggiornamento] scaricata la versione ' + o.version);
     return { ok: true, file: dest };
   } catch (err) { log('[aggiornamento] ' + err.message); return { ok: false, msg: err.message }; }
@@ -398,6 +407,9 @@ ipcMain.handle('update-ready', () => { try { const j = JSON.parse(fs.readFileSyn
 // all'avvio: aggiornamento già scaricato e "da solo" attivo -> lo installa prima di aprire; vecchi file -> via
 // l'ultimo aggiornamento è riuscito? se dopo il tentativo la versione è ancora vecchia, non si riprova in silenzio (niente chiusure a ripetizione):
 // si propone l'installazione normale, con le sue finestre
+function loadPronto() {
+  try { return JSON.parse(fs.readFileSync(path.join(updDir(), 'pronto.json'), 'utf8')); } catch (e) { return null; }
+}
 function lastUpdateFailed() {
   try {
     const f = path.join(updDir(), 'tentativo.json'), t = JSON.parse(fs.readFileSync(f, 'utf8')); fs.unlinkSync(f);

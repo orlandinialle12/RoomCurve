@@ -54,15 +54,23 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         shell: bash
         run: |
+          set -e
           shopt -s nullglob
           # solo file con nome fisso: niente doppioni con il numero di versione (gli aggiornamenti automatici e i link diretti usano questi nomi)
           mkdir -p fisso
-          for f in installer/*/*Setup*.exe; do cp "$f" fisso/RoomCurve-Windows.exe; done
-          for f in installer/*/*.AppImage; do cp "$f" fisso/RoomCurve-Linux.AppImage; done
-          for f in installer/*/*.deb; do cp "$f" fisso/RoomCurve-Linux.deb; done
-          for f in installer/*/*-mac-arm64.dmg; do cp "$f" fisso/RoomCurve-Mac-AppleSilicon.dmg; done
-          for f in installer/*/*-mac-x64.dmg; do cp "$f" fisso/RoomCurve-Mac-Intel.dmg; done
-          if [ "$RUNNER_OS" = "Windows" ]; then cp "docs/Manuale RoomCurve.pdf" fisso/Manuale-RoomCurve.pdf; cp "docs/RoomCurve Manual.pdf" fisso/RoomCurve-Manual.pdf; fi
+          found=0
+          for f in installer/*/*Setup*.exe; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Windows.exe && found=1; done
+          for f in installer/*/*.AppImage; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.AppImage && found=1; done
+          for f in installer/*/*.deb; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.deb && found=1; done
+          for f in installer/*/*-mac-arm64.dmg; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Mac-AppleSilicon.dmg && found=1; done
+          for f in installer/*/*-mac-x64.dmg; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Mac-Intel.dmg && found=1; done
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            [ -f "docs/Manuale RoomCurve.pdf" ] && cp "docs/Manuale RoomCurve.pdf" fisso/Manuale-RoomCurve.pdf
+            [ -f "docs/RoomCurve Manual.pdf" ] && cp "docs/RoomCurve Manual.pdf" fisso/RoomCurve-Manual.pdf
+          fi
+          if [ "$found" -eq 0 ]; then echo "ERRORE: nessun artefatto di installazione trovato in installer/" >&2; exit 1; fi
           files=(fisso/*)
           ls -la "${files[@]}"
+          # checksum per l'auto-update e per verificare l'integrità dei download
+          (cd fisso && for f in *; do sha256sum "$f" > "$f.sha256"; done)
           gh release upload "$TAG" "${files[@]}" --clobber
