@@ -11,6 +11,7 @@ const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } }
 /* ---------- motore e sistema finti (come preload.js, senza Electron) ---------- */
 const STUB = `<script>
 window.__cmds=[];window.__blobs={};window.__aiCalls=[];
+window.__availableModels=['roomcurve-test','qwen3:4b'];
 window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
  loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp'},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
@@ -19,7 +20,7 @@ window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o))
  appInfo:async()=>({version:'99.0.0',platform:'win32',arch:'x64',data:'x',engine:true}),openSound:async()=>{},openSoundCpl:async()=>{},openUrl:async()=>{},quit:async()=>{},
  importCinema:async()=>({ok:false}),on:(ch,cb)=>{(window.__on=window.__on||{})[ch]=cb},remoteSet:async()=>({ok:true}),remoteState:()=>{},
  updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[],
- aiModels:async()=>({ok:true,models:['roomcurve-test']}),aiChat:async req=>{window.__aiCalls.push(JSON.parse(JSON.stringify(req)));return{ok:true,answer:'Risposta IA locale di prova.',actions:req.message==='Proponi una modifica sicura.'?[{type:'gain',channel:0,value:-1}]:[]}}};
+ aiModels:async()=>({ok:true,models:window.__availableModels}),aiChat:async req=>{window.__aiCalls.push(JSON.parse(JSON.stringify(req)));return{ok:true,answer:'Risposta IA locale di prova.',actions:req.message==='Proponi una modifica sicura.'?[{type:'gain',channel:0,value:-1}]:[]}}};
 </script>`;
 
 /* ---------- misure finte: 9 punti, 5.1, casse con passa-alto a 50 Hz, sub fino a 120 Hz, riflessioni e una risonanza ---------- */
@@ -374,9 +375,13 @@ function serve(meas) {
   {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { location.hash = '#assistente'; }); await pg.waitForTimeout(500);
-    ok(await pg.locator('#aiModel option').count() === 1, 'modello integrato disponibile senza servizi esterni');
+    ok(await pg.locator('#aiModel option').count() === 2, 'tutti i modelli installati restano disponibili');
     ok((await pg.locator('#aiStatus').innerText()).includes('Connesso'), 'stato della connessione Ollama mostrato');
     ok((await pg.locator('#aiView').innerText()).includes('Ollama'), 'l’assistente indica chiaramente il motore locale richiesto');
+    ok(await pg.locator('#aiModel').inputValue() === 'qwen3:4b', 'qwen3:4b viene preselezionato quando è installato');
+    await pg.locator('#aiModel').selectOption('roomcurve-test');
+    await pg.evaluate(() => window.__ai.refreshModels());
+    ok(await pg.locator('#aiModel').inputValue() === 'roomcurve-test', 'la scelta manuale resta selezionata dopo l’aggiornamento');
     await pg.locator('[data-ai="quick"][data-mode="analyze"]').click(); await pg.waitForTimeout(250);
     const analysis = await pg.evaluate(() => {
       const call = window.__aiCalls[window.__aiCalls.length - 1];
@@ -394,12 +399,15 @@ function serve(meas) {
     await pg.locator('#aiView [data-ai="paste"]').click();
     const pastedValue = await pg.locator('#aiPrompt').inputValue();
     ok(pastedValue === 'prima testo da incollare dopo', `il testo dagli appunti si inserisce nella posizione del cursore (${JSON.stringify(pastedValue)})`);
-    for (const [lang, copy, paste] of [['en', 'Copy response', 'Paste from clipboard'], ['de', 'Antwort kopieren', 'Aus Zwischenablage einfügen']]) {
+    for (const [lang, copy, paste, recommended] of [
+      ['en', 'Copy response', 'Paste from clipboard', 'Recommended: qwen3:4b'],
+      ['de', 'Antwort kopieren', 'Aus Zwischenablage einfügen', 'Empfehlung: qwen3:4b']
+    ]) {
       const localized = await open(lang);
       await localized.pg.evaluate(() => { location.hash = '#assistente'; }); await localized.pg.waitForTimeout(500);
       await localized.pg.locator('#aiView [data-ai="quick"]').first().click(); await localized.pg.waitForTimeout(250);
       const text = await localized.pg.locator('#aiView').innerText();
-      ok(text.includes(copy) && text.includes(paste), `comandi copia/incolla tradotti in ${lang}: ${text.slice(-160)}`);
+      ok(text.includes(copy) && text.includes(paste) && text.includes(recommended), `testi assistenza tradotti in ${lang}: ${text.slice(-240)}`);
       await localized.pg.close();
     }
     await pg.locator('#aiPrompt').fill('Proponi una modifica sicura.');

@@ -88,6 +88,8 @@ pick the real sound card as output and press *Start the correction*.
 To use the optional AI assistant, install and start Ollama, install a chat model from its library, then open
 **AI assistant** in RoomCurve and refresh the model list. Questions, relevant excerpts from the complete user manuals,
 and selected measurement summaries are sent only to Ollama on this computer; suggested preset edits require your confirmation.
+Recommended model: `qwen3:4b` (about a 2.5 GB download; 8 GB RAM recommended). Install it with `ollama pull qwen3:4b`.
+For powerful PCs, `qwen3:8b` is another option. RoomCurve selects `qwen3:4b` by default when installed, but you can choose any installed model.
 The Mac build has no paid Apple signature, so macOS says it "can't verify" RoomCurve. The first time: click *Done*, then System Settings > Privacy & Security > *Open Anyway*; or run once in Terminal: `sudo xattr -cr /Applications/RoomCurve.app` (do the same for the `camilladsp` file if macOS blocks it).
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program and the installer are in English and Italian.
 
@@ -152,6 +154,8 @@ nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
 Per usare l'assistente IA opzionale, installa e avvia Ollama, installa un modello chat dalla sua libreria e poi apri
 **Assistente IA** in RoomCurve e aggiorna l'elenco. Domande, passaggi pertinenti dei manuali completi e riepiloghi delle misure vengono inviati solo a
 Ollama sullo stesso computer; le modifiche proposte al preset richiedono la tua conferma.
+Modello consigliato: `qwen3:4b` (download circa 2,5 GB; consigliati 8 GB di RAM). Installalo con `ollama pull qwen3:4b`.
+Su PC potenti puoi scegliere `qwen3:8b`. RoomCurve seleziona `qwen3:4b` se installato, ma puoi scegliere liberamente qualsiasi modello installato.
 Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma e installazione in italiano e inglese.
 
 ## License / Licenza

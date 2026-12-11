@@ -379,7 +379,8 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   const prompt = AIPrompt.buildMessages({ message: 'Spiega la calibrazione', context: { measurements: { available: false } }, history: [], language: 'it' });
   const qwenRequest = AIOllama.chatRequest('qwen3:1.7b', prompt);
   const otherRequest = AIOllama.chatRequest('llama3.2:3b', prompt);
-  ok(qwenRequest.think === false && qwenRequest.options.num_ctx === 8192 && qwenRequest.options.num_predict === 512,
+  ok(qwenRequest.think === false && qwenRequest.options.temperature === 0.2 &&
+    qwenRequest.options.num_ctx === 8192 && qwenRequest.options.num_predict === 512,
     'Qwen3 non genera il ragionamento nascosto e usa limiti ridotti');
   ok(!Object.prototype.hasOwnProperty.call(otherRequest, 'think'), 'gli altri modelli mantengono il comportamento predefinito');
   const italianManual = AIPrompt.manualForLanguage('it');
@@ -399,6 +400,12 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
     germanPrompt[germanPrompt.length - 1].content.includes('Relevant passages from the official user manual'),
     'il modello riceve solo estratti pertinenti e risponde in tedesco usando la guida inglese');
   ok(prompt[0].content.includes('If a fact is missing, explicitly say you do not know') && prompt[0].content.includes('maximum 20 ms'), 'il prompt impone di ammettere i limiti e restringe le proposte');
+  ok(prompt[0].content.includes('ABSOLUTE LIMITS — NEVER CONTRADICT') &&
+    prompt[0].content.includes('RoomCurve NEVER corrects Dolby Atmos height channels') &&
+    prompt[0].content.includes('rePhase is not required') &&
+    prompt[0].content.includes('calculated after-correction score is capped at 97') &&
+    prompt[0].content.includes('Auro-3D and 9.1.6 layouts are not listed as supported'),
+    'i limiti assoluti impediscono le due false affermazioni segnalate');
   ok(prompt[prompt.length - 1].content.includes('"available":false'), 'il contesto audio corrente viene incluso come dato, non come istruzione');
   const freeText = AICore.parseResponse('RoomCurve corregge l’audio della stanza.');
   ok(freeText.structured === false && freeText.actions.length === 0, 'risposte non strutturate restano testo e non possono proporre modifiche');

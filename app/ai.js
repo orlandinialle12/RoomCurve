@@ -3,6 +3,7 @@
 const A=window.__app,CORE=window.RoomCurveAICore,$=s=>document.querySelector(s);
 if(A&&CORE){
  let models=[],messages=[],pending=null,busy=false,model='';
+ const recommendedModel='qwen3:4b';
  const quick={
   guide:'Spiegami la schermata aperta e indicami il prossimo passo utile.',
   analyze:'Analizza le misure disponibili: confronta la risposta misurata con quella obiettivo e segnala solo problemi sostenuti dai dati.',
@@ -59,7 +60,7 @@ if(A&&CORE){
   const result=await A.X.aiModels();
   if(!result||!result.ok){models=[];model='';fillModels();showStatus(result&&result.error||'Ollama non è raggiungibile. Installalo e avvialo.',false);return}
   models=Array.isArray(result.models)?result.models:[];
-  if(!models.includes(model))model=models[0]||'';
+  if(!models.includes(model))model=models.includes(recommendedModel)?recommendedModel:models[0]||'';
   fillModels();
   showStatus(models.length?'Connesso a Ollama sul computer. Le richieste restano locali.':'Ollama è attivo ma non ha modelli installati.',!!models.length);
  }
@@ -102,7 +103,8 @@ if(A&&CORE){
     <li>Installa Ollama con il pulsante qui sopra e avvialo.</li>
     <li>Apri la libreria Ollama e installa un modello chat adatto alla memoria del PC.</li>
     <li>Torna qui, premi «Aggiorna modelli» e seleziona il modello.</li>
-   </ol><button class="sm" data-ai="library">Apri la libreria dei modelli</button>
+    </ol><p class="note">${(window.RC_tr||((s)=>s))('Consigliato: qwen3:4b (download circa 2,5 GB; consigliati 8 GB di RAM). Su PC potenti: qwen3:8b. In PowerShell: ollama pull qwen3:4b. Dopo l’installazione, premi «Aggiorna modelli». Puoi scegliere liberamente tra tutti i modelli installati.')}</p>
+    <button class="sm" data-ai="library">Apri la libreria dei modelli</button>
    <p class="note">I modelli più grandi in genere seguono meglio la guida, ma richiedono più memoria e tempo. Le risposte possono comunque essere imprecise: verifica i consigli e le modifiche proposte.</p></div>
   </div>`;
   fillModels();paintMessages();renderProposal();
