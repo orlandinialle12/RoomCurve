@@ -121,7 +121,7 @@ if(A&&CORE){
   busy=true;fillModels();showStatus('L’assistente sta elaborando sul computer…',false);
   try{
    const result=await A.X.aiChat({model,message:question,context:context(mode||'guide'),history:messages.slice(0,-1).slice(-4),language:window.RC_LANG||'it'});
-   if(!result||!result.ok){addMessage('assistant',result&&result.error||'Risposta non disponibile.');showStatus(result&&result.error||'Errore durante la richiesta.',false);return}
+   if(!result||!result.ok){const error=result&&result.error||'Risposta non disponibile.';addMessage('assistant',(window.RC_tr||((s)=>s))(error));showStatus(error,false);return}
    addMessage('assistant',result.answer);
    if(result.actions&&result.actions.length){
     const actions=CORE.normalizeActions(result.actions,A.curPreset(),A.chList());

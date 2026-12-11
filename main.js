@@ -415,7 +415,7 @@ ipcMain.handle('ai-chat', async (e, input) => {
     .map(x => ({ role: x.role, content: x.content })) : [];
   try {
     const messages = AIPrompt.buildMessages({ message, context: JSON.parse(context), history, language: input.language });
-    const result = await ollamaRequest('POST', '/api/chat', AIOllama.chatRequest(model, messages), 180000);
+    const result = await ollamaRequest('POST', '/api/chat', AIOllama.chatRequest(model, messages), AIOllama.CHAT_TIMEOUT_MS);
     if (!result.ok) return result;
     const content = result.data && result.data.message && result.data.message.content;
     if (typeof content !== 'string') return { ok: false, error: 'Il modello non ha restituito una risposta.' };

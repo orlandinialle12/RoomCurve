@@ -348,7 +348,28 @@ function serve(meas) {
     await pg.close();
   }
 
-  console.log('5j) DSP spento = bypass reale');
+  console.log('5j) Novità della 3.8.3 e istruzioni Ollama nelle Opzioni, in italiano, inglese e tedesco');
+  for (const [lang, newsText, optionsText] of [
+    ['it', 'Ollama va scaricato e avviato separatamente', 'Scarica Ollama'],
+    ['en', 'Ollama must be downloaded and started separately', 'Download Ollama'],
+    ['de', 'Ollama muss separat heruntergeladen und gestartet werden', 'Ollama herunterladen']
+  ]) {
+    const { pg, errs } = await open(lang);
+    const content = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      window.__app.news('3.8.3', '3.8.2'); await w(300);
+      return {
+        news: document.getElementById('mbox').innerText,
+        options: document.getElementById('v-impostazioni').innerText
+      };
+    });
+    ok(content.news.includes(newsText), 'novità 3.8.3 tradotte in ' + lang);
+    ok(content.options.includes(optionsText), 'download Ollama nelle Opzioni tradotto in ' + lang);
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('5k) DSP spento = bypass reale');
   {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { window.__app.curPreset().ch[0].peq = [{ on: true, type: 'peaking', f: 100, g: -6, q: 1 }]; });

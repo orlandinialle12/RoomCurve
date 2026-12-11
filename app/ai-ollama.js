@@ -1,5 +1,7 @@
 const { responseSchema } = require('./ai-core.js');
 
+const CHAT_TIMEOUT_MS = 5 * 60 * 1000;
+
 function chatRequest(model, messages) {
   const request = {
     model,
@@ -12,4 +14,4 @@ function chatRequest(model, messages) {
   return request;
 }
 
-module.exports = { chatRequest };
+module.exports = { chatRequest, CHAT_TIMEOUT_MS };

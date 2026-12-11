@@ -4,6 +4,11 @@ window.RC_I18N_EN_EXTRA={
   ": attivo applica i filtri dello slot; spento invia l’audio in bypass, senza EQ, upmix, incroci o altre elaborazioni DSP (restano volume e instradamento).":": on applies the selected slot's filters; off passes audio through without EQ, upmix, crossovers, or other DSP processing (volume and routing remain).",
   "Calibrazione senza microfono in tedesco":"No-microphone calibration in German",
   ": completate le traduzioni di geometria, guida e messaggi dinamici.":": German translations for room geometry, guidance, and dynamic messages are complete.",
+  ": Ollama va scaricato e avviato separatamente; in Opzioni trovi il pulsante per scaricarlo e i passaggi per usarlo con l’assistente.":": Ollama must be downloaded and started separately; Options has a download button and steps for using it with the assistant.",
+  "Ollama è un programma separato: scaricalo e avvialo prima di usare l'assistente. Dopo l'installazione, apri Assistente IA per scegliere un modello e seguire la guida.":"Ollama is a separate program: download and start it before using the assistant. After installation, open AI assistant to choose a model and follow the guide.",
+  "Scarica Ollama":"Download Ollama",
+  "Esportazione SigmaStudio / ADAU170x":"SigmaStudio / ADAU170x export",
+  ": in Calibra › Esporta crea schede biquad 5.23, una per canale. I coefficienti valgono solo al sample rate della calibrazione; in modo FIR/misto viene esportata un’approssimazione PEQ, non il FIR.":": in Calibrate › Export, create 5.23 biquad sheets, one per channel. Coefficients are valid only at the calibration sample rate; FIR/mixed mode exports a PEQ approximation, not the FIR.",
   "Senza microfono":"Without a microphone",
   "dalla pianta della stanza: ritardi, livelli stimati, incroci, risonanze · niente EQ":"from the room plan: delays, estimated levels, crossovers, room modes · no EQ",
   "Stanza senza microfono":"Room without a microphone",
@@ -107,7 +112,7 @@ window.RC_I18N_EN_EXTRA={
   "Il contesto da analizzare è troppo grande.":"The context to analyze is too large.",
   "Il modello selezionato non è più disponibile. Aggiorna l’elenco.":"The selected model is no longer available. Refresh the list.",
   "Installa Ollama e almeno un modello, poi aggiorna l’elenco.":"Install Ollama and at least one model, then refresh the list.",
-  "Ollama non ha risposto in tempo. Riprova o scegli un modello più capace.":"Ollama did not respond in time. Try again or choose a more capable model.",
+  "Ollama non ha risposto in tempo. Un modello più grande può impiegare più tempo a caricarsi: riprova oppure controlla che Ollama sia avviato.":"Ollama did not respond in time. A larger model can take longer to load; try again or check that Ollama is running.",
   "Ollama non è raggiungibile su questo PC. Installalo e avvialo, poi aggiorna i modelli.":"Ollama is unreachable on this PC. Install and start it, then refresh the models.",
   "Risposta non valida da Ollama.":"Invalid response from Ollama.",
   "Il modello non ha restituito una risposta.":"The model did not return a response.",
@@ -119,7 +124,12 @@ window.RC_I18N_EN_EXTRA={
   "Modifica {}: ritardo fuori dai limiti sicuri.":"Change {}: delay is outside safe limits.",
   "Modifica {}: filtro EQ fuori dai limiti sicuri.":"Change {}: EQ filter is outside safe limits.",
   "Modifica {}: il canale ha già 12 filtri EQ.":"Change {}: the channel already has 12 EQ filters.",
-  "Modifica {}: tipo non supportato.":"Change {}: unsupported edit type."
+  "Modifica {}: tipo non supportato.":"Change {}: unsupported edit type.",
+  "Esporta i coefficienti biquad 5.23 per SigmaStudio / ADAU170x alla frequenza di campionamento della calibrazione.":"Export 5.23 biquad coefficients for SigmaStudio / ADAU170x at the calibration sample rate.",
+  "Modo FIR/misto: SigmaStudio esporta solo un’approssimazione PEQ; i filtri FIR originali non sono inclusi.":"FIR/mixed mode: SigmaStudio exports only a PEQ approximation; the original FIR filters are not included.",
+  "Esporta SigmaStudio…":"Export for SigmaStudio…",
+  "Filtri SigmaStudio esportati in":"SigmaStudio filters exported to",
+  "Preparo i filtri…":"Preparing filters…"
 };
 Object.assign(window.RC_I18N_DE, {
   "Prima: segnale passante (DSP spento)":"Vorher: Audiosignal im Bypass (DSP aus)",
@@ -127,6 +137,11 @@ Object.assign(window.RC_I18N_DE, {
   ": attivo applica i filtri dello slot; spento invia l’audio in bypass, senza EQ, upmix, incroci o altre elaborazioni DSP (restano volume e instradamento).":": Bei „Ein“ werden die Filter des ausgewählten Slots angewendet; bei „Aus“ wird das Audiosignal ohne EQ, Upmix, Frequenzweichen oder andere DSP-Verarbeitung durchgeschleift (Lautstärke und Signalrouting bleiben erhalten).",
   "Calibrazione senza microfono in tedesco":"Kalibrierung ohne Mikrofon auf Deutsch",
   ": completate le traduzioni di geometria, guida e messaggi dinamici.":": Raumgeometrie, Anleitung und dynamische Meldungen sind jetzt übersetzt.",
+  ": Ollama va scaricato e avviato separatamente; in Opzioni trovi il pulsante per scaricarlo e i passaggi per usarlo con l’assistente.":": Ollama muss separat heruntergeladen und gestartet werden; unter Optionen findest du die Schaltfläche zum Herunterladen und die Schritte zur Verwendung mit dem Assistenten.",
+  "Ollama è un programma separato: scaricalo e avvialo prima di usare l'assistente. Dopo l'installazione, apri Assistente IA per scegliere un modello e seguire la guida.":"Ollama ist ein separates Programm: Lade es herunter und starte es, bevor du den Assistenten verwendest. Öffne nach der Installation den KI-Assistenten, um ein Modell auszuwählen und der Anleitung zu folgen.",
+  "Scarica Ollama":"Ollama herunterladen",
+  "Esportazione SigmaStudio / ADAU170x":"SigmaStudio-/ADAU170x-Export",
+  ": in Calibra › Esporta crea schede biquad 5.23, una per canale. I coefficienti valgono solo al sample rate della calibrazione; in modo FIR/misto viene esportata un’approssimazione PEQ, non il FIR.":": unter Kalibrierung › Export werden 5.23-Biquad-Datenblätter erstellt, eines pro Kanal. Die Koeffizienten gelten nur für die Abtastrate der Kalibrierung; im FIR-/Mischmodus wird eine PEQ-Annäherung statt des FIR-Filters exportiert.",
   "Senza microfono":"Ohne Mikrofon",
   "dalla pianta della stanza: ritardi, livelli stimati, incroci, risonanze · niente EQ":"aus dem Raumplan: Verzögerungen, geschätzte Pegel, Trennfrequenzen, Raumresonanzen · keine EQ",
   "Stanza senza microfono":"Raum ohne Mikrofon",
@@ -229,7 +244,7 @@ Object.assign(window.RC_I18N_DE, {
   "Assistente":"Assistent",
   "Il modello selezionato non è più disponibile. Aggiorna l’elenco.":"Das ausgewählte Modell ist nicht mehr verfügbar. Aktualisiere die Liste.",
   "Installa Ollama e almeno un modello, poi aggiorna l’elenco.":"Installiere Ollama und mindestens ein Modell und aktualisiere dann die Liste.",
-  "Ollama non ha risposto in tempo. Riprova o scegli un modello più capace.":"Ollama hat nicht rechtzeitig geantwortet. Versuche es erneut oder wähle ein leistungsfähigeres Modell.",
+  "Ollama non ha risposto in tempo. Un modello più grande può impiegare più tempo a caricarsi: riprova oppure controlla che Ollama sia avviato.":"Ollama hat nicht rechtzeitig geantwortet. Ein größeres Modell kann länger zum Laden brauchen; versuche es erneut oder prüfe, ob Ollama läuft.",
   "Ollama non è raggiungibile su questo PC. Installalo e avvialo, poi aggiorna i modelli.":"Ollama ist auf diesem PC nicht erreichbar. Installiere und starte es und aktualisiere dann die Modelle.",
   "Risposta non valida da Ollama.":"Ungültige Antwort von Ollama.",
   "Il modello non ha restituito una risposta.":"Das Modell hat keine Antwort geliefert.",
@@ -245,5 +260,10 @@ Object.assign(window.RC_I18N_DE, {
   "Modifica {}: ritardo fuori dai limiti sicuri.":"Änderung {}: Die Verzögerung liegt außerhalb der sicheren Grenzen.",
   "Modifica {}: filtro EQ fuori dai limiti sicuri.":"Änderung {}: Der EQ-Filter liegt außerhalb der sicheren Grenzen.",
   "Modifica {}: il canale ha già 12 filtri EQ.":"Änderung {}: Der Kanal hat bereits 12 EQ-Filter.",
-  "Modifica {}: tipo non supportato.":"Änderung {}: Nicht unterstützter Änderungstyp."
+  "Modifica {}: tipo non supportato.":"Änderung {}: Nicht unterstützter Änderungstyp.",
+  "Esporta i coefficienti biquad 5.23 per SigmaStudio / ADAU170x alla frequenza di campionamento della calibrazione.":"5.23-Biquad-Koeffizienten für SigmaStudio / ADAU170x mit der Abtastrate der Kalibrierung exportieren.",
+  "Modo FIR/misto: SigmaStudio esporta solo un’approssimazione PEQ; i filtri FIR originali non sono inclusi.":"Im FIR-/Mischmodus exportiert SigmaStudio nur eine PEQ-Annäherung; die ursprünglichen FIR-Filter sind nicht enthalten.",
+  "Esporta SigmaStudio…":"Für SigmaStudio exportieren…",
+  "Filtri SigmaStudio esportati in":"SigmaStudio-Filter exportiert nach",
+  "Preparo i filtri…":"Filter werden vorbereitet…"
 });

@@ -382,6 +382,7 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(qwenRequest.think === false && qwenRequest.options.temperature === 0.2 &&
     qwenRequest.options.num_ctx === 8192 && qwenRequest.options.num_predict === 512,
     'Qwen3 non genera il ragionamento nascosto e usa limiti ridotti');
+  ok(AIOllama.CHAT_TIMEOUT_MS === 300000, 'la prima risposta Ollama ha cinque minuti per caricare il modello');
   ok(!Object.prototype.hasOwnProperty.call(otherRequest, 'think'), 'gli altri modelli mantengono il comportamento predefinito');
   const italianManual = AIPrompt.manualForLanguage('it');
   const englishManual = AIPrompt.manualForLanguage('en');
@@ -432,12 +433,71 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   ok(rejected, 'non si modificano canali fuori dall’impianto attivo');
 }
 
-console.log('Sintassi di tutti i file del programma (un apostrofo sbagliato blocca l\'app all\'avvio)');
-{
-  const { execFileSync } = require('child_process'), fsx = require('fs'), px = require('path'), root = px.join(__dirname, '..');
-  const files = fsx.readdirSync(px.join(root, 'app')).filter(f => f.endsWith('.js')).map(f => px.join(root, 'app', f)).concat(['main.js', 'preload.js'].map(f => px.join(root, f)));
-  for (const f of files) { let good = true; try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { good = false; } ok(good, 'sintassi ' + px.basename(f)); }
-}
+(async () => {
+  console.log('Export SigmaStudio / ADAU');
+  const saved = [];
+  global.window = { CinemaDSP: DSP, CinemaCal: {}, cabina: { saveBundle: async bundle => { saved.push(bundle); return 'SigmaStudio test'; } } };
+  require('../app/rew.js');
+  const REW = global.window.RCRew;
+  const expected = ['0x00400000', '0x00200000', '0xFFE00000', '0x00400000', '0xFFF00000'];
+  ok(JSON.stringify(REW.sigmaBiquad([0.5, 0.25, -0.25, 1, -0.5, 0.125])) === JSON.stringify(expected),
+    'biquad noto convertito in 5.23 (ordine b0, b1, b2, a1, a2 e segno feedback SigmaStudio)');
+  ok(REW.sigmaHex(1) === '0x00800000' && REW.sigmaHex(-1) === '0xFF800000', 'unità e segno in complemento a due Q23');
+  const q23 = hex => { const n = parseInt(hex.slice(2), 16); return (n >= 0x80000000 ? n - 0x100000000 : n) / 0x800000; };
+  const adauResponse = (c, f, fs) => {
+    const w = 2 * Math.PI * f / fs, a1 = c[3], a2 = c[4];
+    const nr = c[0] + c[1] * Math.cos(w) + c[2] * Math.cos(2 * w);
+    const ni = -c[1] * Math.sin(w) - c[2] * Math.sin(2 * w);
+    const dr = 1 - a1 * Math.cos(w) - a2 * Math.cos(2 * w);
+    const di = a1 * Math.sin(w) + a2 * Math.sin(2 * w), den = dr * dr + di * di;
+    return [(nr * dr + ni * di) / den, (ni * dr - nr * di) / den];
+  };
+  for (const [type, f0, gain, q] of [['peaking', 1000, -6, 1.2], ['highshelf', 5000, 4, 0.7]]) {
+    const fs = 48000, original = DSP.biquadCoefs(type, f0, q, gain, fs);
+    const exported = REW.sigmaBiquad(original).map(q23);
+    for (const f of [80, f0, 12000]) {
+      const want = DSP.biquadH(original, f, fs), got = adauResponse(exported, f, fs);
+      ok(Math.hypot(want[0] - got[0], want[1] - got[1]) < 0.00001,
+        `${type}: risposta ADAU ricostruita coincide a ${f} Hz (Q23)`);
+    }
+  }
+  let outOfRange = false; try { REW.sigmaHex(16); } catch (e) { outOfRange = e instanceof RangeError; }
+  ok(outOfRange, 'valori non rappresentabili in 5.23 rifiutati');
+  const exportResult = { fs: 44100, ch: {
+    0: { peq: [{ type: 'peaking', f: 1000, g: -6, q: 1 }], trim: -2, delay: 1.25, inv: false },
+    3: { peq: [{ type: 'peaking', f: 80, g: 3, q: 2 }], trim: -1, delay: 2, inv: true }
+  } };
+  const info = { mode: 'peq', target: 'test', peqAlt: () => [], xover: null, xoverOf: k => k === 0 ? 80 : null };
+  await REW.exportFilters(exportResult, info);
+  const allFiles = saved[0].files, sigmaL = allFiles.find(f => f.name === 'SigmaStudio/L.txt');
+  const sigmaLfe = allFiles.find(f => f.name === 'SigmaStudio/LFE.txt');
+  ok(!!sigmaL && !!sigmaLfe, 'export completo: file SigmaStudio per i canali calibrati');
+  ok(sigmaL.text.includes('# Sample rate: 44100 Hz') && sigmaL.text.includes('# Number of sections: 1'),
+    'export completo: sample rate della calibrazione e numero di sezioni nell’intestazione');
+  ok(sigmaL.text.startsWith('# IMPORTANT: Coefficients are valid ONLY at 44100 Hz') &&
+    sigmaL.text.includes('# Channel delay: 1.25 ms / 55 samples') && sigmaL.text.includes('# Channel level: -2.0 dB') &&
+    sigmaL.text.includes('# Crossover: 80.0 Hz') && sigmaL.text.includes('Suggested input attenuation:'),
+    'scheda: limite di sample rate, ritardo, livello, crossover e headroom suggerito');
+  ok(sigmaL.text.includes('b0=0x') && sigmaL.text.includes('a2=0x') && allFiles.some(f => f.name === 'SigmaStudio/LEGGIMI.txt'),
+    'export completo: coefficienti esadecimali e note sul formato inclusi');
+  await REW.exportSigmaStudio(exportResult, info);
+  ok(saved[1].files.some(f => f.name === 'L.txt') && saved[1].files.some(f => f.name === 'LFE.txt'),
+    'export dedicato SigmaStudio: una scheda per canale');
+  await REW.exportSigmaStudio(exportResult, { ...info, mode: 'fir', peqAlt: () => exportResult.ch[0].peq });
+  ok(saved[2].files.find(f => f.name === 'L.txt').text.includes('PEQ approximation only; original FIR filters are not included.'),
+    'modo FIR: scheda avvisa che esporta solo una PEQ approssimata, non i FIR originali');
+  let overflow = false;
+  try { REW.sigmaStudioText([{ type: 'peaking', f: 1000, g: 200, q: 1 }], 48000, 0, { trim: 0, delay: 0 }, { mode: 'peq' }); }
+  catch (e) { overflow = /SigmaStudio L sezione 1 b0/.test(e.message); }
+  ok(overflow, 'coefficiente fuori range rifiutato con canale, sezione e coefficiente nel messaggio');
 
-console.log(`\n${n - fail}/${n} controlli superati`);
-process.exit(fail ? 1 : 0);
+  console.log('Sintassi di tutti i file del programma (un apostrofo sbagliato blocca l\'app all\'avvio)');
+  {
+    const { execFileSync } = require('child_process'), fsx = require('fs'), px = require('path'), root = px.join(__dirname, '..');
+    const files = fsx.readdirSync(px.join(root, 'app')).filter(f => f.endsWith('.js')).map(f => px.join(root, 'app', f)).concat(['main.js', 'preload.js'].map(f => px.join(root, f)));
+    for (const f of files) { let good = true; try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { good = false; } ok(good, 'sintassi ' + px.basename(f)); }
+  }
+
+  console.log(`\n${n - fail}/${n} controlli superati`);
+  process.exit(fail ? 1 : 0);
+})().catch(err => { console.error(err); process.exit(1); });

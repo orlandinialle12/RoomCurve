@@ -1,6 +1,6 @@
 // RoomCurve - collegamento con REW (Room EQ Wizard) ed esportazione dei filtri per altri programmi.
 // REW: misure da e verso REW tramite file WAV o tramite l'API locale di REW (localhost:4735, non serve la versione Pro).
-// Esportazione: FIR in WAV, Equalizer APO, CamillaDSP, PEQ in formato REW, biquad per miniDSP, livelli e ritardi.
+// Esportazione: FIR in WAV, Equalizer APO, CamillaDSP, PEQ in formato REW, biquad per miniDSP/SigmaStudio, livelli e ritardi.
 (function () {
   'use strict';
   const A = () => window.__app;
@@ -73,6 +73,65 @@
     const on = (peq || []).filter(f => f.on !== false); if (!on.length) return '# nessun filtro / no filters\n';
     return on.map((f, i) => { const c = DSP.biquadCoefs(f.type, f.f, f.q, f.g || 0, fs); return `biquad${i + 1},\nb0=${c[0].toPrecision(15)},\nb1=${c[1].toPrecision(15)},\nb2=${c[2].toPrecision(15)},\na1=${(-c[4]).toPrecision(15)},\na2=${(-c[5]).toPrecision(15)}${i < on.length - 1 ? ',' : ''}`; }).join('\n') + '\n';
   }
+  // ADAU170x SigmaDSP parameters use signed 5.23 values in 32-bit words. SigmaStudio
+  // biquad feedback coefficients have the opposite sign from DSP.biquadCoefs().
+  function sigmaHex(v) {
+    if (!Number.isFinite(v) || v < -16 || v >= 16) throw new RangeError('coefficiente fuori dal formato SigmaDSP 5.23');
+    const q = Math.round(v * 0x800000);
+    if (q < -0x8000000 || q > 0x7FFFFFF) throw new RangeError('coefficiente fuori dal formato SigmaDSP 5.23');
+    return '0x' + (q >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  }
+  function sigmaBiquad(c) {
+    return [c[0], c[1], c[2], -c[4], -c[5]].map(sigmaHex);
+  }
+  function sigmaHeadroom(peq, fs, level) {
+    const top = Math.min(20000, fs / 2 - 1), freqs = Array.from({ length: 1025 }, (_, i) => 10 * Math.pow(top / 10, i / 1024));
+    for (const f of (peq || []).filter(f => f.on !== false)) if (f.f >= 10 && f.f <= top) freqs.push(f.f);
+    const peak = Math.max(0, ...DSP.peqResponse(peq, freqs, fs));
+    return Math.max(0, peak + (Number(level) || 0)) + 3;
+  }
+  function sigmaStudioText(peq, fs, k, channel, info) {
+    const on = (peq || []).filter(f => f.on !== false), lines = [
+      `# IMPORTANT: Coefficients are valid ONLY at ${fs} Hz. Recalculate for any other DSP sample rate.`,
+      '# RoomCurve - SigmaStudio / ADAU biquad parameters',
+      `# Channel: ${LBL[k]} (${NAMES_EN[k]} / ${NAMES[k]})`,
+      `# Sample rate: ${fs} Hz`,
+      `# Number of sections: ${on.length}`,
+      `# Channel delay: ${fx(channel.delay || 0, 2)} ms / ${Math.round((channel.delay || 0) * fs / 1000)} samples (nearest sample)`,
+      `# Channel level: ${fx(channel.trim || 0, 1)} dB`,
+      `# Crossover: ${(() => { const x = info.xoverOf ? info.xoverOf(k) : info.xover; return typeof x === 'number' ? fx(x, 1) + ' Hz' : 'none'; })()}`,
+      `# Suggested input attenuation: at least ${fx(sigmaHeadroom(on, fs, channel.trim), 1)} dB (estimated PEQ boost + 3 dB safety margin).`,
+      '# Estimate covers this channel PEQ and level only; source peaks and other processing may need more headroom.',
+      '# Target: ADAU170x SigmaDSP, signed 5.23 Q23 in 32-bit two\'s-complement hexadecimal',
+      '# ADAU recurrence: y=b0*x+b1*x1+b2*x2+a1*y1+a2*y2; a1/a2 = negative normalized denominator terms.',
+      '# Use Filters > Second Order > Single Precision > 1/2/N Ch > General (2nd order).',
+      '# Not compatible with SigmaDSP families or projects using another fixed-point format.',
+      '# Manual parameter sheet; not a native SigmaStudio project/XML import.',
+      ...(info.mode !== 'peq' ? ['# FIR/mixed calibration: this file contains a PEQ approximation only; original FIR filters are not included.'] : []),
+      ''
+    ];
+    on.forEach((f, i) => {
+      const c = DSP.biquadCoefs(f.type, f.f, f.q, f.g || 0, fs);
+      lines.push(`[Section ${i + 1}]`);
+      const fields = [['b0', c[0]], ['b1', c[1]], ['b2', c[2]], ['a1', -c[4]], ['a2', -c[5]]];
+      for (const [name, value] of fields) {
+        try { lines.push(`${name}=${sigmaHex(value)}`); }
+        catch (err) { throw new RangeError(`SigmaStudio ${LBL[k]} sezione ${i + 1} ${name}: ${err.message}`); }
+      }
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+  function sigmaStudioFiles(R, info, ks, dir) {
+    const peqOf = k => info.mode === 'peq' ? R.ch[k].peq : info.peqAlt(k), root = dir ? dir + '/' : '';
+    const files = ks.map(k => ({ name: `${root}${LBL[k]}.txt`, text: sigmaStudioText(peqOf(k), R.fs, k, R.ch[k], info) }));
+    files.push({ name: `${root}LEGGIMI.txt`, text: sigmaReadme(info.mode) });
+    return files;
+  }
+  function sigmaReadme(mode) {
+    const firNote = mode === 'peq' ? '' : '\nModo FIR/misto: viene esportata solo un’approssimazione PEQ; i filtri FIR originali non sono inclusi.\nFIR/mixed mode: only a PEQ approximation is exported; the original FIR filters are not included.\n';
+    return `RoomCurve - SIGMASTUDIO / ADAU170x\n\nITALIANO\nUn file per canale, con le sezioni biquad in cascata e i coefficienti 5.23 esadecimali alla frequenza di campionamento della calibrazione. Inserisci i cinque valori in un blocco SigmaStudio Filters > Second Order > Single Precision > General (2nd order) per ogni sezione, nell'ordine indicato nel file. I coefficienti a1 e a2 sono negati rispetto ai coefficienti del denominatore normalizzato RoomCurve: così rispettano la ricorrenza ADAU con segno positivo sui campioni d’uscita precedenti.\nI coefficienti valgono SOLO al sample rate indicato in ogni scheda: se il DSP usa un’altra frequenza, i filtri devono essere ricalcolati.\nFormato supportato: ADAU170x SigmaDSP 5.23. Non usare questi valori con famiglie o progetti SigmaDSP configurati per altri formati fixed-point.\nRitardo e livello sono riportati come riferimento da impostare a mano. Il crossover è indicato se configurato. La stima di headroom considera la risposta PEQ e il livello del canale, più 3 dB di margine; picchi del programma e altre elaborazioni possono richiederne di più.\nQuesta è una scheda di parametri da copiare nei blocchi: non è un progetto SigmaStudio né un file XML importabile, perché il formato nativo dipende dal progetto e dalla versione.\nSono esportati solo i filtri PEQ; livelli, ritardi, polarità, FIR e gestione dei bassi non sono inclusi nei coefficienti.\n${firNote}\nENGLISH\nOne file per channel, with cascaded biquad sections and 5.23 hexadecimal coefficients at the calibration sample rate. Enter the five values into one SigmaStudio Filters > Second Order > Single Precision > General (2nd order) block per section, in the order shown in the file. a1 and a2 are negated relative to RoomCurve's normalized denominator coefficients, matching the ADAU recurrence with positive feedback terms.\nCoefficients are valid ONLY at the sample rate shown in each sheet; recalculate the filters if the DSP uses another sample rate.\nSupported format: ADAU170x SigmaDSP 5.23. Do not use these values with SigmaDSP families or projects configured for other fixed-point formats.\nDelay and level are shown as values to set manually. A crossover is shown when configured. The headroom estimate uses the PEQ response and channel level plus 3 dB safety margin; program peaks and other processing may need more.\nThis is a parameter sheet for manual entry, not a SigmaStudio project or importable XML file; native formats depend on the target project and version.\nOnly PEQ filters are exported; levels, delays, polarity, FIR, and bass management are not encoded in the coefficients.\n${firNote}`;
+  }
 
   /* ---------- esportazione dei filtri ---------- */
   // R: risultato del calcolo della calibrazione (calui compute()), info: {mode, target, peqAlt(k), xover}
@@ -97,6 +156,7 @@
       files.push({ name: `miniDSP/48kHz/${LBL[k]}.txt`, text: miniDsp(p, 48000) });
       files.push({ name: `miniDSP/96kHz/${LBL[k]}.txt`, text: miniDsp(p, 96000) });
     }
+    files.push(...sigmaStudioFiles(R, info, ks, 'SigmaStudio'));
     // CamillaDSP
     let cdsp = `# RoomCurve - CamillaDSP (v4), ${date}\n# Completa la sezione devices con le tue schede / fill in devices for your sound cards.\n# I numeri dei canali seguono l'ordine dell'uscita / channel numbers follow the output order: ${order.map((k, i) => i + '=' + LBL[k]).join(', ')}\ndevices:\n  samplerate: ${fs}\n  chunksize: 4096\n  capture: {type: Stdin, channels: ${order.length}, format: F32_LE}\n  playback: {type: Stdout, channels: ${order.length}, format: F32_LE}\nfilters:\n`;
     for (const k of order) cdsp += `  rc_${LBL[k]}:\n    type: Conv\n    parameters:\n      type: Wav\n      filename: FIR/${LBL[k]}.wav\n`;
@@ -124,6 +184,7 @@ EqualizerAPO-FIR.txt  Copia questa cartella nella cartella config di Equalizer A
 EqualizerAPO-PEQ.txt  Solo filtri parametrici, livelli e ritardi (per chi non vuole la convoluzione).
 PEQ\\*.txt             Filtri parametrici nel formato di REW (in REW: EQ > Import filter settings).
 miniDSP\\48kHz, 96kHz  Coefficienti biquad per miniDSP (Advanced biquad programming), scegli la frequenza del tuo modello.
+SigmaStudio\\*.txt     Coefficienti biquad 5.23 per ADAU, un file per canale, alla frequenza di calibrazione. Inseriscili nei blocchi General (2nd order); non è un file progetto/XML.
 CamillaDSP.yml        Configurazione di esempio (convoluzione); completa la sezione devices.
 Livelli e ritardi     Tabella da copiare a mano su processori o amplificatori.
 Nota: ${info.mode === 'peq' ? 'la calibrazione è in modo PEQ: i FIR sono la risposta degli stessi filtri.' : 'la calibrazione è in modo FIR: i file PEQ sono una versione approssimata con filtri parametrici.'}
@@ -139,12 +200,19 @@ EqualizerAPO-FIR.txt  Copy this folder into Equalizer APO's config folder and ad
 EqualizerAPO-PEQ.txt  Parametric filters, levels and delays only (no convolution).
 PEQ\\*.txt             Parametric filters in REW format (in REW: EQ > Import filter settings).
 miniDSP\\48kHz, 96kHz  Biquad coefficients for miniDSP (Advanced biquad programming): pick your model's sample rate.
+SigmaStudio\\*.txt     ADAU 5.23 biquad coefficients, one file per channel, at the calibration sample rate. Enter them in General (2nd order) blocks; this is not a project/XML file.
 CamillaDSP.yml        Example configuration (convolution); fill in the devices section.
 Levels and delays     Table to copy by hand into processors or AVRs.
 Note: ${info.mode === 'peq' ? 'the calibration is in PEQ mode: the FIRs are the response of the same filters.' : 'the calibration is in FIR mode: the PEQ files are an approximate parametric version.'}
 Bass management (crossover to the sub) is NOT inside the FIRs: set it in your processor or program.
 The FIRs are at ${fs} Hz: if your program runs at another rate, let it resample them or calibrate again at that rate.
 `;
+  }
+  async function exportSigmaStudio(R, info) {
+    const ks = Object.keys(R.ch).map(Number).sort((a, b) => a - b);
+    const files = sigmaStudioFiles(R, info, ks, '');
+    const res = await X().saveBundle({ folder: 'RoomCurve SigmaStudio ' + new Date().toISOString().slice(0, 10), files: files.map(f => ({ name: f.name, text: f.text.replace(/\r?\n/g, '\r\n') })) });
+    return res;
   }
 
   /* ---------- REW: invio delle misure ---------- */
@@ -232,5 +300,5 @@ The FIRs are at ${fs} Hz: if your program runs at another rate, let it resample 
     return items;
   }
 
-  window.RCRew = { wavEncode, wavDecode, exportFilters, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, LBL };
+  window.RCRew = { wavEncode, wavDecode, exportFilters, exportSigmaStudio, sendToRew, importDialog, fromWavFiles, fromRewApi, fullFir, rewLine, miniDsp, sigmaHex, sigmaBiquad, sigmaStudioText, LBL };
 })();

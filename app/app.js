@@ -351,6 +351,10 @@ NEWS['3.8.2']=[
  '<b>DSP attivo e spento ora si distinguono davvero</b>: attivo applica i filtri dello slot; spento invia l’audio in bypass, senza EQ, upmix, incroci o altre elaborazioni DSP (restano volume e instradamento).',
  '<b>Calibrazione senza microfono in tedesco</b>: completate le traduzioni di geometria, guida e messaggi dinamici.'
 ];
+NEWS['3.8.3']=[
+ '<b>Assistente IA locale</b>: Ollama va scaricato e avviato separatamente; in Opzioni trovi il pulsante per scaricarlo e i passaggi per usarlo con l’assistente.',
+ '<b>Esportazione SigmaStudio / ADAU170x</b>: in Calibra › Esporta crea schede biquad 5.23, una per canale. I coefficienti valgono solo al sample rate della calibrazione; in modo FIR/misto viene esportata un’approssimazione PEQ, non il FIR.'
+];
 const vcmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(A[i]||0)-(B[i]||0);if(d)return d}return 0};
 // mostra le novità di tutte le versioni uscite dopo quella che si usava prima
 function news(ver,from){const ks=Object.keys(NEWS).filter(k=>vcmp(k,ver)<=0&&(!from||vcmp(k,from)>0)).sort((a,b)=>vcmp(b,a));const all=[].concat(...ks.map(k=>NEWS[k]));if(!all.length)return;const m=$('#modal');m.classList.add('welcome');
