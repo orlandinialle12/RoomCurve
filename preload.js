@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('cabina', {
   openSoundCpl: () => inv('open-sound-cpl'),
   openUrl: u => inv('open-url', u),
   copyImage: d => inv('copy-image', d),
+  clipboardReadText: () => inv('clipboard-read-text'),
+  clipboardWriteText: t => inv('clipboard-write-text', t),
   quit: () => inv('quit'),
   installVbcable: () => inv('install-vbcable'),
   vbcableStatus: () => inv('vbcable-status'),

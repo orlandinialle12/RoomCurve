@@ -39,9 +39,16 @@ if(A&&CORE){
  }
  function paintMessages(){
   const box=$('#aiMessages');if(!box)return;box.replaceChildren();
-  for(const item of messages){const row=document.createElement('div');row.className='ai-message '+item.role;
+  messages.forEach((item,index)=>{
+   const row=document.createElement('div');row.className='ai-message '+item.role;
    const who=document.createElement('b');who.textContent=item.role==='user'?'Tu':'Assistente';
-   const text=document.createElement('p');text.dataset.noI18n='true';text.textContent=item.content;row.append(who,text);box.append(row)}
+   const text=document.createElement('p');text.dataset.noI18n='true';text.textContent=item.content;row.append(who,text);
+   if(item.role==='assistant'){
+    const copy=document.createElement('button');copy.className='sm ai-copy';copy.dataset.ai='copy';copy.dataset.messageIndex=String(index);
+    copy.textContent=(window.RC_tr||((s)=>s))('Copia risposta');row.append(copy);
+   }
+   box.append(row);
+  });
   box.scrollTop=box.scrollHeight;
  }
  function showStatus(text,good){
@@ -89,7 +96,7 @@ if(A&&CORE){
     <div class="row ai-quick"><button data-ai="quick" data-mode="guide">Spiegami questa schermata</button><button data-ai="quick" data-mode="analyze">Analizza le misure</button><button data-ai="quick" data-mode="diagnose">Diagnosi audio</button></div>
     <div class="ai-messages" id="aiMessages" aria-live="polite"></div><div id="aiProposal"></div>
     <label class="lbl" for="aiPrompt">La tua domanda</label><textarea id="aiPrompt" maxlength="4000" placeholder="Scrivi una domanda sull’audio, sulle misure o su RoomCurve…"></textarea>
-    <div class="row"><button id="aiSend" class="big" data-ai="send" disabled>Invia</button></div>
+    <div class="row ai-input-actions"><button class="sm" data-ai="paste">${(window.RC_tr||((s)=>s))('Incolla dagli appunti')}</button><button id="aiSend" class="big" data-ai="send" disabled>Invia</button></div>
    </div>
    <div class="panel"><h3>Come attivarlo</h3><ol>
     <li>Installa Ollama con il pulsante qui sopra e avvialo.</li>
@@ -139,6 +146,26 @@ if(A&&CORE){
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-ai]');if(!b||!b.closest('#aiView'))return;
   const action=b.dataset.ai;
+  if(action==='copy'){
+   const item=messages[Number(b.dataset.messageIndex)];
+   if(!item||item.role!=='assistant')return;
+   try{if(!await A.X.clipboardWriteText(item.content))throw new Error('');showStatus('Risposta copiata negli appunti.',true)}
+   catch(err){showStatus('Impossibile copiare la risposta.',false)}
+   return;
+  }
+  if(action==='paste'){
+   const field=$('#aiPrompt');if(!field)return;
+   try{
+    const start=field.selectionStart,end=field.selectionEnd;
+    const text=await A.X.clipboardReadText();
+    if(!text){showStatus('Gli appunti sono vuoti.',false);return}
+    const available=field.maxLength-(field.value.length-(end-start));
+    if(available<=0){showStatus('La domanda non può superare 4000 caratteri.',false);return}
+    const pasted=text.slice(0,available);field.setRangeText(pasted,start,end,'end');field.focus();
+    showStatus(pasted.length<text.length?'Il testo incollato è stato limitato a 4000 caratteri.':'Testo incollato dagli appunti.',true);
+   }catch(err){showStatus('Impossibile leggere gli appunti.',false)}
+   return;
+  }
   if(action==='refresh'){await refreshModels();return}
   if(action==='install'){A.X.openUrl('https://ollama.com/download');return}
   if(action==='library'){A.X.openUrl('https://ollama.com/library');return}

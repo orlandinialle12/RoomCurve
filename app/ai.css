@@ -9,6 +9,8 @@
 .ai-message.assistant{align-self:flex-start;background:var(--p)}
 .ai-message b{font-size:12px;color:var(--mu)}
 .ai-message p{margin:4px 0 0}
+.ai-message .ai-copy{display:block;margin:6px 0 0 auto}
+.ai-input-actions{display:flex;gap:8px;margin-top:8px}
 .ai-proposal{margin:10px 0;padding:12px;border:1px solid var(--cue);border-radius:8px;background:color-mix(in srgb,var(--cue) 8%,var(--p))}
 .ai-proposal ul{margin:8px 0 12px;padding-left:22px}
 #aiPrompt{min-height:82px}

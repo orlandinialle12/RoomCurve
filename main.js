@@ -229,6 +229,12 @@ ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sou
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });
 // grafico negli appunti (se la copia dal programma non riesce)
 ipcMain.handle('copy-image', (e, d) => { if (typeof d !== 'string' || !d.startsWith('data:image/png;base64,')) return false; clipboard.writeImage(nativeImage.createFromDataURL(d)); return true; });
+ipcMain.handle('clipboard-read-text', () => clipboard.readText().slice(0, 20000));
+ipcMain.handle('clipboard-write-text', (e, text) => {
+  if (typeof text !== 'string' || text.length > 20000) return false;
+  clipboard.writeText(text);
+  return true;
+});
 ipcMain.handle('open-url', (e, u) => { if (/^https:\/\//.test(u)) shell.openExternal(u); return true; });
 ipcMain.handle('vbcable-status', () => new Promise(res => {
   if (!IS_WIN) return res('na');

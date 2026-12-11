@@ -15,6 +15,7 @@ window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o))
  loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp'},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
  saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
+ clipboardReadText:async()=>window.__clipboardText||'',clipboardWriteText:async text=>{window.__clipboardText=text;return true},
  appInfo:async()=>({version:'99.0.0',platform:'win32',arch:'x64',data:'x',engine:true}),openSound:async()=>{},openSoundCpl:async()=>{},openUrl:async()=>{},quit:async()=>{},
  importCinema:async()=>({ok:false}),on:(ch,cb)=>{(window.__on=window.__on||{})[ch]=cb},remoteSet:async()=>({ok:true}),remoteState:()=>{},
  updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[],
@@ -384,6 +385,23 @@ function serve(meas) {
     });
     ok(analysis.available, 'la richiesta di analisi include solo il riepilogo campionato delle misure locali');
     ok(analysis.response, 'la risposta del modello viene mostrata senza alterazioni');
+    await pg.locator('#aiMessages [data-ai="copy"]').last().click();
+    ok(await pg.evaluate(() => window.__clipboardText) === 'Risposta IA locale di prova.', 'la risposta dell’assistente può essere copiata negli appunti');
+    await pg.evaluate(() => {
+      window.__clipboardText = 'testo da incollare ';
+      const field = document.getElementById('aiPrompt'); field.value = 'prima dopo'; field.setSelectionRange(6, 6);
+    });
+    await pg.locator('#aiView [data-ai="paste"]').click();
+    const pastedValue = await pg.locator('#aiPrompt').inputValue();
+    ok(pastedValue === 'prima testo da incollare dopo', `il testo dagli appunti si inserisce nella posizione del cursore (${JSON.stringify(pastedValue)})`);
+    for (const [lang, copy, paste] of [['en', 'Copy response', 'Paste from clipboard'], ['de', 'Antwort kopieren', 'Aus Zwischenablage einfügen']]) {
+      const localized = await open(lang);
+      await localized.pg.evaluate(() => { location.hash = '#assistente'; }); await localized.pg.waitForTimeout(500);
+      await localized.pg.locator('#aiView [data-ai="quick"]').first().click(); await localized.pg.waitForTimeout(250);
+      const text = await localized.pg.locator('#aiView').innerText();
+      ok(text.includes(copy) && text.includes(paste), `comandi copia/incolla tradotti in ${lang}: ${text.slice(-160)}`);
+      await localized.pg.close();
+    }
     await pg.locator('#aiPrompt').fill('Proponi una modifica sicura.');
     await pg.locator('#aiSend').click(); await pg.waitForTimeout(250);
     const before = await pg.evaluate(() => window.__app.curPreset().ch[0].gain);
