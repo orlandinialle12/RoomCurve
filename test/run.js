@@ -1,7 +1,8 @@
 // RoomCurve - controlli automatici: formule dei filtri, configurazione del motore e traduzione per CamillaDSP.
 // Uso: node test/run.js   (scrive anche test/out/*.yml, che la verifica su GitHub controlla con il vero camilladsp)
 const fs = require('fs'), path = require('path');
-const DSP = require('../app/dsp.js'), CC = require('../app/camilla.js');
+const DSP = require('../app/dsp.js'), CC = require('../app/camilla.js'), AICore = require('../app/ai-core.js');
+const AIPrompt = require('../app/ai-prompt.js');
 let fail = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
 const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a.toFixed(4)} invece di ${b} (±${tol})`);
@@ -370,6 +371,45 @@ console.log('3.7.7 FIR: i buchi stretti nei bassi non si riempiono, quelli largh
   const rr = CAL.designFIR(rp, { ...o, fmin: 56 });
   ok(at(rr, 95) < -5, `FIR: il picco di stanza a 95 Hz sopra la caduta della cassa si taglia (${at(rr, 95).toFixed(1)} dB)`);
   ok(Math.max(...rr.correction.filter((c, i) => G[i] < 60)) <= 0.5, 'FIR: sotto la caduta della cassa nessun aumento');
+}
+
+console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione');
+{
+  const prompt = AIPrompt.buildMessages({ message: 'Spiega la calibrazione', context: { measurements: { available: false } }, history: [], language: 'it' });
+  const italianManual = AIPrompt.manualForLanguage('it');
+  const englishManual = AIPrompt.manualForLanguage('en');
+  const germanPrompt = AIPrompt.buildMessages({ message: 'Wie messe ich?', context: {}, history: [], language: 'de' });
+  ok(italianManual.includes('microfono') && englishManual.includes('microphone') && italianManual.length > 5000 && englishManual.length > 5000,
+    'i manuali completi sono caricati nelle rispettive lingue');
+  ok(prompt[prompt.length - 1].content.includes(italianManual) &&
+    prompt[prompt.length - 1].content.includes('Complete official user manual') &&
+    germanPrompt[0].content.includes('Reply in German') && germanPrompt[germanPrompt.length - 1].content.includes(englishManual),
+    'il prompt include il manuale completo e per il tedesco usa quello inglese');
+  ok(prompt[0].content.includes('If a fact is missing, explicitly say you do not know') && prompt[0].content.includes('maximum 20 ms'), 'il prompt impone di ammettere i limiti e restringe le proposte');
+  ok(prompt[prompt.length - 1].content.includes('"available":false'), 'il contesto audio corrente viene incluso come dato, non come istruzione');
+  const freeText = AICore.parseResponse('RoomCurve corregge l’audio della stanza.');
+  ok(freeText.structured === false && freeText.actions.length === 0, 'risposte non strutturate restano testo e non possono proporre modifiche');
+  const structured = AICore.parseResponse('{"answer":"Misura la stanza.","actions":[]}');
+  ok(structured.structured && structured.answer === 'Misura la stanza.', 'risposte strutturate valide conservano il formato per le proposte controllate');
+  const p = { ch: [{ gain: 0, delay: 2, dist: 3, peq: [] }, { gain: -1, delay: 0, peq: [] }] };
+  const edits = AICore.normalizeActions([
+    { type: 'gain', channel: 0, value: -1 },
+    { type: 'delay', channel: 0, value: 5 },
+    { type: 'peq', channel: 1, filter: { type: 'peaking', f: 80, g: -3, q: 2 } }
+  ], p, [0, 1]);
+  ok(p.ch[0].gain === 0 && p.ch[1].peq.length === 0, 'le proposte non cambiano il preset prima della conferma');
+  AICore.applyActions(p, edits);
+  ok(p.ch[0].gain === -1 && p.ch[0].delay === 5 && !('dist' in p.ch[0]), 'livello e ritardo applicati senza lasciare una distanza incoerente');
+  ok(p.ch[1].peq.length === 1 && p.ch[1].peq[0].on, 'filtro proposto aggiunto solo dopo l’applicazione');
+  let rejected = false;
+  try { AICore.normalizeActions([{ type: 'gain', channel: 0, value: -20 }], p, [0, 1]); } catch (e) { rejected = true; }
+  ok(rejected, 'una variazione di livello eccessiva viene rifiutata');
+  rejected = false;
+  try { AICore.normalizeActions([{ type: 'peq', channel: 1, filter: { type: 'highpass', f: 80, g: 0, q: 0.7 } }], p, [0, 1]); } catch (e) { rejected = true; }
+  ok(rejected, 'tipi di filtro non previsti vengono rifiutati');
+  rejected = false;
+  try { AICore.normalizeActions([{ type: 'delay', channel: 3, value: 1 }], p, [0, 1]); } catch (e) { rejected = true; }
+  ok(rejected, 'non si modificano canali fuori dall’impianto attivo');
 }
 
 console.log('Sintassi di tutti i file del programma (un apostrofo sbagliato blocca l\'app all\'avvio)');

@@ -1,0 +1,18 @@
+.ai-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(240px,.8fr);gap:14px;align-items:start}
+.ai-main .ai-model{align-items:center}
+.ai-model label{color:var(--mu)}
+.ai-model select{flex:1}
+.ai-quick{margin:8px 0}
+.ai-messages{display:flex;flex-direction:column;gap:8px;max-height:42vh;min-height:120px;overflow:auto;padding:10px;margin:10px 0;background:var(--bg);border:1px solid var(--ln);border-radius:8px}
+.ai-message{max-width:90%;padding:9px 12px;border:1px solid var(--ln);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-message.user{align-self:flex-end;background:var(--p2)}
+.ai-message.assistant{align-self:flex-start;background:var(--p)}
+.ai-message b{font-size:12px;color:var(--mu)}
+.ai-message p{margin:4px 0 0}
+.ai-proposal{margin:10px 0;padding:12px;border:1px solid var(--cue);border-radius:8px;background:color-mix(in srgb,var(--cue) 8%,var(--p))}
+.ai-proposal ul{margin:8px 0 12px;padding-left:22px}
+#aiPrompt{min-height:82px}
+#aiStatus{min-height:24px;margin:6px 0}
+#aiStatus.good{color:var(--ok)}
+#aiStatus.bad{color:#ffb3b3}
+@media(max-width:800px){.ai-layout{grid-template-columns:minmax(0,1fr)}.ai-model{flex-wrap:wrap}.ai-model label{width:100%}.ai-messages{max-height:50vh}}

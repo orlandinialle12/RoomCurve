@@ -53,6 +53,7 @@ The links always download the latest version. / I link scaricano sempre l'ultima
 - Graph of the bass at every measured point, before and after
 - Bass check through the correction at every point; extra subs and active bass editable on the DSP page
 - Automatic updates: notification, background download, install now or at the next start
+- Optional local AI assistant via Ollama: answers questions, analyzes measurements, diagnoses audio issues, and proposes guarded preset edits for confirmation. Prompts and measurements are processed by Ollama on this PC
 - Seating layouts: armchair, sofa, double bed, single bed, desk/studio (near field), multi-row room; 2.0 to 7.1
 - Pink noise calibration (like cinema calibration tools): 1/3-octave average over several mic positions, EQ towards the target curve on top of the sweep correction, check and refine
 - Rotatable 3D view of the measurement points
@@ -77,12 +78,16 @@ A multichannel sound card connected to your amp or processor and a USB measureme
 - **Linux:** PulseAudio or PipeWire (`pactl`) and [CamillaDSP 4](https://github.com/HEnquist/camilladsp/releases)
   (`camilladsp-linux-pulseaudio-amd64`). RoomCurve creates the 8-channel virtual device "RoomCurve" by itself.
 - **macOS:** [BlackHole 16ch](https://existential.audio/blackhole/) (free) and CamillaDSP 4 (`camilladsp-macos-…`).
+- **Optional AI assistant:** [Ollama](https://ollama.com/download) and a locally installed chat model; no cloud API key is used.
 
 ## Install
 From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage` or `RoomCurve-Linux.deb` (Linux),
 `RoomCurve-Mac-AppleSilicon.dmg` / `RoomCurve-Mac-Intel.dmg` (macOS).
 On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Correction),
 pick the real sound card as output and press *Start the correction*.
+To use the optional AI assistant, install and start Ollama, install a chat model from its library, then open
+**AI assistant** in RoomCurve and refresh the model list. Questions, relevant excerpts from the complete user manuals,
+and selected measurement summaries are sent only to Ollama on this computer; suggested preset edits require your confirmation.
 The Mac build has no paid Apple signature, so macOS says it "can't verify" RoomCurve. The first time: click *Done*, then System Settings > Privacy & Security > *Open Anyway*; or run once in Terminal: `sudo xattr -cr /Applications/RoomCurve.app` (do the same for the `camilladsp` file if macOS blocks it).
 Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf). The program and the installer are in English and Italian.
 
@@ -132,6 +137,7 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Grafico dei bassi in tutti i punti misurati, prima e dopo
 - Verifica dei bassi attraverso la correzione in ogni punto; sub in più e bassi attivi modificabili nella pagina DSP
 - Aggiornamenti automatici: avviso, download in sottofondo, installazione subito o al prossimo avvio
+- Assistente IA locale opzionale tramite Ollama: risponde alle domande, analizza le misure, aiuta a diagnosticare problemi audio e propone modifiche al preset da confermare; RoomCurve invia i dati solo a Ollama sul PC
 - Disposizioni: poltrona, divano, letto matrimoniale, letto singolo, scrivania/studio, sala a più file; da 2.0 a 7.1
 - Calibrazione con rumore rosa come nei cinema: media in terzi d'ottava in più posizioni, EQ verso la curva sopra la correzione dello sweep, controllo e ritocco
 - Curva per ogni cassa, grafico con tutte le casse, incroci consigliati, misura di verifica attraverso la correzione
@@ -143,6 +149,9 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 Installazione: scarica da [Releases](../../releases) il setup per Windows (poi leggi `LEGGIMI.txt`),
 l'AppImage o il .deb per Linux, il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` (versione 4)
 nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
+Per usare l'assistente IA opzionale, installa e avvia Ollama, installa un modello chat dalla sua libreria e poi apri
+**Assistente IA** in RoomCurve e aggiorna l'elenco. Domande, passaggi pertinenti dei manuali completi e riepiloghi delle misure vengono inviati solo a
+Ollama sullo stesso computer; le modifiche proposte al preset richiedono la tua conferma.
 Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma e installazione in italiano e inglese.
 
 ## License / Licenza

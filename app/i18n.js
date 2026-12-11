@@ -35,7 +35,7 @@
     const r=lead+core(t)+trail;if(cache.size>5000)cache.clear();cache.set(s,r);return r}
   window.RC_tr=tr;
   const done=new WeakMap(),ATTR=['placeholder','title','aria-label'];
-  function txt(n){const v=n.nodeValue;if(done.get(n)===v)return;const p=n.parentNode;if(p&&/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;const r=tr(v);if(r!==v)n.nodeValue=r;done.set(n,n.nodeValue)}
+  function txt(n){const v=n.nodeValue;if(done.get(n)===v)return;const p=n.parentNode;if(p&&(/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)||(p.closest&&p.closest('[data-no-i18n]'))))return;const r=tr(v);if(r!==v)n.nodeValue=r;done.set(n,n.nodeValue)}
   function el(e){for(const a of ATTR){const v=e.getAttribute&&e.getAttribute(a);if(v){const r=tr(v);if(r!==v)e.setAttribute(a,r)}}}
   function walk(root){if(root.nodeType===3){txt(root);return}if(root.nodeType!==1&&root.nodeType!==11)return;if(root.nodeType===1)el(root);
     const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);let n;while((n=w.nextNode()))n.nodeType===3?txt(n):el(n)}

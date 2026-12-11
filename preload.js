@@ -45,5 +45,7 @@ contextBridge.exposeInMainWorld('cabina', {
   remoteState: st => ipcRenderer.send('remote-state', st),
   pulseSinks: () => inv('pulse-sinks'),
   pulseVirtual: d => inv('pulse-virtual', d),
+  aiModels: () => inv('ai-models'),
+  aiChat: req => inv('ai-chat', req),
   on: (ch, cb) => { if (CH.includes(ch)) ipcRenderer.on(ch, (e, v) => cb(v)); }
 });

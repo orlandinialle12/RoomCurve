@@ -10,14 +10,15 @@ const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } }
 
 /* ---------- motore e sistema finti (come preload.js, senza Electron) ---------- */
 const STUB = `<script>
-window.__cmds=[];window.__blobs={};
+window.__cmds=[];window.__blobs={};window.__aiCalls=[];
 window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
  loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp'},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
  saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
  appInfo:async()=>({version:'99.0.0',platform:'win32',arch:'x64',data:'x',engine:true}),openSound:async()=>{},openSoundCpl:async()=>{},openUrl:async()=>{},quit:async()=>{},
  importCinema:async()=>({ok:false}),on:(ch,cb)=>{(window.__on=window.__on||{})[ch]=cb},remoteSet:async()=>({ok:true}),remoteState:()=>{},
- updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[]};
+ updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[],
+ aiModels:async()=>({ok:true,models:['roomcurve-test']}),aiChat:async req=>{window.__aiCalls.push(JSON.parse(JSON.stringify(req)));return{ok:true,answer:'Risposta IA locale di prova.',actions:req.message==='Proponi una modifica sicura.'?[{type:'gain',channel:0,value:-1}]:[]}}};
 </script>`;
 
 /* ---------- misure finte: 9 punti, 5.1, casse con passa-alto a 50 Hz, sub fino a 120 Hz, riflessioni e una risonanza ---------- */
@@ -58,7 +59,7 @@ function serve(meas) {
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const open = async lang => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
-    pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()); });
+    pg.on('pageerror', e => errs.push(String(e.stack||e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()+' @ '+JSON.stringify(m.location())); });
     await pg.route(u => !u.href.startsWith(`http://127.0.0.1:${port}/`), r => r.fulfill({ status: 404, body: '{}' })); // niente internet: GitHub, font
     await pg.addInitScript(l => { try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang);
     await pg.goto(base); await pg.waitForTimeout(1500);
@@ -364,6 +365,32 @@ function serve(meas) {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { location.hash = '#dsp'; }); await pg.waitForTimeout(1500);
     ok(await pg.locator('#hrNote').count() === 1 && await pg.locator('#lmA').count() === 1, 'c\'è il margine automatico con la sua nota');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('7) Assistente IA locale: modelli, misure e modifiche confermate');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#assistente'; }); await pg.waitForTimeout(500);
+    ok(await pg.locator('#aiModel option').count() === 1, 'modello integrato disponibile senza servizi esterni');
+    ok((await pg.locator('#aiStatus').innerText()).includes('Connesso'), 'stato della connessione Ollama mostrato');
+    ok((await pg.locator('#aiView').innerText()).includes('Ollama'), 'l’assistente indica chiaramente il motore locale richiesto');
+    await pg.locator('[data-ai="quick"][data-mode="analyze"]').click(); await pg.waitForTimeout(250);
+    const analysis = await pg.evaluate(() => {
+      const call = window.__aiCalls[window.__aiCalls.length - 1];
+      return { available: call && call.context.measurements && call.context.measurements.available,
+        response: document.getElementById('aiMessages').innerText.includes('Risposta IA locale di prova.') };
+    });
+    ok(analysis.available, 'la richiesta di analisi include solo il riepilogo campionato delle misure locali');
+    ok(analysis.response, 'la risposta del modello viene mostrata senza alterazioni');
+    await pg.locator('#aiPrompt').fill('Proponi una modifica sicura.');
+    await pg.locator('#aiSend').click(); await pg.waitForTimeout(250);
+    const before = await pg.evaluate(() => window.__app.curPreset().ch[0].gain);
+    ok(await pg.locator('#aiProposal [data-ai="apply"]').count() === 1 && before === 0, 'le modifiche appaiono come proposta e non si applicano da sole');
+    await pg.locator('#aiProposal [data-ai="apply"]').click(); await pg.waitForTimeout(500);
+    const after = await pg.evaluate(() => window.__app.curPreset().ch[0].gain);
+    ok(after === -1, 'il livello cambia solo dopo la conferma esplicita');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }

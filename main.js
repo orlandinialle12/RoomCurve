@@ -3,6 +3,8 @@ const { app, BrowserWindow, ipcMain, dialog, Tray, Menu, nativeImage, session, s
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const AICore = require('./app/ai-core.js');
+const AIPrompt = require('./app/ai-prompt.js');
 
 app.setName('RoomCurve');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -340,6 +342,87 @@ function remoteStart(port, key) {
 }
 ipcMain.handle('remote-set', (e, o) => o && o.on ? remoteStart(+o.port || 8780, o.key) : (remoteStop(), { ok: true, off: true }));
 ipcMain.on('remote-state', (e, st) => { if (st && typeof st === 'object') remState = st; });
+
+/* ---------- assistente IA locale: richieste solo al servizio Ollama sul PC ---------- */
+function ollamaRequest(method, pathname, body, timeoutMs) {
+  return new Promise(resolve => {
+    let settled = false, size = 0, requestError = '';
+    const chunks = [];
+    const finish = result => { if (settled) return; settled = true; resolve(result); };
+    const data = body == null ? null : Buffer.from(JSON.stringify(body));
+    const req = http.request({
+      hostname: '127.0.0.1', port: 11434, path: pathname, method,
+      headers: data ? { 'Content-Type': 'application/json', 'Content-Length': data.length } : {},
+      timeout: timeoutMs || 10000
+    }, res => {
+      res.on('data', chunk => {
+        size += chunk.length;
+        if (size > 2 * 1024 * 1024) { requestError = 'Risposta del modello troppo grande.'; req.destroy(new Error(requestError)); return; }
+        chunks.push(chunk);
+      });
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          let reason = '';
+          try { const json = JSON.parse(text); reason = json.error || ''; } catch (e) {}
+          finish({ ok: false, error: reason || `Ollama ha risposto con HTTP ${res.statusCode}.` });
+          return;
+        }
+        try { finish({ ok: true, data: JSON.parse(text) }); }
+        catch (e) { finish({ ok: false, error: 'Risposta non valida da Ollama.' }); }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', err => finish({ ok: false, error: requestError || (err.message === 'timeout'
+      ? 'Ollama non ha risposto in tempo. Riprova o scegli un modello più capace.'
+      : 'Ollama non è raggiungibile su questo PC. Installalo e avvialo, poi aggiorna i modelli.') }));
+    if (data) req.write(data);
+    req.end();
+  });
+}
+ipcMain.handle('ai-models', async () => {
+  const result = await ollamaRequest('GET', '/api/tags');
+  if (!result.ok) return result;
+  const models = result.data && Array.isArray(result.data.models)
+    ? result.data.models.map(x => x && typeof x.name === 'string' ? x.name : '').filter(Boolean)
+    : [];
+  return { ok: true, models };
+});
+ipcMain.handle('ai-chat', async (e, input) => {
+  if (!input || typeof input !== 'object' || typeof input.model !== 'string' || typeof input.message !== 'string') {
+    return { ok: false, error: 'Richiesta IA non valida.' };
+  }
+  const model = input.model.trim(), message = input.message.trim();
+  if (!model || model.length > 200 || !message || message.length > 4000) return { ok: false, error: 'La domanda o il modello selezionato non sono validi.' };
+  let context;
+  try {
+    context = JSON.stringify(input.context == null ? {} : input.context);
+    if (context.length > 30000) return { ok: false, error: 'Il contesto da analizzare è troppo grande.' };
+  } catch (err) { return { ok: false, error: 'Contesto IA non valido.' }; }
+  const tags = await ollamaRequest('GET', '/api/tags');
+  if (!tags.ok) return tags;
+  const models = tags.data && Array.isArray(tags.data.models) ? tags.data.models.map(x => x && x.name).filter(Boolean) : [];
+  if (!models.includes(model)) return { ok: false, error: 'Il modello selezionato non è più disponibile. Aggiorna l’elenco.' };
+  const history = Array.isArray(input.history) ? input.history.slice(-4).filter(x =>
+    x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string' && x.content.length <= 1500)
+    .map(x => ({ role: x.role, content: x.content })) : [];
+  try {
+    const messages = AIPrompt.buildMessages({ message, context: JSON.parse(context), history, language: input.language });
+    const result = await ollamaRequest('POST', '/api/chat', {
+      model,
+      stream: false,
+      format: AICore.responseSchema,
+      options: { temperature: 0.2, num_ctx: 16384 },
+      messages
+    }, 180000);
+    if (!result.ok) return result;
+    const content = result.data && result.data.message && result.data.message.content;
+    if (typeof content !== 'string') return { ok: false, error: 'Il modello non ha restituito una risposta.' };
+    return { ok: true, ...AICore.parseResponse(content) };
+  } catch (err) {
+    return { ok: false, error: 'Il modello ha restituito una risposta non valida o non è riuscito a completare la richiesta. Riprova con una domanda più specifica.' };
+  }
+});
 
 /* ---------- aggiornamenti: scarica la nuova versione da GitHub e la installa ----------
    Windows: installazione silenziosa e riavvio del programma; Linux (AppImage): sostituisce il file e riparte;
