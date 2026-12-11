@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const AICore = require('./app/ai-core.js');
+const AIOllama = require('./app/ai-ollama.js');
 const AIPrompt = require('./app/ai-prompt.js');
 
 app.setName('RoomCurve');
@@ -408,13 +409,7 @@ ipcMain.handle('ai-chat', async (e, input) => {
     .map(x => ({ role: x.role, content: x.content })) : [];
   try {
     const messages = AIPrompt.buildMessages({ message, context: JSON.parse(context), history, language: input.language });
-    const result = await ollamaRequest('POST', '/api/chat', {
-      model,
-      stream: false,
-      format: AICore.responseSchema,
-      options: { temperature: 0.2, num_ctx: 8192, num_predict: 512 },
-      messages
-    }, 180000);
+    const result = await ollamaRequest('POST', '/api/chat', AIOllama.chatRequest(model, messages), 180000);
     if (!result.ok) return result;
     const content = result.data && result.data.message && result.data.message.content;
     if (typeof content !== 'string') return { ok: false, error: 'Il modello non ha restituito una risposta.' };

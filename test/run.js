@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path');
 const DSP = require('../app/dsp.js'), CC = require('../app/camilla.js'), AICore = require('../app/ai-core.js');
 const AIPrompt = require('../app/ai-prompt.js');
+const AIOllama = require('../app/ai-ollama.js');
 let fail = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
 const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a.toFixed(4)} invece di ${b} (±${tol})`);
@@ -376,6 +377,11 @@ console.log('3.7.7 FIR: i buchi stretti nei bassi non si riempiono, quelli largh
 console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione');
 {
   const prompt = AIPrompt.buildMessages({ message: 'Spiega la calibrazione', context: { measurements: { available: false } }, history: [], language: 'it' });
+  const qwenRequest = AIOllama.chatRequest('qwen3:1.7b', prompt);
+  const otherRequest = AIOllama.chatRequest('llama3.2:3b', prompt);
+  ok(qwenRequest.think === false && qwenRequest.options.num_ctx === 8192 && qwenRequest.options.num_predict === 512,
+    'Qwen3 non genera il ragionamento nascosto e usa limiti ridotti');
+  ok(!Object.prototype.hasOwnProperty.call(otherRequest, 'think'), 'gli altri modelli mantengono il comportamento predefinito');
   const italianManual = AIPrompt.manualForLanguage('it');
   const englishManual = AIPrompt.manualForLanguage('en');
   const italianExcerpt = AIPrompt.relevantManual('Come misuro i punti con il microfono?', 'it');
