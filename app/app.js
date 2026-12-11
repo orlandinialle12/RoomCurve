@@ -355,16 +355,27 @@ NEWS['3.8.3']=[
  '<b>Assistente IA locale</b>: Ollama va scaricato e avviato separatamente; in Opzioni trovi il pulsante per scaricarlo e i passaggi per usarlo con l’assistente.',
  '<b>Esportazione SigmaStudio / ADAU170x</b>: in Calibra › Esporta crea schede biquad 5.23, una per canale. I coefficienti valgono solo al sample rate della calibrazione; in modo FIR/misto viene esportata un’approssimazione PEQ, non il FIR.'
 ];
-NEWS['3.8.4']=[
- '<b>Pacchetto RPM per Fedora</b>: su Fedora e altre distribuzioni RPM puoi installare RoomCurve senza FUSE 2 e senza usare `--appimage-extract-and-run`. Il pacchetto è scaricabile separatamente dalle release.',
- '<b>Aggiornamenti Linux più corretti</b>: l’AppImage cerca l’AppImage nuova, il pacchetto DEB cerca il DEB e il pacchetto RPM cerca il RPM.'
-];
+NEWS['3.8.4']={
+ it:[
+  '<b>Pacchetto RPM per Fedora</b>: su Fedora e altre distribuzioni RPM puoi installare RoomCurve senza FUSE 2 e senza usare `--appimage-extract-and-run`. Il pacchetto è scaricabile separatamente dalle release.',
+  '<b>Aggiornamenti Linux più corretti</b>: l’AppImage cerca l’AppImage nuova, il pacchetto DEB cerca il DEB e il pacchetto RPM cerca il RPM.'
+ ],
+ en:[
+  '<b>Fedora RPM package</b>: install RoomCurve on Fedora and other RPM-based distributions without FUSE 2 or the `--appimage-extract-and-run` workaround. Download the package from Releases.',
+  '<b>Improved Linux updates</b>: AppImage installs check for AppImage updates, DEB installs for DEB updates, and RPM installs for RPM updates.'
+ ],
+ de:[
+  '<b>Fedora-RPM-Paket</b>: RoomCurve lässt sich auf Fedora und anderen RPM-basierten Distributionen ohne FUSE 2 und ohne den Umweg `--appimage-extract-and-run` installieren. Das Paket steht unter Releases bereit.',
+  '<b>Verbesserte Linux-Updates</b>: AppImage-Installationen suchen nach AppImage-Updates, DEB-Installationen nach DEB-Updates und RPM-Installationen nach RPM-Updates.'
+ ]
+};
 const vcmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(A[i]||0)-(B[i]||0);if(d)return d}return 0};
 // mostra le novità di tutte le versioni uscite dopo quella che si usava prima
-function news(ver,from){const ks=Object.keys(NEWS).filter(k=>vcmp(k,ver)<=0&&(!from||vcmp(k,from)>0)).sort((a,b)=>vcmp(b,a));const all=[].concat(...ks.map(k=>NEWS[k]));if(!all.length)return;const m=$('#modal');m.classList.add('welcome');
+function news(ver,from){const ks=Object.keys(NEWS).filter(k=>vcmp(k,ver)<=0&&(!from||vcmp(k,from)>0)).sort((a,b)=>vcmp(b,a));const lang=window.RC_LANG||'it';const all=[].concat(...ks.map(k=>{const n=NEWS[k];return Array.isArray(n)?n:(n[lang]||n.en)}));if(!all.length)return;const m=$('#modal');m.classList.add('welcome');
  // al massimo le ultime 8 novità (chi aggiorna da una versione vecchia vedeva un elenco lunghissimo); il resto è nel changelog
  const L=all.slice(0,8),more=all.length-L.length;
- $('#mbox').innerHTML=`<h3>Novità di RoomCurve ${esc(ver)}</h3><ul class="newsl">${L.map(x=>`<li>${x}</li>`).join('')}</ul>${more>0?`<p class="note">…e altre ${more} novità: <a href="#" data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/blob/main/CHANGELOG.md">elenco completo</a>.</p>`:''}<div class="row" style="justify-content:flex-end;margin-bottom:0"><button class="big" data-a="news-ok">Ho capito</button></div>`;m.hidden=false;
+ const labels={it:{title:'Novità di RoomCurve',more:'…e altre',items:'novità',full:'elenco completo',ok:'Ho capito'},en:{title:"What's new in RoomCurve",more:'…and',items:'more updates',full:'full changelog',ok:'Got it'},de:{title:'Neu in RoomCurve',more:'…und',items:'weitere Neuigkeiten',full:'vollständiges Änderungsprotokoll',ok:'Verstanden'}}[lang]||{title:"What's new in RoomCurve",more:'…and',items:'more updates',full:'full changelog',ok:'Got it'};
+ $('#mbox').innerHTML=`<h3>${labels.title} ${esc(ver)}</h3><ul class="newsl">${L.map(x=>`<li>${x}</li>`).join('')}</ul>${more>0?`<p class="note">${labels.more} ${more} ${labels.items}: <a href="#" data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/blob/main/CHANGELOG.md">${labels.full}</a>.</p>`:''}<div class="row" style="justify-content:flex-end;margin-bottom:0"><button class="big" data-a="news-ok">${labels.ok}</button></div>`;m.hidden=false;
  setTimeout(()=>{const b=$('#mbox [data-a="news-ok"]');if(b)b.focus()},50)}
 // Esc chiude la finestra delle novità
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=$('#modal');const b=m&&!m.hidden&&m.querySelector('[data-a="news-ok"]');if(b)b.click()});
