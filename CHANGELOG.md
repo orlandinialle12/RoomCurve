@@ -3,6 +3,12 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.8.0 — 2026-12-11
+- Added a complete German interface. German can be selected in the Windows
+  installer or changed later in Options; the installer selection is remembered.
+- Translated the tray menu, native dialogs, phone remote, and VB-CABLE setup
+  messages.
+
 ## 3.7.9 — 2026-12-09
 - Active bass (other speakers help the sub): the sub level was wrongly lowered by
   about 20 dB, because the sub + speakers sum was computed on a different scale than

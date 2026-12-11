@@ -319,7 +319,7 @@ function chkText(x){const k=x.k,v=x.v;switch(x.code){
 function chkArt(ph){const L=A.chList(),pos={0:[-100,40],1:[100,40],2:[0,32],3:[52,40],4:[-160,170],5:[160,170],6:[-80,240],7:[80,240]};
  const spk=L.map(k=>{const [x,y]=pos[k];return`<g><rect x="${x-18}" y="${y-14}" width="36" height="28" rx="5" class="cab"/><text x="${x}" y="${y+5}">${A.LBL[k]}</text></g>`}).join('');
  const mx=ph===1?-44:0;
- return`<svg viewBox="-200 -22 400 290" class="chkart" role="img" aria-label="Stanza vista dall'alto"><text x="0" y="-8" class="lab">schermo</text><rect x="-130" y="0" width="260" height="8" rx="3" class="scr"/>${spk}
+ return`<svg viewBox="-200 -22 400 290" class="chkart" role="img" aria-label="Stanza vista dall'alto"><text x="0" y="-8" class="lab">${(window.RC_tr||(s=>s))('schermo')}</text><rect x="-130" y="0" width="260" height="8" rx="3" class="scr"/>${spk}
   <rect x="-30" y="120" width="60" height="54" rx="10" class="seat"/><text x="0" y="194" class="lab">il tuo posto</text>
   ${ph===1?`<circle cx="0" cy="138" r="9" class="ghost"/><path d="M-12 138H${mx+14}" class="arr"/><path d="M${mx+21} 131l-8 7 8 7" class="arr"/><text x="${mx/2-4}" y="122" class="lab b">40 cm</text>`:''}
   <circle cx="${mx}" cy="138" r="10" class="mic"/></svg>`}
@@ -838,8 +838,8 @@ function sumHtml(s,meta,live){if(!s)return'';const f=v=>(Math.round(v*10)/10).to
  if(s.voiceBefore!=null&&s.voiceAfter!=null&&s.voiceBefore-s.voiceAfter>=0.3)L.push(`Voce più chiara: scostamento da ±${f(s.voiceBefore)} a <b>±${f(s.voiceAfter)} dB</b> tra 300 Hz e 4 kHz`);
  L.push(`<b>${s.n} canali allineati</b>: livelli pareggiati e ritardi compensati (fino a ${f(s.maxDelay)} ms)`);
  const col=s.scoreAfter>=80?'var(--ok)':s.scoreAfter>=60?'var(--cue)':'var(--red)';
- return`<div class="sumbox"><div class="score" style="border-color:${col}">${s.scoreAfter}<small>su 100</small></div><h4>Voto della stanza: da ${s.scoreBefore} a ${s.scoreAfter} su 100${meta&&meta.date?` <small class="note">· ${esc(new Date(meta.date).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT'))}</small>`:''}</h4><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul>
-  <div class="sumver">${meta&&meta.measured?`<span>Voto misurato con il microfono: <b>${meta.measured.score}</b> su 100 <small class="note">· ${esc(new Date(meta.measured.date).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT'))}</small></span>`:'<span class="note">Il voto qui sopra è calcolato. Dopo il salvataggio verificalo con il microfono.</span>'}<button class="sm" data-${live?'c':'a'}="${live?'verify':'quick-verify'}">Verifica con il microfono</button></div></div>`}
+ return`<div class="sumbox"><div class="score" style="border-color:${col}">${s.scoreAfter}<small>su 100</small></div><h4>Voto della stanza: da ${s.scoreBefore} a ${s.scoreAfter} su 100${meta&&meta.date?` <small class="note">· ${esc(new Date(meta.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}</small>`:''}</h4><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul>
+  <div class="sumver">${meta&&meta.measured?`<span>Voto misurato con il microfono: <b>${meta.measured.score}</b> su 100 <small class="note">· ${esc(new Date(meta.measured.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}</small></span>`:'<span class="note">Il voto qui sopra è calcolato. Dopo il salvataggio verificalo con il microfono.</span>'}<button class="sm" data-${live?'c':'a'}="${live?'verify':'quick-verify'}">Verifica con il microfono</button></div></div>`}
 window.__sumHtml=sumHtml;
 const gKey=()=>C().same&&selG!=='sub'?'fr':selG;
 /* ---------- tutte le casse insieme (come "All SPL" di REW) ---------- */
@@ -930,7 +930,7 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
   <div class="row"><button data-c="ab" class="${A.D.dsp.on?'':'warn'}">${A.D.dsp.on?'Ascolta senza correzione':'Correzione spenta · riaccendi'}</button></div></div>
  <div class="panel adv"><h3>Progetto</h3><p class="note" style="margin-top:0">Il progetto contiene misure, curve, tende e impostazioni: puoi riaprirlo e rifare i filtri senza rimisurare.</p>
   <div class="row"><button data-c="psave">Salva progetto</button><button data-c="pload">Apri progetto</button></div>
-  <p class="note">${measured().length} punti misurati · ${esc(ARR[arrBase(M.arr||c.arr)]?.name||'')} · ${M.date?new Date(M.date).toLocaleString('it-IT'):''}</p>
+  <p class="note">${measured().length} punti misurati · ${esc(ARR[arrBase(M.arr||c.arr)]?.name||'')} · ${M.date?new Date(M.date).toLocaleString({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'):''}</p>
   <p class="note">Dopo il salvataggio lo slot diventa un preset nella pagina DSP: lì puoi ritoccare livelli, ritardi ed EQ a mano.</p></div>
  ${histPanel()}${bkPanel()}
  <div class="panel adv"><h3>Filtri per altri programmi</h3><p class="note" style="margin-top:0">Esporta la calibrazione per usarla senza il motore di RoomCurve: FIR in WAV (JRiver, Roon, HQPlayer, convoluzione), Equalizer APO, CamillaDSP, filtri PEQ nel formato di REW, biquad per miniDSP e la tabella di livelli e ritardi.</p>
@@ -939,14 +939,14 @@ function vEsp(){const c=C();if(!M||!measured().length)return'<div class="panel">
 /* ---------- storico dei voti e versioni precedenti ---------- */
 function histPanel(){const H=(A.D.history||[]).slice(-20);if(!H.length)return'';const W=520,Hh=150,x=i=>30+i*(W-50)/Math.max(1,H.length-1),y=v=>Hh-22-(v/100)*(Hh-40);
  const ln=k=>{const P=H.map((h,i)=>h.kind===k?[x(i),y(h.score)]:null).filter(Boolean);return P.length>1?`<polyline points="${P.map(p=>p.join(',')).join(' ')}" class="l-${k}"/>`:''};
- const df=d=>new Date(d).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT',{day:'2-digit',month:'2-digit'});
+ const df=d=>new Date(d).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'),{day:'2-digit',month:'2-digit'});
  return`<div class="panel"><h3>Storico dei voti</h3><svg viewBox="0 0 ${W} ${Hh}" class="hist" role="img" aria-label="Voti nel tempo">${[0,50,100].map(v=>`<line x1="28" x2="${W-14}" y1="${y(v)}" y2="${y(v)}"/><text x="22" y="${y(v)+4}" class="ax">${v}</text>`).join('')}${ln('cal')}${ln('ver')}
   ${H.map((h,i)=>`<circle cx="${x(i)}" cy="${y(h.score)}" r="5" class="d-${h.kind}"><title>${esc(df(h.date))} · ${h.score}</title></circle>`).join('')}${H.map((h,i)=>i%Math.ceil(H.length/6)===0?`<text x="${x(i)}" y="${Hh-6}" class="ax" text-anchor="middle">${esc(df(h.date))}</text>`:'').join('')}</svg>
   <div class="leg"><span><i class="sw" style="background:var(--ok)"></i> calcolato al salvataggio</span><span><i class="sw" style="background:var(--blue)"></i> misurato con il microfono</span></div>
   <p class="note">Rifai la verifica ogni tanto, o dopo aver spostato qualcosa: se il voto misurato scende molto, conviene ricalibrare.</p></div>`}
 function bkPanel(){const B=A.D.backups||[];if(!B.length)return'';
  return`<div class="panel"><h3>Versioni precedenti</h3><p class="note" style="margin-top:0">Ogni volta che sovrascrivi uno slot, RoomCurve tiene una copia della versione di prima (le ultime 10).</p>
-  ${B.map((b,i)=>`<div class="slotrow"><b>Slot ${(b.slot||0)+1}</b><span>${esc(b.name)}<small>${esc(new Date(b.date).toLocaleString(window.RC_LANG==='en'?'en-GB':'it-IT'))}${b.score!=null?' · voto '+b.score:''}</small></span><button data-c="bkrest" data-i="${i}">Ripristina</button></div>`).join('')}</div>`}
+  ${B.map((b,i)=>`<div class="slotrow"><b>Slot ${(b.slot||0)+1}</b><span>${esc(b.name)}<small>${esc(new Date(b.date).toLocaleString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}${b.score!=null?' · voto '+b.score:''}</small></span><button data-c="bkrest" data-i="${i}">Ripristina</button></div>`).join('')}</div>`}
 
 /* ---------- volume di riferimento come al cinema: rumore rosa a −20 dBFS su ogni canale = 85 dB SPL (manopola 7.0) ---------- */
 let REF={busy:false,msg:'',meter:null};
@@ -972,7 +972,7 @@ async function refMeterOk(){const v=parseFloat(($('#refSpl')||{}).value);if(!(v>
  const sens=rmsNow-v+94;C().mics[0].sensUser=Math.round(sens*100)/100;const rms=REF.meter.rms;A.E.plain=false;await A.applyDSP();A.applyVol();refDone(rms,sens);paintRef(true)}
 function refHtml(){const D=A.D,r=D.ref,f=v=>(v>0?'+':'')+v.toFixed(1);
  return`<p class="note" style="margin-top:0">Nei cinema il riferimento è 85 dB per canale con rumore rosa a −20 dBFS: è il <b>7.0</b> della manopola dei processori Dolby. Con la taratura il volume di RoomCurve si legge anche così, e sai quando senti un film al livello in cui è stato mixato.</p>
-  ${r?`<p>Tarato il ${esc(new Date(r.date).toLocaleDateString(window.RC_LANG==='en'?'en-GB':'it-IT'))}: <b>7.0 = ${f(r.vol)} dB</b>. Livelli misurati al riferimento: ${Object.entries(r.spl).map(([k,v])=>`${A.LBL[k]} ${(v+r.vol).toFixed(1)}`).join(' · ')} dB.</p>
+  ${r?`<p>Tarato il ${esc(new Date(r.date).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}: <b>7.0 = ${f(r.vol)} dB</b>. Livelli misurati al riferimento: ${Object.entries(r.spl).map(([k,v])=>`${A.LBL[k]} ${(v+r.vol).toFixed(1)}`).join(' · ')} dB.</p>
   <div class="row"><button data-r="go">Vai al 7.0</button><button data-r="cal"${REF.busy?' disabled':''}>Rifai la taratura</button></div>
   <label class="chk"><input type="checkbox" id="sFader"${D.showFader!==false?' checked':''}> Mostra il volume come manopola cinema</label>
   <p class="note">In casa molti preferiscono tra 5.5 e 6.0 (da 5 a 3,3 dB sotto il riferimento): il cinema è grande, la stanza no.</p>`
@@ -1072,7 +1072,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-c]')
    const hs=[cv1,cv2].filter(Boolean).map(c=>Math.round(c.height*(W-pad*2)/c.width));const H=210+hs.reduce((a,b)=>a+b+30,0);
    const o=document.createElement('canvas');o.width=W;o.height=H;const g=o.getContext('2d');g.fillStyle='#15181d';g.fillRect(0,0,W,H);
    g.fillStyle='#f3f4f6';g.font='600 34px system-ui';g.fillText('RoomCurve · risultato della calibrazione',pad,62);
-   g.font='20px system-ui';g.fillStyle='#98a2ae';g.fillText(new Date().toLocaleString('it-IT')+' · '+A.D.dsp.layout+' · '+measured().length+' punti · '+(MODES[c.mode]||c.mode).split(' (')[0]+' · curva '+(CAL.TARGETS[c.groups.fr.base]||{name:'a mano'}).name.split(' (')[0],pad,98);
+   g.font='20px system-ui';g.fillStyle='#98a2ae';g.fillText(new Date().toLocaleString({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')+' · '+A.D.dsp.layout+' · '+measured().length+' punti · '+(MODES[c.mode]||c.mode).split(' (')[0]+' · curva '+(CAL.TARGETS[c.groups.fr.base]||{name:'a mano'}).name.split(' (')[0],pad,98);
    g.font='600 30px system-ui';g.fillStyle='#3ccf91';const cp=A.curPreset(),mm=cp.calib&&cp.calib.measured;g.fillText('Voto della stanza: '+S.scoreBefore+' → '+S.scoreAfter+' su 100 (calcolato)'+(mm?' · '+mm.score+' misurato':''),pad,142);
    let y=170;[cv1,cv2].filter(Boolean).forEach((c,i)=>{g.drawImage(c,pad,y,W-pad*2,hs[i]);y+=hs[i]+30});
    // firma in basso a destra: chi vede il grafico su un forum sa da dove viene

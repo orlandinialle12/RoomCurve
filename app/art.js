@@ -66,8 +66,9 @@
   function ptName(p) {
     if (!p) return '';
     const [x, y, z, meta] = p, a = [];
-    if (meta) return window.RC_LANG === 'en' ? `Row ${meta.r} · seat ${meta.s}` : `Fila ${meta.r} · posto ${meta.s}`;
+    if (meta) return window.RC_LANG === 'en' ? `Row ${meta.r} · seat ${meta.s}` : window.RC_LANG === 'de' ? `Reihe ${meta.r} · Platz ${meta.s}` : `Fila ${meta.r} · posto ${meta.s}`;
     if (window.RC_LANG === 'en') { if (!x && !y && !z) return 'Centre (main seat)'; const b = [y < 0 ? 'Front' : y > 0 ? 'Back' : 'Centre']; if (z) b.push(z > 0 ? 'high' : 'low'); if (x) b.push((Math.abs(x) >= 0.75 ? 'far ' : '') + (x < 0 ? 'left' : 'right')); return b.join(' '); }
+    if (window.RC_LANG === 'de') { if (!x && !y && !z) return 'Mitte (Hauptplatz)'; const b = [y < 0 ? 'Vorne' : y > 0 ? 'Hinten' : 'Mitte']; if (z) b.push(z > 0 ? 'oben' : 'unten'); if (x) b.push((Math.abs(x) >= 0.75 ? 'weit ' : '') + (x < 0 ? 'links' : 'rechts')); return b.join(' '); }
     if (!x && !y && !z) return 'Centro (posto principale)';
     a.push(y < 0 ? 'Davanti' : y > 0 ? 'Dietro' : 'Al centro');
     if (z) a.push(z > 0 ? 'in alto' : 'in basso');
@@ -85,7 +86,7 @@
     const P2 = pts.map(p => [X(p[0] + xm), Y(p[1] + ym)]), r = Math.max(9, Math.min(15, S * 0.32));
     const dots = pts.map((p, i) => { const [cx, cy] = P2[i], cur = o.cur != null && i >= o.cur && i < o.cur + (o.nm || 1), ok = (o.done || []).includes(i), sel = o.sel === i;
       return `<g class="pt${ok ? ' ok' : ''}${cur ? ' cur' : ''}${sel ? ' sel' : ''}${i === 0 ? ' ref' : ''}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(p)}</title><circle cx="${cx}" cy="${cy}" r="${r}"/><text x="${cx}" y="${cy + r * 0.3}" style="font-size:${(r * 0.95).toFixed(0)}px">${ok ? '✓' : i + 1}</text></g>`; }).join('');
-    const sw2 = q.wid * 0.8, scr = `<rect x="${X(-sw2 / 2)}" y="${Y(0.15)}" width="${X(sw2)}" height="${Math.max(4, S * 0.12)}" class="scr"/><text class="sl" x="0" y="${Y(0.15) + Math.max(4, S * 0.12) + 16}">${window.RC_LANG === 'en' ? 'SCREEN' : 'SCHERMO'}</text>`;
+    const sw2 = q.wid * 0.8, scr = `<rect x="${X(-sw2 / 2)}" y="${Y(0.15)}" width="${X(sw2)}" height="${Math.max(4, S * 0.12)}" class="scr"/><text class="sl" x="0" y="${Y(0.15) + Math.max(4, S * 0.12) + 16}">${window.RC_LANG === 'en' ? 'SCREEN' : window.RC_LANG === 'de' ? 'LEINWAND' : 'SCHERMO'}</text>`;
     const x0 = X(-q.wid / 2) - 10, w = X(q.wid) + 20, h = Y(q.len) + 20;
     return `<svg viewBox="${x0} -10 ${w} ${h}" class="seat3d cplan" role="img" aria-label="Pianta della sala vista dall'alto con i punti di misura">
       <rect x="${X(-q.wid / 2)}" y="0" width="${X(q.wid)}" height="${Y(q.len)}" class="room"/>${scr}<line x1="0" y1="${Y(0.6)}" x2="0" y2="${Y(q.len)}" class="cl"/><rect x="${X(-g.xMax)}" y="${Y(g.yMin - 0.3)}" width="${X(2 * g.xMax)}" height="${Y(g.yMax - g.yMin + 0.6)}" class="zone"/>${seats}${rowsLab}${dots}</svg>`;
@@ -176,7 +177,7 @@
     const gs = g ? 1 : 0.5, grid = []; for (let x = Math.ceil(ex[0] / gs) * gs; x <= ex[1]; x += gs) { const a = pr(x, ey[0], FZ), b2 = pr(x, ey[1], FZ); grid.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b2[0]}" y2="${b2[1]}"/>`); } for (let y = Math.ceil(ey[0] / gs) * gs; y <= ey[1]; y += gs) { const a = pr(ex[0], y, FZ), b2 = pr(ex[1], y, FZ); grid.push(`<line x1="${a[0]}" y1="${a[1]}" x2="${b2[0]}" y2="${b2[1]}"/>`); }
     const fy = ey[0], a1 = pr(0, fy + 0.45, -1.15), a2 = pr(0, fy + 0.05, -1.15), al = pr(-0.12, fy + 0.2, -1.15), ar = pr(0.12, fy + 0.2, -1.15), lab = pr(0, fy - 0.12, -1.15);
     const sb = g && bxs.find(q => q.c === 's'), sc = sb && pr(0, sb.y0, (sb.z0 + sb.z1) / 2);
-    const scr = g ? (sc ? `<text class="scrl" x="${sc[0].toFixed(1)}" y="${(sc[1] + 8).toFixed(1)}">${window.RC_LANG === 'en' ? 'SCREEN' : 'SCHERMO'}</text>` : '') : `<g class="toscr"><line x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}"/><polyline points="${al[0]},${al[1]} ${a2[0]},${a2[1]} ${ar[0]},${ar[1]}"/><text x="${lab[0]}" y="${lab[1] + 4}">schermo</text></g>`;
+    const scr = g ? (sc ? `<text class="scrl" x="${sc[0].toFixed(1)}" y="${(sc[1] + 8).toFixed(1)}">${window.RC_LANG === 'en' ? 'SCREEN' : window.RC_LANG === 'de' ? 'LEINWAND' : 'SCHERMO'}</text>` : '') : `<g class="toscr"><line x1="${a1[0]}" y1="${a1[1]}" x2="${a2[0]}" y2="${a2[1]}"/><polyline points="${al[0]},${al[1]} ${a2[0]},${a2[1]} ${ar[0]},${ar[1]}"/><text x="${lab[0]}" y="${lab[1] + 4}">${(window.RC_tr||(s=>s))('schermo')}</text></g>`;
     // gabbia e punti
     const P2 = pts.map(p => pr(...p));
     let cage = ''; if (!g) for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const a = pts[i], bb = pts[j], df = [0, 1, 2].filter(k => Math.abs(a[k] - bb[k]) > 1e-6); if (df.length !== 1) continue; const k = df[0], lo = Math.min(a[k], bb[k]), hi = Math.max(a[k], bb[k]); if (hi - lo > 0.95) continue; if (pts.some((c2, m) => m !== i && m !== j && [0, 1, 2].every(q => q === k ? c2[q] > lo + 1e-6 && c2[q] < hi - 1e-6 : Math.abs(c2[q] - a[q]) < 1e-6))) continue; cage += `<line x1="${P2[i][0]}" y1="${P2[i][1]}" x2="${P2[j][0]}" y2="${P2[j][1]}"/>`; }
