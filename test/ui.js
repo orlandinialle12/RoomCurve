@@ -78,14 +78,53 @@ function serve(meas) {
     const en = await open('en');
     const txt = await en.pg.evaluate(() => document.body.innerText);
     ok(/Upmix to 5\.1/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti');
+    ok(await en.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Before: signal passed through (DSP off)', 'il messaggio di bypass è tradotto in inglese');
     ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
     await en.pg.close();
     const de = await open('de');
     const deText = await de.pg.evaluate(() => document.body.innerText);
     ok(/Auf 5\.1 hochmischen/.test(deText), 'in tedesco i pulsanti dello stereo sono tradotti');
+    ok(await de.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Vorher: Audiosignal im Bypass (DSP aus)', 'il messaggio di bypass è tradotto in tedesco');
+    ok(!/Ich sehe die virtuelles Audiogerät/.test(deText), 'il messaggio VB-CABLE ha una formulazione tedesca corretta');
     ok(await de.pg.evaluate(() => window.RC_tr('schermo')) === 'Leinwand', 'in tedesco «schermo» viene tradotto come «Leinwand»');
     ok(de.errs.length === 0, 'nessun errore in tedesco: ' + de.errs.slice(0, 2).join(' | '));
     await de.pg.close();
+  }
+
+  console.log('1b) Geometrie ohne Mikrofon auf Deutsch');
+  {
+    const { pg, errs } = await open('de');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
+    const entry = await pg.locator('[data-c="step"][data-s="geo"]').innerText();
+    ok(entry.includes('Ohne Mikrofon') && !/Senza microfono|dalla pianta/.test(entry), 'Auswahl «Ohne Mikrofon» ist übersetzt');
+    await pg.locator('[data-c="step"][data-s="geo"]').click(); await pg.waitForTimeout(500);
+    const text = await pg.locator('#calView').innerText();
+    ok(text.includes('Raumplan') && text.includes('Abstände und Verzögerungen') && text.includes('Raumvolumen:'), 'Geometrieseite ist auf Deutsch');
+    ok(!/Pianta della stanza|Distanze e ritardi|Sono le risonanze teoriche|Volume della stanza|Salva e attiva/.test(text), 'keine italienischen Texte in der Geometrieseite');
+    const fullText = await pg.locator('body').innerText();
+    ok(!/Passo 2 di 3|Metti le misure della stanza|Senza microfono/.test(fullText), 'Anleitungstexte sind ebenfalls auf Deutsch');
+    const untranslated = await pg.evaluate(() => [
+      'Sono le risonanze teoriche tra le pareti (f = c / 2 × dimensione). Non ce ne sono due quasi uguali: buona proporzione della stanza. Il sub in un angolo dà più bassi ma eccita tutte le risonanze; a un quarto della larghezza dalla parete ne attenua alcune. Con un microfono le corregge la calibrazione completa.',
+      'L: in quella direzione la parete è a 5 m. Spostala sulla pianta o allarga la stanza.',
+      'Il microfono non sente il rumore rosa (solo +5.0 dB rispetto al silenzio): la cassa non suona. Controlla collegamenti, volume dell\'amplificatore e che la correzione sia avviata (percorso DSP). Le barre grigie sono solo il rumore della stanza.',
+      'il microfono non sente il rumore rosa (L)',
+      'testo troppo lungo per il QR'
+    ].filter(s => window.RC_tr(s) === s));
+    ok(untranslated.length === 0, 'le note dinamiche e gli errori non restano in italiano: ' + untranslated.join(' | '));
+    ok(errs.length === 0, 'keine Browserfehler: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('1c) Geometria senza microfono in inglese');
+  {
+    const { pg, errs } = await open('en');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
+    await pg.locator('[data-c="step"][data-s="geo"]').click(); await pg.waitForTimeout(500);
+    const text = await pg.locator('#calView').innerText();
+    ok(text.includes('Room plan') && text.includes('Distances and delays') && text.includes('Room volume:'), 'geometry page is in English');
+    ok(!/Pianta della stanza|Distanze e ritardi|Volume della stanza/.test(text), 'no Italian text on the geometry page');
+    ok(errs.length === 0, 'no browser errors: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
   }
 
   console.log('2) Contenuti stereo e profili (bug 3.6.8: il profilo Musica spegneva la conversione in 5.1)');
@@ -289,6 +328,33 @@ function serve(meas) {
       return document.getElementById('mbox').innerText;
     });
     ok(text.includes(expected), 'novità 3.8.1 tradotte in ' + lang);
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('5i) Novità della 3.8.2 tradotte in italiano, inglese e tedesco');
+  for (const [lang, expected] of [['it', 'DSP attivo e spento ora si distinguono davvero'], ['en', 'DSP on/off now works as expected'], ['de', 'DSP-Ein/Aus arbeitet jetzt wie erwartet']]) {
+    const { pg, errs } = await open(lang);
+    const text = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      window.__app.news('3.8.2', '3.8.1'); await w(300);
+      return document.getElementById('mbox').innerText;
+    });
+    ok(text.includes(expected), 'novità 3.8.2 tradotte in ' + lang);
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('5j) DSP spento = bypass reale');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { window.__app.curPreset().ch[0].peq = [{ on: true, type: 'peaking', f: 100, g: -6, q: 1 }]; });
+    await pg.locator('#bDsp').click(); await settle(pg);
+    const off = await lastCfg(pg);
+    await pg.locator('#bDsp').click(); await settle(pg);
+    const active = await lastCfg(pg);
+    ok(off.Bypass === true, 'il pulsante DSP in alto invia il bypass quando è spento');
+    ok(active.Bypass === false && active.Ch[0].Peq.length === 1, 'il pulsante DSP in alto applica i filtri quando è acceso');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }
