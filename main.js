@@ -21,13 +21,14 @@ function log(line) {
 /* ---------- lingua: scelta nell'installazione (registro), poi dalle Opzioni ---------- */
 const langFile = () => path.join(userDir(), 'lingua.txt');
 function readLang() {
-  try { const l = fs.readFileSync(langFile(), 'utf8').trim(); if (l === 'it' || l === 'en') return l; } catch (e) {}
+  try { const l = fs.readFileSync(langFile(), 'utf8').trim(); if (l === 'it' || l === 'en' || l === 'de') return l; } catch (e) {}
   if (IS_WIN) try { const out = require('child_process').execSync('reg query "HKCU\\Software\\RoomCurve" /v Language', { windowsHide: true }).toString();
-    const m = out.match(/Language\s+REG_\w+\s+(\S+)/); if (m) return m[1].trim() === '1040' ? 'it' : 'en'; } catch (e) {}
-  return /^it/i.test(app.getLocale() || '') ? 'it' : 'en';
+    const m = out.match(/Language\s+REG_\w+\s+(\S+)/); if (m) { const c = m[1].trim(); return c === '1040' ? 'it' : c === '1031' ? 'de' : 'en'; } } catch (e) {}
+  const loc = app.getLocale() || '';
+  return /^it/i.test(loc) ? 'it' : /^de/i.test(loc) ? 'de' : 'en';
 }
 let LANG = 'it';
-const T = (it, en) => LANG === 'en' ? en : it;
+const T = (it, en, de) => LANG === 'en' ? en : LANG === 'de' ? (de || en) : it;
 /* ---------- motore audio nativo ---------- */
 function enginePath() {
   const c = [path.join(process.resourcesPath || '', 'engine', 'RoomCurveEngine.exe'),
@@ -38,7 +39,7 @@ function enginePath() {
 function startEngine() {
   if (!IS_WIN) return;   // su Linux e macOS il suono lo elabora CamillaDSP
   const exe = enginePath();
-  if (!exe) { send('engine', { ev: 'error', msg: T('Motore audio non trovato (RoomCurveEngine.exe)', 'Audio engine not found (RoomCurveEngine.exe)') }); return; }
+  if (!exe) { send('engine', { ev: 'error', msg: T('Motore audio non trovato (RoomCurveEngine.exe)', 'Audio engine not found (RoomCurveEngine.exe)', 'Audio-Engine nicht gefunden (RoomCurveEngine.exe)') }); return; }
   eng = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
   engBuf = '';
   eng.stdout.on('data', d => {
@@ -71,7 +72,7 @@ function createWindow() {
   win.on('close', e => {
     if (quitting) return;
     e.preventDefault(); win.hide();
-    if (tray && !app.__notified) { app.__notified = true; tray.displayBalloon && tray.displayBalloon({ title: 'RoomCurve', content: T('La correzione audio resta attiva qui. Clic sull\'icona per riaprire.', 'The audio correction keeps running here. Click the icon to reopen.') }); }
+    if (tray && !app.__notified) { app.__notified = true; tray.displayBalloon && tray.displayBalloon({ title: 'RoomCurve', content: T('La correzione audio resta attiva qui. Clic sull\'icona per riaprire.', 'The audio correction keeps running here. Click the icon to reopen.', 'Die Audiokorrektur läuft hier weiter. Klick auf das Symbol zum erneuten Öffnen.') }); }
   });
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F12' && i.control) win.webContents.toggleDevTools(); });
   win.webContents.on('console-message', (e, level, msg) => { if (level >= 3) log('[console] ' + msg); });
@@ -83,15 +84,15 @@ let trayState = { profile: 'film', dspOn: true };
 ipcMain.on('set-tray', (e, st) => { if (st && typeof st === 'object') { trayState = { profile: String(st.profile || 'film'), dspOn: st.dspOn !== false }; trayMenu(); } });
 function trayMenu() {
   if (!tray) return;
-  const prof = (k, it, en) => ({ label: T(it, en), type: 'radio', checked: trayState.profile === k, click: () => send('tray', 'profile:' + k) });
+  const prof = (k, it, en, de) => ({ label: T(it, en, de), type: 'radio', checked: trayState.profile === k, click: () => send('tray', 'profile:' + k) });
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: T('Apri RoomCurve', 'Open RoomCurve'), click: () => { win.show(); win.focus(); } },
+    { label: T('Apri RoomCurve', 'Open RoomCurve', 'RoomCurve öffnen'), click: () => { win.show(); win.focus(); } },
     { type: 'separator' },
-    prof('film', 'Film', 'Movies'), prof('music', 'Musica', 'Music'), prof('night', 'Notte (volume basso)', 'Night (low volume)'),
+    prof('film', 'Film', 'Movies', 'Filme'), prof('music', 'Musica', 'Music', 'Musik'), prof('night', 'Notte (volume basso)', 'Night (low volume)', 'Nacht (geringe Lautstärke)'),
     { type: 'separator' },
-    { label: T('Senza correzione (Prima)', 'Without correction (Before)'), type: 'checkbox', checked: !trayState.dspOn, click: () => send('tray', 'toggle-dsp') },
+    { label: T('Senza correzione (Prima)', 'Without correction (Before)', 'Ohne Korrektur (Vorher)'), type: 'checkbox', checked: !trayState.dspOn, click: () => send('tray', 'toggle-dsp') },
     { type: 'separator' },
-    { label: T('Esci (ferma la correzione)', 'Exit (stops the correction)'), click: () => { quitting = true; app.quit(); } }
+    { label: T('Esci (ferma la correzione)', 'Exit (stops the correction)', 'Beenden (stoppt die Korrektur)'), click: () => { quitting = true; app.quit(); } }
   ]));
 }
 function createTray() {
@@ -124,7 +125,7 @@ function rewHttp(method, pth, body) {
       const ch = []; r.on('data', c => ch.push(c)); r.on('end', () => { const t = Buffer.concat(ch).toString('utf8'); let j = null; try { j = JSON.parse(t); } catch (e) {} res({ ok: r.statusCode >= 200 && r.statusCode < 300, status: r.statusCode, json: j, msg: r.statusCode >= 300 ? (j && (j.message || j.error) || t.slice(0, 200)) : '' }); });
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', err => res({ ok: false, status: 0, msg: T("REW non risponde: apri REW e attiva l'API (Preferenze > API > Start server)", 'REW does not answer: open REW and start the API (Preferences > API > Start server)') + ' [' + err.code + ']' }));
+    req.on('error', err => res({ ok: false, status: 0, msg: T("REW non risponde: apri REW e attiva l'API (Preferenze > API > Start server)", 'REW does not answer: open REW and start the API (Preferences > API > Start server)', 'REW antwortet nicht: öffne REW und starte die API (Preferences > API > Start server)') + ' [' + err.code + ']' }));
     if (data) req.write(data); req.end();
   });
 }
@@ -147,7 +148,7 @@ ipcMain.handle('open-wavs', async () => {
   return r.filePaths.slice(0, 64).map(p => ({ name: path.basename(p), b64: fs.readFileSync(p).toString('base64') }));
 });
 ipcMain.handle('save-bundle', async (e, b) => {
-  const r = await dialog.showOpenDialog(win, { title: T('Scegli dove salvare i filtri', 'Choose where to save the filters'), properties: ['openDirectory', 'createDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: T('Scegli dove salvare i filtri', 'Choose where to save the filters', 'Wähle, wo die Filter gespeichert werden'), properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return null;
   let dir = path.join(r.filePaths[0], String(b.folder || 'RoomCurve').replace(/[<>:"/\\|?*]/g, '-')), i = 2;
   while (fs.existsSync(dir)) dir = path.join(r.filePaths[0], String(b.folder).replace(/[<>:"/\\|?*]/g, '-') + ' (' + (i++) + ')');
@@ -161,7 +162,7 @@ ipcMain.handle('save-bundle', async (e, b) => {
 });
 
 ipcMain.on('get-lang', e => { e.returnValue = LANG; });
-ipcMain.on('set-lang', (e, l) => { if (l !== 'it' && l !== 'en') return; LANG = l; try { fs.mkdirSync(userDir(), { recursive: true }); fs.writeFileSync(langFile(), l); } catch (err) {} trayMenu(); });
+ipcMain.on('set-lang', (e, l) => { if (l !== 'it' && l !== 'en' && l !== 'de') return; LANG = l; try { fs.mkdirSync(userDir(), { recursive: true }); fs.writeFileSync(langFile(), l); } catch (err) {} trayMenu(); });
 ipcMain.handle('engine-cmd', (e, o) => engineCmd(o));
 // impostazioni: se config.json manca o è rovinato si riprende l'ultima copia di sicurezza valida (cartella backup, una al giorno)
 ipcMain.handle('cfg-load', () => {
@@ -185,11 +186,11 @@ ipcMain.handle('cfg-restore', async () => {
   try {
     const bdir = path.join(userDir(), 'backup'); let list = [];
     try { list = fs.readdirSync(bdir).filter(f => /^config-\d{4}-\d\d-\d\d\.json$/.test(f)).sort().reverse().slice(0, 6); } catch (e) {}
-    if (!list.length) { await dialog.showMessageBox(win, { type: 'info', message: T('Non ci sono ancora copie di sicurezza.', 'There are no backups yet.') }); return false; }
+    if (!list.length) { await dialog.showMessageBox(win, { type: 'info', message: T('Non ci sono ancora copie di sicurezza.', 'There are no backups yet.', 'Es gibt noch keine Sicherungen.') }); return false; }
     const lab = f => { const d = f.slice(7, 17), st = fs.statSync(path.join(bdir, f)); return d + ' (' + Math.max(1, Math.round(st.size / 1024)) + ' KB)'; };
-    const r = await dialog.showMessageBox(win, { type: 'question', buttons: [...list.map(lab), T('Annulla', 'Cancel')], cancelId: list.length, title: 'RoomCurve',
-      message: T('Quale copia delle impostazioni vuoi ripristinare?', 'Which settings backup do you want to restore?'),
-      detail: T('Ogni giorno RoomCurve salva una copia di impostazioni, slot e calibrazioni. Quelle attuali vengono messe da parte prima (backup/config-prima-del-ripristino.json), poi il programma si riavvia.', 'Every day RoomCurve saves a copy of settings, slots and calibrations. The current ones are set aside first (backup/config-prima-del-ripristino.json), then the app restarts.') });
+    const r = await dialog.showMessageBox(win, { type: 'question', buttons: [...list.map(lab), T('Annulla', 'Cancel', 'Abbrechen')], cancelId: list.length, title: 'RoomCurve',
+      message: T('Quale copia delle impostazioni vuoi ripristinare?', 'Which settings backup do you want to restore?', 'Welche Sicherung der Einstellungen möchtest du wiederherstellen?'),
+      detail: T('Ogni giorno RoomCurve salva una copia di impostazioni, slot e calibrazioni. Quelle attuali vengono messe da parte prima (backup/config-prima-del-ripristino.json), poi il programma si riavvia.', 'Every day RoomCurve saves a copy of settings, slots and calibrations. The current ones are set aside first (backup/config-prima-del-ripristino.json), then the app restarts.', 'RoomCurve speichert jeden Tag eine Kopie von Einstellungen, Slots und Kalibrierungen. Die aktuellen werden vorher beiseitegelegt (backup/config-prima-del-ripristino.json), dann startet das Programm neu.') });
     if (r.response >= list.length) return false;
     const src = path.join(bdir, list[r.response]); JSON.parse(fs.readFileSync(src, 'utf8'));
     try { fs.copyFileSync(cfgFile(), path.join(bdir, 'config-prima-del-ripristino.json')); } catch (e) {}
@@ -210,7 +211,7 @@ ipcMain.handle('text-save', async (e, name, text) => {
   fs.writeFileSync(r.filePath, text); return r.filePath;
 });
 ipcMain.handle('text-open', async (e, exts) => {
-  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: T('Tutti i file', 'All files'), extensions: ['*'] }] });
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: T('Tutti i file', 'All files', 'Alle Dateien'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   try { return { name: path.basename(r.filePaths[0]), text: fs.readFileSync(r.filePaths[0], 'utf8') }; } catch (err) { return null; }
 });
@@ -283,7 +284,7 @@ ipcMain.handle('cam-start', (e, exe, port) => camStart(exe, port || 1234));
 ipcMain.handle('cam-stop', () => { camStop(); return true; });
 ipcMain.handle('cam-running', () => !!cam);
 ipcMain.handle('cam-pick', async () => {
-  const r = await dialog.showOpenDialog(win, { title: T('Dov\'è il programma camilladsp?', 'Where is the camilladsp program?'), properties: ['openFile'] });
+  const r = await dialog.showOpenDialog(win, { title: T('Dov\'è il programma camilladsp?', 'Where is the camilladsp program?', 'Wo ist das Programm camilladsp?'), properties: ['openFile'] });
   return r.canceled ? null : r.filePaths[0];
 });
 // scrive i FIR in file WAV che CamillaDSP legge; restituisce i percorsi completi
@@ -420,9 +421,9 @@ function lastUpdateFailed() {
 }
 async function offerManualUpdate(t) {
   try {
-    const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', buttons: [T('Installa adesso', 'Install now'), T('Più tardi', 'Later')], defaultId: 0, cancelId: 1,
-      title: 'RoomCurve', message: T('L\'aggiornamento automatico alla versione ' + t.version + ' non è riuscito.', 'The automatic update to version ' + t.version + ' did not work.'),
-      detail: T('RoomCurve si chiude e si apre l\'installazione normale: segui le sue finestre. Le tue impostazioni e calibrazioni restano.', 'The normal setup will open: follow its windows (if it asks to close RoomCurve, answer OK). Your settings and calibrations are kept.') });
+    const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : undefined, { type: 'warning', buttons: [T('Installa adesso', 'Install now', 'Jetzt installieren'), T('Più tardi', 'Later', 'Später')], defaultId: 0, cancelId: 1,
+      title: 'RoomCurve', message: T('L\'aggiornamento automatico alla versione ' + t.version + ' non è riuscito.', 'The automatic update to version ' + t.version + ' did not work.', 'Das automatische Update auf Version ' + t.version + ' ist fehlgeschlagen.'),
+      detail: T('RoomCurve si chiude e si apre l\'installazione normale: segui le sue finestre. Le tue impostazioni e calibrazioni restano.', 'The normal setup will open: follow its windows (if it asks to close RoomCurve, answer OK). Your settings and calibrations are kept.', 'Das normale Setup öffnet sich: folge seinen Fenstern (wenn es fragt, ob RoomCurve geschlossen werden soll, mit OK antworten). Deine Einstellungen und Kalibrierungen bleiben erhalten.') });
     if (r.response === 0) { log('[aggiornamento] apro l\'installazione normale (dopo aver chiuso RoomCurve)'); if (IS_WIN) { launchAfterQuit(t.file, []); quitAll(); } else shell.openPath(t.file); }
   } catch (e) { log('[aggiornamento] ' + e.message); }
 }

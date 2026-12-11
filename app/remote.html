@@ -27,12 +27,12 @@ input[type=range]{width:100%;accent-color:var(--acc);height:34px}
 <div class="err" id="err"></div>
 <script>
 const k=new URLSearchParams(location.search).get('k')||'';let S=null,busy=false,dragT=null;const $=id=>document.getElementById(id);
-const EN=/^en/i.test(navigator.language);const tx=(i,e)=>EN?e:i;
-$('lVol').textContent=tx('Volume','Volume');$('bMute').textContent=tx('Muto','Mute');$('bAB').textContent=tx('Prima / Dopo','Before / After');$('bSwap').textContent=tx('⇄ Confronta slot','⇄ Compare slots');$('lProf').textContent=tx('Profilo','Profile');$('lPre').textContent=tx('Preset / slot','Preset / slot');$('lLoud').textContent=tx('Volume basso più pieno','Fuller sound at low volume');
+const LG=(navigator.language||'').slice(0,2).toLowerCase(),EN=LG==='en',DE=LG==='de';const tx=(i,e,d)=>DE&&d?d:EN?e:i;if(DE)document.documentElement.lang='de';
+$('lVol').textContent=tx('Volume','Volume','Lautstärke');$('bMute').textContent=tx('Muto','Mute','Stumm');$('bAB').textContent=tx('Prima / Dopo','Before / After','Vorher / Nachher');$('bSwap').textContent=tx('⇄ Confronta slot','⇄ Compare slots','⇄ Slots vergleichen');$('lProf').textContent=tx('Profilo','Profile','Profil');$('lPre').textContent=tx('Preset / slot','Preset / slot','Preset / Slot');$('lLoud').textContent=tx('Volume basso più pieno','Fuller sound at low volume','Vollerer Klang bei geringer Lautstärke');
 async function api(c,v){try{const r=await fetch('/api?k='+encodeURIComponent(k)+(c?'&c='+encodeURIComponent(c)+'&v='+encodeURIComponent(v??''):''),{cache:'no-store'});
- if(!r.ok)throw new Error(r.status===403?tx('Codice sbagliato: riapri il link da RoomCurve','Wrong code: open the link from RoomCurve again'):'HTTP '+r.status);S=await r.json();$('err').textContent='';draw()}catch(e){$('err').textContent=e.message||tx('RoomCurve non risponde','RoomCurve is not responding')}}
+ if(!r.ok)throw new Error(r.status===403?tx('Codice sbagliato: riapri il link da RoomCurve','Wrong code: open the link from RoomCurve again','Falscher Code: öffne den Link aus RoomCurve erneut'):'HTTP '+r.status);S=await r.json();$('err').textContent='';draw()}catch(e){$('err').textContent=e.message||tx('RoomCurve non risponde','RoomCurve is not responding','RoomCurve antwortet nicht')}}
 function draw(){if(!S||!S.v)return;$('vol').textContent=(S.vol>0?'+':'')+S.vol.toFixed(1);if(!dragT&&document.activeElement!==$('vr'))$('vr').value=S.vol;
- $('st').textContent=S.running?(S.dspOn?tx('correzione attiva','correction on'):tx('Prima (senza EQ)','Before (no EQ)')):tx('motore fermo','engine stopped');
+ $('st').textContent=S.running?(S.dspOn?tx('correzione attiva','correction on','Korrektur an'):tx('Prima (senza EQ)','Before (no EQ)','Vorher (ohne EQ)')):tx('motore fermo','engine stopped','Engine gestoppt');
  $('bMute').classList.toggle('on',!!S.mute);$('vr').max=S.volMax!=null?S.volMax:12;$('bSwap').disabled=!S.canSwap;$('bAB').classList.toggle('on',!S.dspOn);$('loud').checked=!!S.loud;
  $('prof').innerHTML=S.profiles.map(([id,n])=>`<button data-c="prof" data-v="${id}" class="${id===S.profile?'on':''}">${n}</button>`).join('');
  $('pre').innerHTML=S.presets.map(([id,n])=>`<button data-c="preset" data-v="${id}" class="${id===S.preset?'on':''}">${n.replace(/[<>&]/g,'')}</button>`).join('')}

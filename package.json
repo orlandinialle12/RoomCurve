@@ -70,7 +70,8 @@
       "displayLanguageSelector": true,
       "installerLanguages": [
         "it_IT",
-        "en_US"
+        "en_US",
+        "de_DE"
       ],
       "language": "1040"
     },

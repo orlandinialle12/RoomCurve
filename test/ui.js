@@ -69,7 +69,7 @@ function serve(meas) {
   const lastVol = pg => pg.evaluate(() => { const c = window.__cmds.filter(x => x.cmd === 'volume').pop(); return c ? c.db : null; });
   const settle = pg => pg.waitForTimeout(400);
 
-  console.log('1) Il programma si apre in italiano e in inglese');
+  console.log('1) Il programma si apre in italiano, inglese e tedesco');
   {
     const { pg, errs } = await open('it');
     ok(await pg.locator('#upAuto').count() === 1, 'pagina principale caricata');
@@ -80,6 +80,12 @@ function serve(meas) {
     ok(/Upmix to 5\.1/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti');
     ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
     await en.pg.close();
+    const de = await open('de');
+    const deText = await de.pg.evaluate(() => document.body.innerText);
+    ok(/Auf 5\.1 hochmischen/.test(deText), 'in tedesco i pulsanti dello stereo sono tradotti');
+    ok(await de.pg.evaluate(() => window.RC_tr('schermo')) === 'Leinwand', 'in tedesco «schermo» viene tradotto come «Leinwand»');
+    ok(de.errs.length === 0, 'nessun errore in tedesco: ' + de.errs.slice(0, 2).join(' | '));
+    await de.pg.close();
   }
 
   console.log('2) Contenuti stereo e profili (bug 3.6.8: il profilo Musica spegneva la conversione in 5.1)');

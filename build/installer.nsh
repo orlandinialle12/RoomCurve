@@ -1,4 +1,4 @@
-; RoomCurve - lingua scelta nell'installazione (1040 = italiano, 1033 = inglese) e VB-CABLE dal sito ufficiale
+; RoomCurve - lingua scelta nell'installazione (1040 = italiano, 1033 = inglese, 1031 = tedesco) e VB-CABLE dal sito ufficiale
 !macro customInit
   ; prima di installare: aspetta (fino a 15 s) che RoomCurve si chiuda da solo, poi chiude a forza quello che resta
   ; (programma e motore audio): con un file ancora aperto l'installazione non puo' sostituirlo e fallisce
@@ -33,10 +33,15 @@
   ${If} $LANGUAGE == 1033
     StrCpy $1 "en"
   ${EndIf}
+  ${If} $LANGUAGE == 1031
+    StrCpy $1 "de"
+  ${EndIf}
   nsExec::Exec `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "$INSTDIR\resources\vbcable.ps1" -check`
   Pop $0
   ${If} $0 != "0"
-    ${If} $1 == "en"
+    ${If} $1 == "de"
+      MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve braucht VB-CABLE, eine kostenlose virtuelle Soundkarte von VB-Audio (nicht in RoomCurve enthalten). Sie fehlt auf diesem PC oder funktioniert nicht.$\r$\n$\r$\nJetzt von der offiziellen Seite (vb-audio.com) herunterladen und das Setup starten?" /SD IDNO IDNO rcVbSkip
+    ${ElseIf} $1 == "en"
       MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve needs VB-CABLE, a free virtual sound card made by VB-Audio (not included in RoomCurve). It is missing or not working on this PC.$\r$\n$\r$\nDownload it now from the official site (vb-audio.com) and open its setup?" /SD IDNO IDNO rcVbSkip
     ${Else}
       MessageBox MB_YESNO|MB_ICONQUESTION "RoomCurve ha bisogno di VB-CABLE, una scheda audio virtuale gratuita di VB-Audio (non inclusa in RoomCurve). Su questo PC manca o non funziona.$\r$\n$\r$\nVuoi scaricarla adesso dal sito ufficiale (vb-audio.com) e aprire il suo setup?" /SD IDNO IDNO rcVbSkip

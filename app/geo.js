@@ -64,7 +64,7 @@
       return `<g class="gspk${k === 3 ? ' sub' : ''}${ok === false ? ' off' : ''}" data-gk="${k}" tabindex="0" role="button" aria-label="${A.LBL[k]}: trascina per spostare"><line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(s.x)}" y2="${Y(s.y)}" class="gray"/><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${k === 3 ? 15 : 13}"/><text x="${X(p.x)}" y="${Y(p.y) + 4}" text-anchor="middle">${A.LBL[k]}</text></g>`; }).join('');
     return `<svg class="gplan" id="gPlan" viewBox="0 0 ${pw + pad * 2} ${ph + pad * 2}" data-sc="${sc}" data-pad="${pad}" role="img" aria-label="Pianta della stanza vista dall'alto">
       <rect x="${pad}" y="${pad}" width="${pw}" height="${ph}" class="groom"/>
-      <rect x="${X(W / 2 - Math.min(1.6, W * 0.35))}" y="${pad - 6}" width="${Math.min(3.2, W * 0.7) * sc}" height="6" class="gscreen"/><text x="${X(W / 2)}" y="${pad - 10}" text-anchor="middle" class="glab">schermo</text>
+      <rect x="${X(W / 2 - Math.min(1.6, W * 0.35))}" y="${pad - 6}" width="${Math.min(3.2, W * 0.7) * sc}" height="6" class="gscreen"/><text x="${X(W / 2)}" y="${pad - 10}" text-anchor="middle" class="glab">${(window.RC_tr||(s=>s))('schermo')}</text>
       ${arcs}${spk}
       <g class="gseat" data-gk="seat" tabindex="0" role="button" aria-label="Punto d'ascolto: trascina per spostare"><circle cx="${X(s.x)}" cy="${Y(s.y)}" r="11"/><text x="${X(s.x)}" y="${Y(s.y) + 26}" text-anchor="middle" class="glab">tu</text></g>
       <text x="${pad + pw / 2}" y="${ph + pad * 2 - 6}" text-anchor="middle" class="glab">${fmt(W, g)} ${UNITS[g.unit].s}</text>
