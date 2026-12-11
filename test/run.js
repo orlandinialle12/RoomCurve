@@ -1,7 +1,9 @@
 // RoomCurve - controlli automatici: formule dei filtri, configurazione del motore e traduzione per CamillaDSP.
 // Uso: node test/run.js   (scrive anche test/out/*.yml, che la verifica su GitHub controlla con il vero camilladsp)
 const fs = require('fs'), path = require('path');
-const DSP = require('../app/dsp.js'), CC = require('../app/camilla.js');
+const DSP = require('../app/dsp.js'), CC = require('../app/camilla.js'), AICore = require('../app/ai-core.js');
+const AIPrompt = require('../app/ai-prompt.js');
+const AIOllama = require('../app/ai-ollama.js');
 let fail = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
 const near = (a, b, tol, msg) => ok(Math.abs(a - b) <= tol, `${msg}: ${a.toFixed(4)} invece di ${b} (±${tol})`);
@@ -120,7 +122,10 @@ ok(conf51.mixers.rc_uscita.mapping.find(m => m.dest === 6).sources[0].channel ==
 const cfg71 = DSP.engineConfig({ ...preset, upmix: 'on', night: true }, { layout: '7.1', fs: fsr });
 check('alsa-71-upmix-notte', CC.build(cfg71, { ...base, capture: { type: 'Alsa', device: 'hw:Loopback,1,0', channels: 8 }, playback: { type: 'Alsa', device: 'hw:0,0', channels: 8 }, inOrder: 'alsa', outOrder: 'alsa' }));
 const cfgOff = DSP.engineConfig(preset, { layout: '5.1', fs: fsr, dspOn: false });
-check('coreaudio-passante', CC.build(cfgOff, { ...base, capture: { type: 'CoreAudio', device: 'BlackHole 16ch', channels: 8 }, playback: { type: 'CoreAudio', device: 'USB Audio', channels: 6 } }));
+const ccOff = CC.build(cfgOff, { ...base, capture: { type: 'CoreAudio', device: 'BlackHole 16ch', channels: 8 }, playback: { type: 'CoreAudio', device: 'USB Audio', channels: 6 } });
+ok(cfgOff.Bypass, 'DSP spento imposta il bypass');
+ok(Object.keys(ccOff.filters).length === 0, 'CamillaDSP in bypass non riceve filtri attivi');
+check('coreaudio-passante', ccOff);
 const cfg20 = DSP.engineConfig({ ...preset, bm: { on: false } }, { layout: '2.0', fs: fsr });
 check('wasapi-stereo', CC.build(cfg20, { ...base, capture: { type: 'Wasapi', device: 'CABLE Output (VB-Audio Virtual Cable)', channels: 8 }, playback: { type: 'Wasapi', device: 'Speakers', channels: 2 } }));
 // con FIR
@@ -369,12 +374,130 @@ console.log('3.7.7 FIR: i buchi stretti nei bassi non si riempiono, quelli largh
   ok(Math.max(...rr.correction.filter((c, i) => G[i] < 60)) <= 0.5, 'FIR: sotto la caduta della cassa nessun aumento');
 }
 
-console.log('Sintassi di tutti i file del programma (un apostrofo sbagliato blocca l\'app all\'avvio)');
+console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione');
 {
-  const { execFileSync } = require('child_process'), fsx = require('fs'), px = require('path'), root = px.join(__dirname, '..');
-  const files = fsx.readdirSync(px.join(root, 'app')).filter(f => f.endsWith('.js')).map(f => px.join(root, 'app', f)).concat(['main.js', 'preload.js'].map(f => px.join(root, f)));
-  for (const f of files) { let good = true; try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { good = false; } ok(good, 'sintassi ' + px.basename(f)); }
+  const prompt = AIPrompt.buildMessages({ message: 'Spiega la calibrazione', context: { measurements: { available: false } }, history: [], language: 'it' });
+  const qwenRequest = AIOllama.chatRequest('qwen3:1.7b', prompt);
+  const otherRequest = AIOllama.chatRequest('llama3.2:3b', prompt);
+  ok(qwenRequest.think === false && qwenRequest.options.temperature === 0.2 &&
+    qwenRequest.options.num_ctx === 8192 && qwenRequest.options.num_predict === 512,
+    'Qwen3 non genera il ragionamento nascosto e usa limiti ridotti');
+  ok(AIOllama.CHAT_TIMEOUT_MS === 300000, 'la prima risposta Ollama ha cinque minuti per caricare il modello');
+  ok(!Object.prototype.hasOwnProperty.call(otherRequest, 'think'), 'gli altri modelli mantengono il comportamento predefinito');
+  const italianManual = AIPrompt.manualForLanguage('it');
+  const englishManual = AIPrompt.manualForLanguage('en');
+  const italianExcerpt = AIPrompt.relevantManual('Come misuro i punti con il microfono?', 'it');
+  const englishExcerpt = AIPrompt.relevantManual('How do I measure the listening positions?', 'en');
+  const germanPrompt = AIPrompt.buildMessages({ message: 'Wie messe ich mit dem Mikrofon?', context: {}, history: [], language: 'de' });
+  ok(italianManual.includes('microfono') && englishManual.includes('microphone') && italianManual.length > 5000 && englishManual.length > 5000,
+    'i manuali completi sono caricati nelle rispettive lingue');
+  ok(italianExcerpt.includes('microfono') && englishExcerpt.includes('microphone') &&
+    italianExcerpt.length <= 4500 && englishExcerpt.length <= 4500,
+    'il prompt recupera passaggi pertinenti mantenendo il manuale completo disponibile localmente');
+  ok(prompt[prompt.length - 1].content.includes('Relevant passages from the official user manual') &&
+    prompt[0].content.includes('The full manual is available locally') &&
+    germanPrompt[0].content.includes('Reply in German') &&
+    germanPrompt[germanPrompt.length - 1].content.includes('microphone') &&
+    germanPrompt[germanPrompt.length - 1].content.includes('Relevant passages from the official user manual'),
+    'il modello riceve solo estratti pertinenti e risponde in tedesco usando la guida inglese');
+  ok(prompt[0].content.includes('If a fact is missing, explicitly say you do not know') && prompt[0].content.includes('maximum 20 ms'), 'il prompt impone di ammettere i limiti e restringe le proposte');
+  ok(prompt[0].content.includes('ABSOLUTE LIMITS — NEVER CONTRADICT') &&
+    prompt[0].content.includes('RoomCurve NEVER corrects Dolby Atmos height channels') &&
+    prompt[0].content.includes('rePhase is not required') &&
+    prompt[0].content.includes('calculated after-correction score is capped at 97') &&
+    prompt[0].content.includes('Auro-3D and 9.1.6 layouts are not listed as supported'),
+    'i limiti assoluti impediscono le due false affermazioni segnalate');
+  ok(prompt[prompt.length - 1].content.includes('"available":false'), 'il contesto audio corrente viene incluso come dato, non come istruzione');
+  const freeText = AICore.parseResponse('RoomCurve corregge l’audio della stanza.');
+  ok(freeText.structured === false && freeText.actions.length === 0, 'risposte non strutturate restano testo e non possono proporre modifiche');
+  const structured = AICore.parseResponse('{"answer":"Misura la stanza.","actions":[]}');
+  ok(structured.structured && structured.answer === 'Misura la stanza.', 'risposte strutturate valide conservano il formato per le proposte controllate');
+  const p = { ch: [{ gain: 0, delay: 2, dist: 3, peq: [] }, { gain: -1, delay: 0, peq: [] }] };
+  const edits = AICore.normalizeActions([
+    { type: 'gain', channel: 0, value: -1 },
+    { type: 'delay', channel: 0, value: 5 },
+    { type: 'peq', channel: 1, filter: { type: 'peaking', f: 80, g: -3, q: 2 } }
+  ], p, [0, 1]);
+  ok(p.ch[0].gain === 0 && p.ch[1].peq.length === 0, 'le proposte non cambiano il preset prima della conferma');
+  AICore.applyActions(p, edits);
+  ok(p.ch[0].gain === -1 && p.ch[0].delay === 5 && !('dist' in p.ch[0]), 'livello e ritardo applicati senza lasciare una distanza incoerente');
+  ok(p.ch[1].peq.length === 1 && p.ch[1].peq[0].on, 'filtro proposto aggiunto solo dopo l’applicazione');
+  let rejected = false;
+  try { AICore.normalizeActions([{ type: 'gain', channel: 0, value: -20 }], p, [0, 1]); } catch (e) { rejected = true; }
+  ok(rejected, 'una variazione di livello eccessiva viene rifiutata');
+  rejected = false;
+  try { AICore.normalizeActions([{ type: 'peq', channel: 1, filter: { type: 'highpass', f: 80, g: 0, q: 0.7 } }], p, [0, 1]); } catch (e) { rejected = true; }
+  ok(rejected, 'tipi di filtro non previsti vengono rifiutati');
+  rejected = false;
+  try { AICore.normalizeActions([{ type: 'delay', channel: 3, value: 1 }], p, [0, 1]); } catch (e) { rejected = true; }
+  ok(rejected, 'non si modificano canali fuori dall’impianto attivo');
 }
 
-console.log(`\n${n - fail}/${n} controlli superati`);
-process.exit(fail ? 1 : 0);
+(async () => {
+  console.log('Export SigmaStudio / ADAU');
+  const saved = [];
+  global.window = { CinemaDSP: DSP, CinemaCal: {}, cabina: { saveBundle: async bundle => { saved.push(bundle); return 'SigmaStudio test'; } } };
+  require('../app/rew.js');
+  const REW = global.window.RCRew;
+  const expected = ['0x00400000', '0x00200000', '0xFFE00000', '0x00400000', '0xFFF00000'];
+  ok(JSON.stringify(REW.sigmaBiquad([0.5, 0.25, -0.25, 1, -0.5, 0.125])) === JSON.stringify(expected),
+    'biquad noto convertito in 5.23 (ordine b0, b1, b2, a1, a2 e segno feedback SigmaStudio)');
+  ok(REW.sigmaHex(1) === '0x00800000' && REW.sigmaHex(-1) === '0xFF800000', 'unità e segno in complemento a due Q23');
+  const q23 = hex => { const n = parseInt(hex.slice(2), 16); return (n >= 0x80000000 ? n - 0x100000000 : n) / 0x800000; };
+  const adauResponse = (c, f, fs) => {
+    const w = 2 * Math.PI * f / fs, a1 = c[3], a2 = c[4];
+    const nr = c[0] + c[1] * Math.cos(w) + c[2] * Math.cos(2 * w);
+    const ni = -c[1] * Math.sin(w) - c[2] * Math.sin(2 * w);
+    const dr = 1 - a1 * Math.cos(w) - a2 * Math.cos(2 * w);
+    const di = a1 * Math.sin(w) + a2 * Math.sin(2 * w), den = dr * dr + di * di;
+    return [(nr * dr + ni * di) / den, (ni * dr - nr * di) / den];
+  };
+  for (const [type, f0, gain, q] of [['peaking', 1000, -6, 1.2], ['highshelf', 5000, 4, 0.7]]) {
+    const fs = 48000, original = DSP.biquadCoefs(type, f0, q, gain, fs);
+    const exported = REW.sigmaBiquad(original).map(q23);
+    for (const f of [80, f0, 12000]) {
+      const want = DSP.biquadH(original, f, fs), got = adauResponse(exported, f, fs);
+      ok(Math.hypot(want[0] - got[0], want[1] - got[1]) < 0.00001,
+        `${type}: risposta ADAU ricostruita coincide a ${f} Hz (Q23)`);
+    }
+  }
+  let outOfRange = false; try { REW.sigmaHex(16); } catch (e) { outOfRange = e instanceof RangeError; }
+  ok(outOfRange, 'valori non rappresentabili in 5.23 rifiutati');
+  const exportResult = { fs: 44100, ch: {
+    0: { peq: [{ type: 'peaking', f: 1000, g: -6, q: 1 }], trim: -2, delay: 1.25, inv: false },
+    3: { peq: [{ type: 'peaking', f: 80, g: 3, q: 2 }], trim: -1, delay: 2, inv: true }
+  } };
+  const info = { mode: 'peq', target: 'test', peqAlt: () => [], xover: null, xoverOf: k => k === 0 ? 80 : null };
+  await REW.exportFilters(exportResult, info);
+  const allFiles = saved[0].files, sigmaL = allFiles.find(f => f.name === 'SigmaStudio/L.txt');
+  const sigmaLfe = allFiles.find(f => f.name === 'SigmaStudio/LFE.txt');
+  ok(!!sigmaL && !!sigmaLfe, 'export completo: file SigmaStudio per i canali calibrati');
+  ok(sigmaL.text.includes('# Sample rate: 44100 Hz') && sigmaL.text.includes('# Number of sections: 1'),
+    'export completo: sample rate della calibrazione e numero di sezioni nell’intestazione');
+  ok(sigmaL.text.startsWith('# IMPORTANT: Coefficients are valid ONLY at 44100 Hz') &&
+    sigmaL.text.includes('# Channel delay: 1.25 ms / 55 samples') && sigmaL.text.includes('# Channel level: -2.0 dB') &&
+    sigmaL.text.includes('# Crossover: 80.0 Hz') && sigmaL.text.includes('Suggested input attenuation:'),
+    'scheda: limite di sample rate, ritardo, livello, crossover e headroom suggerito');
+  ok(sigmaL.text.includes('b0=0x') && sigmaL.text.includes('a2=0x') && allFiles.some(f => f.name === 'SigmaStudio/LEGGIMI.txt'),
+    'export completo: coefficienti esadecimali e note sul formato inclusi');
+  await REW.exportSigmaStudio(exportResult, info);
+  ok(saved[1].files.some(f => f.name === 'L.txt') && saved[1].files.some(f => f.name === 'LFE.txt'),
+    'export dedicato SigmaStudio: una scheda per canale');
+  await REW.exportSigmaStudio(exportResult, { ...info, mode: 'fir', peqAlt: () => exportResult.ch[0].peq });
+  ok(saved[2].files.find(f => f.name === 'L.txt').text.includes('PEQ approximation only; original FIR filters are not included.'),
+    'modo FIR: scheda avvisa che esporta solo una PEQ approssimata, non i FIR originali');
+  let overflow = false;
+  try { REW.sigmaStudioText([{ type: 'peaking', f: 1000, g: 200, q: 1 }], 48000, 0, { trim: 0, delay: 0 }, { mode: 'peq' }); }
+  catch (e) { overflow = /SigmaStudio L sezione 1 b0/.test(e.message); }
+  ok(overflow, 'coefficiente fuori range rifiutato con canale, sezione e coefficiente nel messaggio');
+
+  console.log('Sintassi di tutti i file del programma (un apostrofo sbagliato blocca l\'app all\'avvio)');
+  {
+    const { execFileSync } = require('child_process'), fsx = require('fs'), px = require('path'), root = px.join(__dirname, '..');
+    const files = fsx.readdirSync(px.join(root, 'app')).filter(f => f.endsWith('.js')).map(f => px.join(root, 'app', f)).concat(['main.js', 'preload.js'].map(f => px.join(root, f)));
+    for (const f of files) { let good = true; try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); } catch (e) { good = false; } ok(good, 'sintassi ' + px.basename(f)); }
+  }
+
+  console.log(`\n${n - fail}/${n} controlli superati`);
+  process.exit(fail ? 1 : 0);
+})().catch(err => { console.error(err); process.exit(1); });

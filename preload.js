@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('cabina', {
   openSoundCpl: () => inv('open-sound-cpl'),
   openUrl: u => inv('open-url', u),
   copyImage: d => inv('copy-image', d),
+  clipboardReadText: () => inv('clipboard-read-text'),
+  clipboardWriteText: t => inv('clipboard-write-text', t),
   quit: () => inv('quit'),
   installVbcable: () => inv('install-vbcable'),
   vbcableStatus: () => inv('vbcable-status'),
@@ -45,5 +47,7 @@ contextBridge.exposeInMainWorld('cabina', {
   remoteState: st => ipcRenderer.send('remote-state', st),
   pulseSinks: () => inv('pulse-sinks'),
   pulseVirtual: d => inv('pulse-virtual', d),
+  aiModels: () => inv('ai-models'),
+  aiChat: req => inv('ai-chat', req),
   on: (ch, cb) => { if (CH.includes(ch)) ipcRenderer.on(ch, (e, v) => cb(v)); }
 });

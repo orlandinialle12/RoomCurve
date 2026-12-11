@@ -7,7 +7,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LBL=['L','R','C','LFE','Ls','Rs','Lr','Rr'];
-const VIEWS=[['motore','Correzione','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
+const VIEWS=[['motore','Correzione','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['assistente','Assistente IA','<path d="M12 3v3M5.6 6.6l2.1 2.1M3 13h3M18 13h3M16.2 8.7l2.1-2.1"/><path d="M7 14a5 5 0 1 1 10 0c0 2-1.5 3-2.5 4h-5C8.5 17 7 16 7 14zM10 21h4"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
 const KEYS=VIEWS.map(v=>v[0]);
 $('#nav').innerHTML=VIEWS.map(([k,l,i])=>`<a href="#${k}"${k==='dsp'||k==='rta'?' class="adv"':''}${k==='impostazioni'?' style="margin-top:auto"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg>${l}</a>`).join('')+
  // Semplice / Esperto sempre a portata di mano, in fondo alla barra laterale
@@ -70,7 +70,7 @@ function profiled(p){if(E.plain)return{...p,night:false};const f=D.profile||'fil
 function loudGains(){if(!D||!D.loud)return{b:0,t:0};const a=Math.max(0,(+D.loudRef||0)-D.vol);return{b:Math.round(Math.min(10,a*0.35)*2)/2,t:Math.round(Math.min(3,a*0.08)*2)/2}}
 let loudKey='',loudT=null;
 // Prima/Dopo alla pari: senza correzione il volume scende di quanto la correzione abbassa in media le casse, così si confronta il suono e non il volume
-// "Prima" tiene livelli, ritardi, incroci e sub: toglie solo l'EQ della stanza (come Dirac sui processori), così il volume e i bassi restano alla pari
+// "Prima" bypassa il DSP; abOff mantiene il volume confrontabile con "Dopo".
 function abOff(){if(D.dsp.on||D.abMatch===false)return 0;const c=curPreset().calib;return c&&isFinite(c.eqLevel)?Math.max(-10,Math.min(3,+c.eqLevel)):0}
 const beforeMode=()=>!!D&&!D.dsp.on&&!E.measuring;
 function neutral(p){return{...p,ch:p.ch.map(c=>({...c,peq:[],geq:null})),bassSup:[],bassMimo:false,useFir:false,dialog:0}}
@@ -83,7 +83,7 @@ async function compile(){
  const bf=beforeMode(),p=bf?neutral(curPreset()):profiled(curPreset()),fs=(E.st&&E.st.output&&E.st.output.rate)||48000;
  const fir=p.useFir?await loadFir(p.id):null;
  try{/* margine solo per la correzione della stanza: i toni del profilo e il volume basso più pieno sono scelte d'ascolto, se servono li tiene a bada il limitatore (altrimenti +6 dB di bassi abbasserebbero di 6 dB medi e alti) */const full=curPreset(),ff=full.useFir?(fir&&!bf?fir:await loadFir(full.id)):null;HR=DSP.headroomDb(full,{layout:D.dsp.layout,fs,fir:ff})}catch(e){HR=0}
- return DSP.engineConfig(p,{art:true,layout:D.dsp.layout,fs,dspOn:bf?true:D.dsp.on,vol:outVol(),mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
+ return DSP.engineConfig(p,{art:true,layout:D.dsp.layout,fs,dspOn:D.dsp.on,vol:outVol(),mute:D.mute||(E.measuring&&!viaVirt()),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),
   // misura di un sub in più: il segnale LFE va solo a lui, sull'uscita scelta in Calibra
   bypassSub:E.measSub||0,subOut:E.measSub&&D.calib.subs&&D.calib.subs.out?[[D.calib.subs.out[E.measSub-8],E.measSub]]:undefined})}
 // motore: quello di Windows (engine/*.cs) oppure CamillaDSP (camengine.js), stessi comandi ed eventi
@@ -347,6 +347,14 @@ const NEWS={'3.8.1':['<b>Traduzione tedesca migliorata</b>: formulazioni riviste
  '<b>Consigli per la stanza</b> (rimbombi, buchi, dove spostare il sub) e <b>posizione delle casse</b> dal controllo dei collegamenti.',
  '<b>Volume di riferimento come al cinema</b>: con il microfono il 7.0 della manopola diventa 85 dB.',
  '<b>Test delle vibrazioni</b>, <b>sincronia per VLC</b> da copiare, <b>curve salvate</b> con il tuo nome, <b>backup</b> delle calibrazioni e pacchetto per chiedere aiuto.']};
+NEWS['3.8.2']=[
+ '<b>DSP attivo e spento ora si distinguono davvero</b>: attivo applica i filtri dello slot; spento invia l’audio in bypass, senza EQ, upmix, incroci o altre elaborazioni DSP (restano volume e instradamento).',
+ '<b>Calibrazione senza microfono in tedesco</b>: completate le traduzioni di geometria, guida e messaggi dinamici.'
+];
+NEWS['3.8.3']=[
+ '<b>Assistente IA locale</b>: Ollama va scaricato e avviato separatamente; in Opzioni trovi il pulsante per scaricarlo e i passaggi per usarlo con l’assistente.',
+ '<b>Esportazione SigmaStudio / ADAU170x</b>: in Calibra › Esporta crea schede biquad 5.23, una per canale. I coefficienti valgono solo al sample rate della calibrazione; in modo FIR/misto viene esportata un’approssimazione PEQ, non il FIR.'
+];
 const vcmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(A[i]||0)-(B[i]||0);if(d)return d}return 0};
 // mostra le novità di tutte le versioni uscite dopo quella che si usava prima
 function news(ver,from){const ks=Object.keys(NEWS).filter(k=>vcmp(k,ver)<=0&&(!from||vcmp(k,from)>0)).sort((a,b)=>vcmp(b,a));const all=[].concat(...ks.map(k=>NEWS[k]));if(!all.length)return;const m=$('#modal');m.classList.add('welcome');
@@ -475,7 +483,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   case'ups':p.upStyle=b.dataset.v;save();applyDSP();renderStatus();toast(b.textContent);break;
   case'dsp-on':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();break;
   case'prof':D.profile=b.dataset.v;AP.kind='';save();applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast('Profilo '+(PROFILES.find(x=>x[0]===D.profile)||PROFILES[0])[1]);break;
-  case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast(D.dsp.on?'Dopo: con la correzione':'Prima: senza EQ della stanza (livelli, incroci e sub restano uguali)');break;
+  case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast((window.RC_tr||((s)=>s))(D.dsp.on?'Dopo: con la correzione':'Prima: segnale passante (DSP spento)'));break;
   case'ui':case'ui-first':D.ui=b.dataset.v;if(a==='ui-first'){$('#modal').hidden=true;$('#modal').classList.remove('welcome');D.guide.on=!(D.calib.slots&&D.calib.slots.some(Boolean));if(D.guide.on)location.hash='motore'}
    if(D.ui!=='expert'&&/^(dsp|rta)$/.test(curView()))location.hash='motore';save();renderSettings();renderStatus();break;
   case'sum-open':window.__calGo&&window.__calGo('esp');location.hash='calibrazione';break;

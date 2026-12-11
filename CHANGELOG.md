@@ -3,6 +3,19 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.8.3 — 2026-12-11
+- Added a local AI assistant powered by Ollama. Ollama must be downloaded and
+  started separately; setup and model guidance are in Options.
+- Added SigmaStudio export sheets for ADAU170x DSPs: 5.23 biquad coefficients,
+  one file per channel, with channel delay, level, crossover, and sample-rate
+  information. FIR/mixed calibration exports a PEQ approximation, not FIR data.
+
+## 3.8.2 — 2026-12-11
+- DSP off now sends audio through a true bypass; DSP on applies the selected slot's
+  correction filters. Volume control and device routing remain active.
+- Completed the German translation of the no-microphone room geometry, its guide,
+  and dynamic messages.
+
 ## 3.8.0 — 2026-12-11
 - Added a complete German interface. German can be selected in the Windows
   installer or changed later in Options; the installer selection is remembered.

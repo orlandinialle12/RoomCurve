@@ -4,6 +4,7 @@
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="dspapp.css">
+<link rel="stylesheet" href="ai.css">
 </head><body>
 <header class="top">
   <dl class="info"><dt>Motore</dt><dd id="iEng">—</dd><dt>Sorgente</dt><dd id="iIn">—</dd><dt>Uscita</dt><dd id="iOut">—</dd><dt>Impianto</dt><dd id="iDsp">—</dd></dl>
@@ -76,6 +77,7 @@
 <section class="view" id="v-dsp"><div id="dspView"></div></section>
 <section class="view" id="v-calibrazione"><div id="calView"></div></section>
 <section class="view" id="v-rta"><div id="rtaView"></div></section>
+<section class="view" id="v-assistente"><div id="aiView"></div></section>
 
 <section class="view" id="v-guida"><div class="ovg2">
   <div class="panel"><h3>Cosa è già pronto</h3><ul class="checklist" id="gCheck"></ul>
@@ -96,6 +98,10 @@
   <div class="panel"><h3>Lingua / Language</h3>
     <select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
     <p class="note">La lingua si può cambiare in qualsiasi momento: il programma si ricarica.</p>
+  </div>
+  <div class="panel"><h3>Assistente IA locale</h3>
+    <p class="note">Ollama è un programma separato: scaricalo e avvialo prima di usare l'assistente. Dopo l'installazione, apri Assistente IA per scegliere un modello e seguire la guida.</p>
+    <div class="row"><button data-a="url" data-u="https://ollama.com/download">Scarica Ollama</button></div>
   </div>
   <div class="panel"><h3>Interfaccia</h3>
     <div class="row" style="margin:0"><button data-a="ui" data-v="simple" id="uiS">Semplice</button><button data-a="ui" data-v="expert" id="uiE">Esperto</button></div>
@@ -136,7 +142,7 @@
 </div>
 <div class="modal" id="modal" hidden><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
-<script src="i18n-de.js"></script><script src="i18n.js"></script>
+<script src="i18n-de.js"></script><script src="i18n-extra.js"></script><script src="i18n.js"></script>
 <script src="dsp.js"></script>
 <script src="camilla.js"></script>
 <script src="camengine.js"></script>
@@ -149,5 +155,7 @@
 <script src="geo.js"></script>
 <script src="calui.js"></script>
 <script src="rta.js"></script>
+<script src="ai-core.js"></script>
+<script src="ai.js"></script>
 <script>document.getElementById("sLang").value=window.RC_LANG||"it"</script>
 </body></html>

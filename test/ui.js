@@ -10,14 +10,17 @@ const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } }
 
 /* ---------- motore e sistema finti (come preload.js, senza Electron) ---------- */
 const STUB = `<script>
-window.__cmds=[];window.__blobs={};
+window.__cmds=[];window.__blobs={};window.__aiCalls=[];
+window.__availableModels=['roomcurve-test','qwen3:4b'];
 window.cabina={engine:async o=>{window.__cmds.push(JSON.parse(JSON.stringify(o)));return true},
  loadCfg:async()=>JSON.stringify({eng:{outName:'Scheda USB'},dsp:{layout:'5.1'},calib:{step:'imp'},ui:'expert',seenUi:true,news:'99.0.0'}),saveCfg:async()=>true,
  saveBlob:async(n,t)=>{window.__blobs[n]=t;return true},loadBlob:async n=>n in window.__blobs?window.__blobs[n]:(n==='misure.json'?await (await fetch('/misure.json')).text():null),
  saveText:async()=>true,openText:async()=>null,log:async()=>{},openLogs:async()=>{},setLogin:async()=>{},getLogin:async()=>false,
+ clipboardReadText:async()=>window.__clipboardText||'',clipboardWriteText:async text=>{window.__clipboardText=text;return true},
  appInfo:async()=>({version:'99.0.0',platform:'win32',arch:'x64',data:'x',engine:true}),openSound:async()=>{},openSoundCpl:async()=>{},openUrl:async()=>{},quit:async()=>{},
  importCinema:async()=>({ok:false}),on:(ch,cb)=>{(window.__on=window.__on||{})[ch]=cb},remoteSet:async()=>({ok:true}),remoteState:()=>{},
- updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[]};
+ updateReady:async()=>null,updateDownload:async()=>({ok:false}),updateInstall:async()=>({ok:false}),readLogs:async()=>[],
+ aiModels:async()=>({ok:true,models:window.__availableModels}),aiChat:async req=>{window.__aiCalls.push(JSON.parse(JSON.stringify(req)));return{ok:true,answer:'Risposta IA locale di prova.',actions:req.message==='Proponi una modifica sicura.'?[{type:'gain',channel:0,value:-1}]:[]}}};
 </script>`;
 
 /* ---------- misure finte: 9 punti, 5.1, casse con passa-alto a 50 Hz, sub fino a 120 Hz, riflessioni e una risonanza ---------- */
@@ -58,7 +61,7 @@ function serve(meas) {
   const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
   const open = async lang => {
     const pg = await browser.newPage({ viewport: { width: 1360, height: 900 } }), errs = [];
-    pg.on('pageerror', e => errs.push(String(e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()); });
+    pg.on('pageerror', e => errs.push(String(e.stack||e))); pg.on('console', m => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errs.push(m.text()+' @ '+JSON.stringify(m.location())); });
     await pg.route(u => !u.href.startsWith(`http://127.0.0.1:${port}/`), r => r.fulfill({ status: 404, body: '{}' })); // niente internet: GitHub, font
     await pg.addInitScript(l => { try { localStorage.setItem('rc-lang', l); } catch (e) {} }, lang);
     await pg.goto(base); await pg.waitForTimeout(1500);
@@ -78,14 +81,53 @@ function serve(meas) {
     const en = await open('en');
     const txt = await en.pg.evaluate(() => document.body.innerText);
     ok(/Upmix to 5\.1/.test(txt) && /Keep in stereo/.test(txt), 'in inglese i pulsanti dello stereo sono tradotti');
+    ok(await en.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Before: signal passed through (DSP off)', 'il messaggio di bypass è tradotto in inglese');
     ok(en.errs.length === 0, 'nessun errore in inglese: ' + en.errs.slice(0, 2).join(' | '));
     await en.pg.close();
     const de = await open('de');
     const deText = await de.pg.evaluate(() => document.body.innerText);
     ok(/Auf 5\.1 hochmischen/.test(deText), 'in tedesco i pulsanti dello stereo sono tradotti');
+    ok(await de.pg.evaluate(() => window.RC_tr('Prima: segnale passante (DSP spento)')) === 'Vorher: Audiosignal im Bypass (DSP aus)', 'il messaggio di bypass è tradotto in tedesco');
+    ok(!/Ich sehe die virtuelles Audiogerät/.test(deText), 'il messaggio VB-CABLE ha una formulazione tedesca corretta');
     ok(await de.pg.evaluate(() => window.RC_tr('schermo')) === 'Leinwand', 'in tedesco «schermo» viene tradotto come «Leinwand»');
     ok(de.errs.length === 0, 'nessun errore in tedesco: ' + de.errs.slice(0, 2).join(' | '));
     await de.pg.close();
+  }
+
+  console.log('1b) Geometrie ohne Mikrofon auf Deutsch');
+  {
+    const { pg, errs } = await open('de');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
+    const entry = await pg.locator('[data-c="step"][data-s="geo"]').innerText();
+    ok(entry.includes('Ohne Mikrofon') && !/Senza microfono|dalla pianta/.test(entry), 'Auswahl «Ohne Mikrofon» ist übersetzt');
+    await pg.locator('[data-c="step"][data-s="geo"]').click(); await pg.waitForTimeout(500);
+    const text = await pg.locator('#calView').innerText();
+    ok(text.includes('Raumplan') && text.includes('Abstände und Verzögerungen') && text.includes('Raumvolumen:'), 'Geometrieseite ist auf Deutsch');
+    ok(!/Pianta della stanza|Distanze e ritardi|Sono le risonanze teoriche|Volume della stanza|Salva e attiva/.test(text), 'keine italienischen Texte in der Geometrieseite');
+    const fullText = await pg.locator('body').innerText();
+    ok(!/Passo 2 di 3|Metti le misure della stanza|Senza microfono/.test(fullText), 'Anleitungstexte sind ebenfalls auf Deutsch');
+    const untranslated = await pg.evaluate(() => [
+      'Sono le risonanze teoriche tra le pareti (f = c / 2 × dimensione). Non ce ne sono due quasi uguali: buona proporzione della stanza. Il sub in un angolo dà più bassi ma eccita tutte le risonanze; a un quarto della larghezza dalla parete ne attenua alcune. Con un microfono le corregge la calibrazione completa.',
+      'L: in quella direzione la parete è a 5 m. Spostala sulla pianta o allarga la stanza.',
+      'Il microfono non sente il rumore rosa (solo +5.0 dB rispetto al silenzio): la cassa non suona. Controlla collegamenti, volume dell\'amplificatore e che la correzione sia avviata (percorso DSP). Le barre grigie sono solo il rumore della stanza.',
+      'il microfono non sente il rumore rosa (L)',
+      'testo troppo lungo per il QR'
+    ].filter(s => window.RC_tr(s) === s));
+    ok(untranslated.length === 0, 'le note dinamiche e gli errori non restano in italiano: ' + untranslated.join(' | '));
+    ok(errs.length === 0, 'keine Browserfehler: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('1c) Geometria senza microfono in inglese');
+  {
+    const { pg, errs } = await open('en');
+    await pg.evaluate(() => { location.hash = '#calibrazione'; }); await pg.waitForTimeout(800);
+    await pg.locator('[data-c="step"][data-s="geo"]').click(); await pg.waitForTimeout(500);
+    const text = await pg.locator('#calView').innerText();
+    ok(text.includes('Room plan') && text.includes('Distances and delays') && text.includes('Room volume:'), 'geometry page is in English');
+    ok(!/Pianta della stanza|Distanze e ritardi|Volume della stanza/.test(text), 'no Italian text on the geometry page');
+    ok(errs.length === 0, 'no browser errors: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
   }
 
   console.log('2) Contenuti stereo e profili (bug 3.6.8: il profilo Musica spegneva la conversione in 5.1)');
@@ -293,11 +335,109 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5i) Novità della 3.8.2 tradotte in italiano, inglese e tedesco');
+  for (const [lang, expected] of [['it', 'DSP attivo e spento ora si distinguono davvero'], ['en', 'DSP on/off now works as expected'], ['de', 'DSP-Ein/Aus arbeitet jetzt wie erwartet']]) {
+    const { pg, errs } = await open(lang);
+    const text = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      window.__app.news('3.8.2', '3.8.1'); await w(300);
+      return document.getElementById('mbox').innerText;
+    });
+    ok(text.includes(expected), 'novità 3.8.2 tradotte in ' + lang);
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('5j) Novità della 3.8.3 e istruzioni Ollama nelle Opzioni, in italiano, inglese e tedesco');
+  for (const [lang, newsText, optionsText] of [
+    ['it', 'Ollama va scaricato e avviato separatamente', 'Scarica Ollama'],
+    ['en', 'Ollama must be downloaded and started separately', 'Download Ollama'],
+    ['de', 'Ollama muss separat heruntergeladen und gestartet werden', 'Ollama herunterladen']
+  ]) {
+    const { pg, errs } = await open(lang);
+    const content = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      window.__app.news('3.8.3', '3.8.2'); await w(300);
+      return {
+        news: document.getElementById('mbox').innerText,
+        options: document.getElementById('v-impostazioni').innerText
+      };
+    });
+    ok(content.news.includes(newsText), 'novità 3.8.3 tradotte in ' + lang);
+    ok(content.options.includes(optionsText), 'download Ollama nelle Opzioni tradotto in ' + lang);
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('5k) DSP spento = bypass reale');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { window.__app.curPreset().ch[0].peq = [{ on: true, type: 'peaking', f: 100, g: -6, q: 1 }]; });
+    await pg.locator('#bDsp').click(); await settle(pg);
+    const off = await lastCfg(pg);
+    await pg.locator('#bDsp').click(); await settle(pg);
+    const active = await lastCfg(pg);
+    ok(off.Bypass === true, 'il pulsante DSP in alto invia il bypass quando è spento');
+    ok(active.Bypass === false && active.Ch[0].Peq.length === 1, 'il pulsante DSP in alto applica i filtri quando è acceso');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
     await pg.evaluate(() => { location.hash = '#dsp'; }); await pg.waitForTimeout(1500);
     ok(await pg.locator('#hrNote').count() === 1 && await pg.locator('#lmA').count() === 1, 'c\'è il margine automatico con la sua nota');
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
+  console.log('7) Assistente IA locale: modelli, misure e modifiche confermate');
+  {
+    const { pg, errs } = await open('it');
+    await pg.evaluate(() => { location.hash = '#assistente'; }); await pg.waitForTimeout(500);
+    ok(await pg.locator('#aiModel option').count() === 2, 'tutti i modelli installati restano disponibili');
+    ok((await pg.locator('#aiStatus').innerText()).includes('Connesso'), 'stato della connessione Ollama mostrato');
+    ok((await pg.locator('#aiView').innerText()).includes('Ollama'), 'l’assistente indica chiaramente il motore locale richiesto');
+    ok(await pg.locator('#aiModel').inputValue() === 'qwen3:4b', 'qwen3:4b viene preselezionato quando è installato');
+    await pg.locator('#aiModel').selectOption('roomcurve-test');
+    await pg.evaluate(() => window.__ai.refreshModels());
+    ok(await pg.locator('#aiModel').inputValue() === 'roomcurve-test', 'la scelta manuale resta selezionata dopo l’aggiornamento');
+    await pg.locator('[data-ai="quick"][data-mode="analyze"]').click(); await pg.waitForTimeout(250);
+    const analysis = await pg.evaluate(() => {
+      const call = window.__aiCalls[window.__aiCalls.length - 1];
+      return { available: call && call.context.measurements && call.context.measurements.available,
+        response: document.getElementById('aiMessages').innerText.includes('Risposta IA locale di prova.') };
+    });
+    ok(analysis.available, 'la richiesta di analisi include solo il riepilogo campionato delle misure locali');
+    ok(analysis.response, 'la risposta del modello viene mostrata senza alterazioni');
+    await pg.locator('#aiMessages [data-ai="copy"]').last().click();
+    ok(await pg.evaluate(() => window.__clipboardText) === 'Risposta IA locale di prova.', 'la risposta dell’assistente può essere copiata negli appunti');
+    await pg.evaluate(() => {
+      window.__clipboardText = 'testo da incollare ';
+      const field = document.getElementById('aiPrompt'); field.value = 'prima dopo'; field.setSelectionRange(6, 6);
+    });
+    await pg.locator('#aiView [data-ai="paste"]').click();
+    const pastedValue = await pg.locator('#aiPrompt').inputValue();
+    ok(pastedValue === 'prima testo da incollare dopo', `il testo dagli appunti si inserisce nella posizione del cursore (${JSON.stringify(pastedValue)})`);
+    for (const [lang, copy, paste, recommended] of [
+      ['en', 'Copy response', 'Paste from clipboard', 'Recommended: qwen3:4b'],
+      ['de', 'Antwort kopieren', 'Aus Zwischenablage einfügen', 'Empfehlung: qwen3:4b']
+    ]) {
+      const localized = await open(lang);
+      await localized.pg.evaluate(() => { location.hash = '#assistente'; }); await localized.pg.waitForTimeout(500);
+      await localized.pg.locator('#aiView [data-ai="quick"]').first().click(); await localized.pg.waitForTimeout(250);
+      const text = await localized.pg.locator('#aiView').innerText();
+      ok(text.includes(copy) && text.includes(paste) && text.includes(recommended), `testi assistenza tradotti in ${lang}: ${text.slice(-240)}`);
+      await localized.pg.close();
+    }
+    await pg.locator('#aiPrompt').fill('Proponi una modifica sicura.');
+    await pg.locator('#aiSend').click(); await pg.waitForTimeout(250);
+    const before = await pg.evaluate(() => window.__app.curPreset().ch[0].gain);
+    ok(await pg.locator('#aiProposal [data-ai="apply"]').count() === 1 && before === 0, 'le modifiche appaiono come proposta e non si applicano da sole');
+    await pg.locator('#aiProposal [data-ai="apply"]').click(); await pg.waitForTimeout(500);
+    const after = await pg.evaluate(() => window.__app.curPreset().ch[0].gain);
+    ok(after === -1, 'il livello cambia solo dopo la conferma esplicita');
     ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
     await pg.close();
   }
