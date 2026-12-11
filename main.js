@@ -397,14 +397,14 @@ ipcMain.handle('ai-chat', async (e, input) => {
   let context;
   try {
     context = JSON.stringify(input.context == null ? {} : input.context);
-    if (context.length > 30000) return { ok: false, error: 'Il contesto da analizzare è troppo grande.' };
+    if (context.length > 20000) return { ok: false, error: 'Il contesto da analizzare è troppo grande.' };
   } catch (err) { return { ok: false, error: 'Contesto IA non valido.' }; }
   const tags = await ollamaRequest('GET', '/api/tags');
   if (!tags.ok) return tags;
   const models = tags.data && Array.isArray(tags.data.models) ? tags.data.models.map(x => x && x.name).filter(Boolean) : [];
   if (!models.includes(model)) return { ok: false, error: 'Il modello selezionato non è più disponibile. Aggiorna l’elenco.' };
-  const history = Array.isArray(input.history) ? input.history.slice(-4).filter(x =>
-    x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string' && x.content.length <= 1500)
+  const history = Array.isArray(input.history) ? input.history.slice(-2).filter(x =>
+    x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string' && x.content.length <= 1000)
     .map(x => ({ role: x.role, content: x.content })) : [];
   try {
     const messages = AIPrompt.buildMessages({ message, context: JSON.parse(context), history, language: input.language });
@@ -412,7 +412,7 @@ ipcMain.handle('ai-chat', async (e, input) => {
       model,
       stream: false,
       format: AICore.responseSchema,
-      options: { temperature: 0.2, num_ctx: 16384 },
+      options: { temperature: 0.2, num_ctx: 8192, num_predict: 512 },
       messages
     }, 180000);
     if (!result.ok) return result;

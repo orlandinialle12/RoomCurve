@@ -378,13 +378,20 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
   const prompt = AIPrompt.buildMessages({ message: 'Spiega la calibrazione', context: { measurements: { available: false } }, history: [], language: 'it' });
   const italianManual = AIPrompt.manualForLanguage('it');
   const englishManual = AIPrompt.manualForLanguage('en');
-  const germanPrompt = AIPrompt.buildMessages({ message: 'Wie messe ich?', context: {}, history: [], language: 'de' });
+  const italianExcerpt = AIPrompt.relevantManual('Come misuro i punti con il microfono?', 'it');
+  const englishExcerpt = AIPrompt.relevantManual('How do I measure the listening positions?', 'en');
+  const germanPrompt = AIPrompt.buildMessages({ message: 'Wie messe ich mit dem Mikrofon?', context: {}, history: [], language: 'de' });
   ok(italianManual.includes('microfono') && englishManual.includes('microphone') && italianManual.length > 5000 && englishManual.length > 5000,
     'i manuali completi sono caricati nelle rispettive lingue');
-  ok(prompt[prompt.length - 1].content.includes(italianManual) &&
-    prompt[prompt.length - 1].content.includes('Complete official user manual') &&
-    germanPrompt[0].content.includes('Reply in German') && germanPrompt[germanPrompt.length - 1].content.includes(englishManual),
-    'il prompt include il manuale completo e per il tedesco usa quello inglese');
+  ok(italianExcerpt.includes('microfono') && englishExcerpt.includes('microphone') &&
+    italianExcerpt.length <= 4500 && englishExcerpt.length <= 4500,
+    'il prompt recupera passaggi pertinenti mantenendo il manuale completo disponibile localmente');
+  ok(prompt[prompt.length - 1].content.includes('Relevant passages from the official user manual') &&
+    prompt[0].content.includes('The full manual is available locally') &&
+    germanPrompt[0].content.includes('Reply in German') &&
+    germanPrompt[germanPrompt.length - 1].content.includes('microphone') &&
+    germanPrompt[germanPrompt.length - 1].content.includes('Relevant passages from the official user manual'),
+    'il modello riceve solo estratti pertinenti e risponde in tedesco usando la guida inglese');
   ok(prompt[0].content.includes('If a fact is missing, explicitly say you do not know') && prompt[0].content.includes('maximum 20 ms'), 'il prompt impone di ammettere i limiti e restringe le proposte');
   ok(prompt[prompt.length - 1].content.includes('"available":false'), 'il contesto audio corrente viene incluso come dato, non come istruzione');
   const freeText = AICore.parseResponse('RoomCurve corregge l’audio della stanza.');
