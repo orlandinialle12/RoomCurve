@@ -280,6 +280,19 @@ function serve(meas) {
     await pg.close();
   }
 
+  console.log('5h) Novità della 3.8.1 tradotte in italiano, inglese e tedesco');
+  for (const [lang, expected] of [['it', 'Traduzione tedesca migliorata'], ['en', 'Improved German translation'], ['de', 'Deutsche Übersetzung überarbeitet']]) {
+    const { pg, errs } = await open(lang);
+    const text = await pg.evaluate(async () => {
+      const w = ms => new Promise(r => setTimeout(r, ms));
+      window.__app.news('3.8.1', '3.8.0'); await w(300);
+      return document.getElementById('mbox').innerText;
+    });
+    ok(text.includes(expected), 'novità 3.8.1 tradotte in ' + lang);
+    ok(errs.length === 0, 'nessun errore: ' + errs.slice(0, 2).join(' | '));
+    await pg.close();
+  }
+
   console.log('6) Pagina DSP');
   {
     const { pg, errs } = await open('it');
