@@ -1,7 +1,7 @@
 {
   "name": "roomcurve",
   "productName": "RoomCurve",
-  "version": "3.8.3",
+  "version": "3.8.4",
   "description": "Correzione acustica dell'audio del PC (livelli, ritardi, EQ, calibrazione automatica) con misure in più punti e curva X - Windows, Linux e macOS",
   "main": "main.js",
   "author": {
@@ -14,7 +14,7 @@
     "start": "electron .",
     "test": "node test/run.js",
     "build": "electron-builder --win nsis",
-    "build:linux": "electron-builder --linux AppImage deb",
+    "build:linux": "electron-builder --linux AppImage deb rpm",
     "build:mac": "electron-builder --mac dmg"
   },
   "devDependencies": {

@@ -19,7 +19,7 @@ jobs:
           - os: windows-latest
             args: --win nsis
           - os: ubuntu-latest
-            args: --linux AppImage deb --x64
+            args: --linux AppImage deb rpm --x64
           # i Mac Intel di GitHub sono quasi sempre liberi; quelli Apple Silicon a volte restano in coda e il lavoro viene annullato
           - os: macos-15-intel
             args: --mac dmg --arm64 --x64
@@ -62,6 +62,7 @@ jobs:
           for f in installer/*/*Setup*.exe; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Windows.exe && found=1; done
           for f in installer/*/*.AppImage; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.AppImage && found=1; done
           for f in installer/*/*.deb; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.deb && found=1; done
+          for f in installer/*/*.rpm; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.rpm && found=1; done
           for f in installer/*/*-mac-arm64.dmg; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Mac-AppleSilicon.dmg && found=1; done
           for f in installer/*/*-mac-x64.dmg; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Mac-Intel.dmg && found=1; done
           if [ "$RUNNER_OS" = "Windows" ]; then

@@ -22,11 +22,14 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 | | |
 |---|---|
 | **Windows 10/11** | [RoomCurve-Windows.exe](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Windows.exe) |
-| **Linux** | [AppImage](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.AppImage) · [.deb](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.deb) |
+| **Linux** | [AppImage](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.AppImage) · [.deb](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.deb) · [Fedora .rpm](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Linux.rpm) |
 | **macOS** | [Apple Silicon (M1–M4)](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-AppleSilicon.dmg) · [Intel](https://github.com/orlandinialle12/RoomCurve/releases/latest/download/RoomCurve-Mac-Intel.dmg) |
 | **Manual / Manuale** | [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) |
 
 The links always download the latest version. / I link scaricano sempre l'ultima versione.
+
+On Fedora, install the RPM with `sudo dnf install ./RoomCurve-Linux.rpm`. It does not
+require the FUSE 2 compatibility library needed by the AppImage.
 
 *Italiano più sotto.*
 
@@ -81,7 +84,7 @@ A multichannel sound card connected to your amp or processor and a USB measureme
 - **Optional AI assistant:** [Ollama](https://ollama.com/download) and a locally installed chat model; no cloud API key is used.
 
 ## Install
-From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage` or `RoomCurve-Linux.deb` (Linux),
+From [Releases](../../releases): `RoomCurve-Windows.exe` (Windows), `RoomCurve-Linux.AppImage`, `RoomCurve-Linux.deb`, or `RoomCurve-Linux.rpm` (Linux; Fedora users can use the RPM to avoid the AppImage FUSE 2 dependency),
 `RoomCurve-Mac-AppleSilicon.dmg` / `RoomCurve-Mac-Intel.dmg` (macOS).
 On Linux and macOS put the `camilladsp` program in your home folder or in the PATH (or choose it in Correction),
 pick the real sound card as output and press *Start the correction*.
@@ -149,7 +152,8 @@ misure e segnalazioni di errori sono benvenuti nella sezione [Issues](../../issu
 - Il Dolby Atmos non è supportato (viene decodificato dall'amplificatore, non dal PC)
 
 Installazione: scarica da [Releases](../../releases) il setup per Windows (poi leggi `LEGGIMI.txt`),
-l'AppImage o il .deb per Linux, il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` (versione 4)
+l'AppImage, il .deb o il .rpm per Linux (su Fedora puoi usare il pacchetto RPM per evitare la dipendenza FUSE 2 dell'AppImage),
+il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` (versione 4)
 nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
 Per usare l'assistente IA opzionale, installa e avvia Ollama, installa un modello chat dalla sua libreria e poi apri
 **Assistente IA** in RoomCurve e aggiorna l'elenco. Domande, passaggi pertinenti dei manuali completi e riepiloghi delle misure vengono inviati solo a

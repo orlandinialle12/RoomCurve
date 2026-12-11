@@ -3,6 +3,14 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.8.4 — 2026-12-11
+- Added an RPM package for Fedora and other RPM-based Linux distributions.
+  Fedora users can install RoomCurve without FUSE 2 or the `--appimage-extract-and-run`
+  workaround.
+- Linux updates now keep the installed package format: RPM installations select the
+  RPM release, AppImage installations select the AppImage, and DEB installations
+  select the DEB package.
+
 ## 3.8.3 — 2026-12-11
 - Added a local AI assistant powered by Ollama. Ollama must be downloaded and
   started separately; setup and model guidance are in Options.

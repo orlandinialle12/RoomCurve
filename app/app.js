@@ -355,6 +355,10 @@ NEWS['3.8.3']=[
  '<b>Assistente IA locale</b>: Ollama va scaricato e avviato separatamente; in Opzioni trovi il pulsante per scaricarlo e i passaggi per usarlo con l’assistente.',
  '<b>Esportazione SigmaStudio / ADAU170x</b>: in Calibra › Esporta crea schede biquad 5.23, una per canale. I coefficienti valgono solo al sample rate della calibrazione; in modo FIR/misto viene esportata un’approssimazione PEQ, non il FIR.'
 ];
+NEWS['3.8.4']=[
+ '<b>Pacchetto RPM per Fedora</b>: su Fedora e altre distribuzioni RPM puoi installare RoomCurve senza FUSE 2 e senza usare `--appimage-extract-and-run`. Il pacchetto è scaricabile separatamente dalle release.',
+ '<b>Aggiornamenti Linux più corretti</b>: l’AppImage cerca l’AppImage nuova, il pacchetto DEB cerca il DEB e il pacchetto RPM cerca il RPM.'
+];
 const vcmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(A[i]||0)-(B[i]||0);if(d)return d}return 0};
 // mostra le novità di tutte le versioni uscite dopo quella che si usava prima
 function news(ver,from){const ks=Object.keys(NEWS).filter(k=>vcmp(k,ver)<=0&&(!from||vcmp(k,from)>0)).sort((a,b)=>vcmp(b,a));const all=[].concat(...ks.map(k=>NEWS[k]));if(!all.length)return;const m=$('#modal');m.classList.add('welcome');
@@ -437,7 +441,7 @@ const REPO='orlandinialle12/RoomCurve';let UPD=null;
 const vnum=v=>String(v||'').replace(/^v/,'').split('.').map(x=>parseInt(x)||0);
 const newer=(a,b)=>{const x=vnum(a),y=vnum(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0)}return false};
 // il file giusto per questo computer
-function updAsset(j,info){const n=PLAT==='win32'?'RoomCurve-Windows.exe':PLAT==='darwin'?(info.arch==='arm64'?'RoomCurve-Mac-AppleSilicon.dmg':'RoomCurve-Mac-Intel.dmg'):(info.appimage?'RoomCurve-Linux.AppImage':'RoomCurve-Linux.deb');
+function updAsset(j,info){const n=PLAT==='win32'?'RoomCurve-Windows.exe':PLAT==='darwin'?(info.arch==='arm64'?'RoomCurve-Mac-AppleSilicon.dmg':'RoomCurve-Mac-Intel.dmg'):(info.packageType==='rpm'?'RoomCurve-Linux.rpm':info.appimage?'RoomCurve-Linux.AppImage':'RoomCurve-Linux.deb');
  const a=(j.assets||[]).find(x=>x.name===n);return a?{name:n,url:a.browser_download_url}:null}
 const UPS={state:'',p:0,file:null,msg:''};   // '' | 'down' | 'ready' | 'err'
 async function checkUpdate(){try{const i=await X.appInfo();
