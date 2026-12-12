@@ -92,6 +92,9 @@
       "artifactName": "RoomCurve-${version}-${arch}.${ext}",
       "maintainer": "RoomCurve contributors"
     },
+    "rpm": {
+      "compression": "xz"
+    },
     "mac": {
       "target": [
         "dmg"
