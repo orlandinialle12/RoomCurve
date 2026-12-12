@@ -11,19 +11,10 @@ on:
       source_ref:
         description: 'Codice da compilare (es. main; predefinito: tag indicato sopra)'
         required: false
-      platform:
-        description: 'Piattaforma da compilare'
-        type: choice
-        options:
-          - all
-          - linux
-        default: all
-        required: true
 permissions:
   contents: write
 jobs:
   build:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || (inputs.platform == 'linux' && matrix.os == 'ubuntu-latest')
     strategy:
       fail-fast: false
       matrix:
