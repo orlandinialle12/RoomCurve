@@ -11,10 +11,19 @@ on:
       source_ref:
         description: 'Codice da compilare (es. main; predefinito: tag indicato sopra)'
         required: false
+      platform:
+        description: 'Piattaforma da compilare'
+        type: choice
+        options:
+          - all
+          - linux
+        default: all
+        required: true
 permissions:
   contents: write
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || (inputs.platform == 'linux' && matrix.os == 'ubuntu-latest')
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +59,15 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Diagnostica file RPM dopo un errore
+        if: failure() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for spec in /tmp/package-rpm-build-*/SPECS/*.spec; do
+            echo "=== $spec"
+            sed -n '1,240p' "$spec"
+          done
       - name: Controlla la firma del Mac (ad-hoc, senza firma la Apple Silicon dice "danneggiata")
         if: runner.os == 'macOS'
         run: |

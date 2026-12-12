@@ -93,7 +93,11 @@
       "maintainer": "RoomCurve contributors"
     },
     "rpm": {
-      "compression": "xz"
+      "compression": "xz",
+      "fpm": [
+        "--debug",
+        "--debug-workspace"
+      ]
     },
     "mac": {
       "target": [
