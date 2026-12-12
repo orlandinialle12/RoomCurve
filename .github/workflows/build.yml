@@ -8,6 +8,9 @@ on:
       tag:
         description: 'Versione (es. v2.1.0)'
         required: true
+      source_ref:
+        description: 'Codice da compilare (es. main; predefinito: tag indicato sopra)'
+        required: false
 permissions:
   contents: write
 jobs:
@@ -27,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ github.event.release.tag_name || inputs.source_ref || inputs.tag }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
