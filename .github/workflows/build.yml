@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: 20
       - run: node test/run.js
+      - name: Dipendenze per i pacchetti RPM
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm libarchive-tools
       - name: Motore audio (Windows)
         if: runner.os == 'Windows'
         uses: actions/setup-dotnet@v4
