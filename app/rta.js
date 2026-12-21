@@ -51,7 +51,7 @@ async function micOn(ctx){
  const tr=st.stream.getAudioTracks()[0];if(tr)tr.onended=()=>{if(st.on){stop();st.err='Il microfono è stato scollegato. Ricollegalo e premi di nuovo un canale.';render()}};
  st.mic=ctx.createMediaStreamSource(st.stream);st.an=ctx.createAnalyser();st.an.fftSize=32768;st.an.smoothingTimeConstant=0;st.mic.connect(st.an)}
 function micOff(){if(st.stream)st.stream.getTracks().forEach(t=>t.stop());try{st.mic&&st.mic.disconnect()}catch(e){}st.stream=null;st.an=null;st.mic=null}
-function noiseOff(){if(st.src){try{st.src.stop()}catch(e){}st.src.disconnect();st.src=null}if(A.E&&A.E.testSig){A.E.testSig=false;A.applyDSP()}}
+function noiseOff(){st.refAn=null;if(st.src){try{st.src.stop()}catch(e){}st.src.disconnect();st.src=null}if(A.E&&A.E.testSig){A.E.testSig=false;A.applyDSP()}}
 // livello del microfono senza rumore di prova (mezzo secondo): serve a capire se il rumore rosa arriva davvero alla stanza
 function micTotal(){if(!st.an)return -200;const N=st.an.frequencyBinCount,fs=st.an.context.sampleRate,b=new Float32Array(N);st.an.getFloatFrequencyData(b);const bw=fs/(2*N);let p=0;for(let i=Math.floor(20/bw);i<Math.min(N,Math.ceil(20000/bw));i++)p+=Math.pow(10,b[i]/10);return 10*Math.log10(p+1e-20)}
 async function quietLevel(){let p=0,n=0;for(let k=0;k<6;k++){await new Promise(r=>setTimeout(r,100));const v=micTotal();if(v>-190){p+=Math.pow(10,v/10);n++}}return n?10*Math.log10(p/n):null}
@@ -62,7 +62,7 @@ async function start(ch){
   if(ch!=null){st.base=st.noise?10*Math.log10(st.noise.reduce((a,v)=>a+Math.pow(10,v/10),0)):await quietLevel();st.chkAt=Date.now()+1800;
    const src=ctx.createBufferSource();src.buffer=pink(ctx);src.loop=true;const g=ctx.createGain();g.gain.value=Math.pow(10,st.level/20);
    let n=src;if(ch===3){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=120;src.connect(f);n=f}
-   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g;if(A.E&&!A.E.testSig){A.E.testSig=true;A.applyDSP()}}
+   const m=ctx.createChannelMerger(8);try{ctx.destination.channelInterpretation='discrete'}catch(e){}n.connect(g);g.connect(m,0,A.wch(ctx,ch));m.connect(ctx.destination);src.start();st.src=src;st.gain=g;st.refAn=ctx.createAnalyser();st.refAn.fftSize=8192;g.connect(st.refAn);cohReset();if(A.E&&!A.E.testSig){A.E.testSig=true;A.applyDSP()}}
   st.on=true;st.acc=null;st.n=0;st.peak=null;clearInterval(st.timer);st.timer=setInterval(tick,100);render();
  }catch(e){stop();st.err=e.ui||('Analizzatore: '+e.message);render();A.toast(st.err.length>90?'Analizzatore: microfono non disponibile, leggi il messaggio':st.err)}}
 async function noiseFloor(){
@@ -74,7 +74,38 @@ async function noiseFloor(){
   if(was&&ch!=null)await start(ch);else if(!was)stop();
   A.toast('Rumore di fondo misurato');
  }catch(e){st.err=e.ui||('Analizzatore: '+e.message);A.toast('Analizzatore: microfono non disponibile')}finally{st.noiseRun=false;render()}}
-function stop(){noiseOff();st.base=null;st.noSig=false;clearInterval(st.timer);st.timer=null;st.on=false;if(st.path==='direct')A.measureEnd();micOff();render()}
+/* coerenza tra rumore rosa inviato e microfono: spettri incrociati mediati (1 = il microfono sente solo il segnale di prova,
+   vicino a 0 = rumore della stanza, riflessi o segnale che non arriva). Riferimento preso dal generatore, stesso contesto del microfono. */
+const COH={n:0,vals:null,mean:null,tick:0};
+function cohReset(){COH.n=0;COH.vals=null;COH.mean=null;COH.sxx=null;COH.syy=null;COH.sxr=null;COH.sxi=null}
+function cohTick(){if(!st.refAn||!st.an||st.ch==null)return;if(++COH.tick%3)return;
+ const N=8192,fs=st.an.context.sampleRate,rt=new Float32Array(N),mt=new Float32Array(N);
+ try{st.refAn.getFloatTimeDomainData(rt);st.an.getFloatTimeDomainData(mt)}catch(e){return}
+ const spec=t=>{const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++)re[i]=t[i]*(0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));CAL.fft(re,im);return[re,im]};
+ const [xr,xi]=spec(rt),[yr,yi]=spec(mt),H=N/2;
+ if(!COH.sxx){COH.sxx=new Float64Array(H);COH.syy=new Float64Array(H);COH.sxr=new Float64Array(H);COH.sxi=new Float64Array(H)}
+ const a=COH.n<8?1/(COH.n+1):0.18;COH.n++;
+ for(let i=1;i<H;i++){const xx=xr[i]*xr[i]+xi[i]*xi[i],yy=yr[i]*yr[i]+yi[i]*yi[i],cr=xr[i]*yr[i]+xi[i]*yi[i],ci=xr[i]*yi[i]-xi[i]*yr[i];
+  COH.sxx[i]+=(xx-COH.sxx[i])*a;COH.syy[i]+=(yy-COH.syy[i])*a;COH.sxr[i]+=(cr-COH.sxr[i])*a;COH.sxi[i]+=(ci-COH.sxi[i])*a}
+ const bw=fs/N;COH.vals=BANDS.map(fc=>{const lo=fc/Math.pow(2,1/6),hi=fc*Math.pow(2,1/6);let xx=0,yy=0,cr=0,ci=0;
+  for(let i=Math.max(1,Math.floor(lo/bw));i<=Math.min(H-1,Math.ceil(hi/bw));i++){xx+=COH.sxx[i];yy+=COH.syy[i];cr+=COH.sxr[i];ci+=COH.sxi[i]}
+  return xx>0&&yy>0?Math.min(1,(cr*cr+ci*ci)/(xx*yy)):null});
+ const mid=COH.vals.filter((v,i)=>v!=null&&BANDS[i]>=50&&BANDS[i]<=8000);
+ COH.mean=mid.length?mid.reduce((x,y)=>x+y,0)/mid.length:null;
+ const e=$('#rtCoh');if(e)e.textContent=cohText()}
+function cohText(){if(COH.mean==null||COH.n<4)return'Coerenza: misuro… (rumore rosa acceso, microfono fermo)';
+ const pc=Math.round(COH.mean*100),low=BANDS.filter((f,i)=>COH.vals[i]!=null&&COH.vals[i]<0.5&&f>=50&&f<=8000);
+ return`Coerenza segnale/microfono: ${pc}% (50 Hz–8 kHz)${pc>=80?' · ottima, la misura è affidabile':pc>=50?' · discreta':' · bassa: rumore della stanza o segnale debole'}${low.length?' · bande deboli: '+low.map(f=>f>=1000?(f/1000)+'k':f).join(', ')+' Hz':''}`}
+/* ciclo rumore rosa: ogni canale a turno, con la coerenza di ciascuno */
+const CY={on:false,cancel:false,msg:''};
+async function cyclePink(){if(CY.on)return;CY.on=true;CY.cancel=false;CY.msg='';render();const out=[];
+ try{for(const k of chans()){if(CY.cancel)break;await start(k);cohReset();
+   for(let t=0;t<40&&!CY.cancel;t++)await new Promise(r=>setTimeout(r,100));
+   out.push(A.LBL[k]+' '+(COH.mean!=null?Math.round(COH.mean*100)+'%':'—'))}
+  CY.msg=CY.cancel?'Ciclo interrotto.':'Ciclo finito · coerenza per canale: '+out.join(' · ')+'. Sotto il 50% controlla collegamenti, volume e rumori della stanza.'}
+ catch(e){CY.msg='Ciclo non riuscito: '+e.message}
+ finally{CY.on=false;stop();render()}}
+function stop(){CY.cancel=true;noiseOff();st.base=null;st.noSig=false;clearInterval(st.timer);st.timer=null;st.on=false;if(st.path==='direct')A.measureEnd();micOff();render()}
 
 /* misura: potenza per banda da 1/3 d'ottava, con correzione del microfono */
 function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.context.sampleRate,buf=new Float32Array(N);st.an.getFloatFrequencyData(buf);
@@ -88,7 +119,7 @@ function tick(){if(!st.an)return;const N=st.an.frequencyBinCount,fs=st.an.contex
  st.peak=st.hold?(st.peak?st.peak.map((v,i)=>Math.max(v,st.bars[i])):st.bars.slice()):null;
  const tot=10*Math.log10(st.acc.reduce((a,b)=>a+b,0)+1e-20);
  if(st.ch!=null&&st.base!=null&&Date.now()>st.chkAt){st.rise=tot-st.base;const was=st.noSig;st.noSig=st.rise<6;if(was!==st.noSig)sigNote()}
- draw();const e=$('#rtSpl');if(e)e.textContent=(tot+st.spl).toFixed(1)}
+ cohTick();draw();const e=$('#rtSpl');if(e)e.textContent=(tot+st.spl).toFixed(1)}
 function sigNote(){const e=$('#rtSig');if(!e)return;e.hidden=!st.noSig;if(st.noSig)e.textContent='Il microfono non sente il rumore rosa (solo +'+Math.max(0,st.rise).toFixed(1)+' dB rispetto al silenzio): la cassa non suona. Controlla collegamenti, volume dell\'amplificatore e che la correzione sia avviata (percorso DSP). Le barre grigie sono solo il rumore della stanza.'}
 
 // curva personalizzata dell'RTA (punti trascinabili), salvata con le impostazioni
@@ -227,7 +258,7 @@ function pinkPanel(){const p=A.curPreset(),E=A.E||{},has=p.ch.some(x=>x.geq&&x.g
    <label class="chk" style="margin:0;white-space:nowrap"><input type="checkbox" data-r="pklv"${PK.lv?' checked':''}> Regola anche i livelli</label></div>
   ${PK.mmm?'<p class="note">Microfono in movimento (MMM): per ogni canale una misura lunga mentre muovi piano il microfono intorno alla testa, all\'altezza delle orecchie. La media di tutta la zona toglie i picchi e i buchi che cambiano spostandosi di pochi centimetri, soprattutto negli alti. Tieni il microfono lontano dal corpo (braccio teso o asta).</p>':''}
   <p class="note">Sotto i ${PK.lo} Hz lavora la correzione dello sweep${PK.lo>=100?' (il subwoofer non viene misurato)':''}. Aumento massimo ${C().maxBoost||3} dB per banda, come nella calibrazione. Preset: <b>${esc(p.name)}</b>.</p>
-  ${!E.running?'<p class="note bad">Avvia la correzione nella pagina Correzione: il rumore rosa deve passare dal DSP.</p>':''}
+  ${!E.running?'<p class="note bad">Avvia la correzione nella pagina Input: il rumore rosa deve passare dal DSP.</p>':''}
   <table class="peqt"><thead><tr><th>Canale</th><th>Posizioni misurate</th><th>Scarto medio</th><th>Bande oltre ±3 dB</th><th>EQ rumore rosa</th></tr></thead><tbody>${rows}</tbody></table>
   <div class="row">${PK.on?'<button class="warn" data-r="pkstop">Ferma</button>':`<button class="act" data-r="pkgo">${PK.mmm?'Misura con il microfono in movimento':`Misura la posizione ${PK.pos+1}`}</button><button data-r="pkapply"${PK.pos?'':' disabled'}>Calcola e applica</button>`}
    ${PK.pos&&!PK.on?'<button data-r="pkreset">Ricomincia le misure</button>':''}${PK.undo?'<button data-r="pkundo">Annulla l\'ultima correzione</button>':''}${has?'<button data-r="pkclear">Togli l\'EQ del rumore rosa</button>':''}</div>
@@ -238,14 +269,17 @@ function render(){if(location.hash!=='#rta'||!A.D)return;initTgt();const D=A.D,E
  $('#rtaView').innerHTML=`<div class="panel"><h3>Analizzatore in tempo reale · 1/3 d'ottava</h3>
   <div class="rtch">${chans().map(k=>`<button class="${st.on&&st.ch===k?'act':''}" data-r="ch" data-k="${k}"><b>${A.LBL[k]}</b><small>${NAMES[k]}</small></button>`).join('')}<button class="${st.on&&st.ch==null?'act':''}" data-r="ch" data-k="mic"><b>MIC</b><small>solo ascolto</small></button><button class="warn" data-r="stop"${st.on?'':' disabled'}><b>■</b><small>ferma</small></button></div>
   ${st.err?`<div class="rterr" role="alert"><b>Microfono non disponibile</b><p>${esc(st.err)}</p><button class="sm" data-r="retry">Riprova</button></div>`:''}${st.note?`<p class="note">${esc(st.note)}</p>`:''}
-  <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas><p class="note bad" id="rtSig" hidden></p>
+  <canvas id="rtGraph" class="rtgraph" aria-label="Barre RTA a un terzo d'ottava"></canvas><p class="note bad" id="rtSig" hidden></p><p class="note" id="rtCoh">${st.on&&st.ch!=null?esc(cohText()):'Coerenza: accendi il rumore rosa su un canale per misurarla.'}</p>
   <div class="leg"><span><i class="sw" style="background:#3fcf8e"></i> entro ±3 dB dall'obiettivo</span><span><i class="sw" style="background:#d9a441"></i> ±6 dB</span><span><i class="sw" style="background:#ff5c5c"></i> oltre</span><span><i class="sw" style="background:#ffcf5c"></i> curva obiettivo (${st.scale==='abs'?'ferma a '+st.refSpl+' dB SPL':'allineata a 1 kHz'})</span>${st.noise?'<span><i class="sw" style="background:#9aa3ad"></i> rumore di fondo · barre grigie: segnale troppo vicino al rumore</span>':''}${st.mem?'<span><i class="sw" style="background:#cfd6de"></i> memoria</span>':''}</div>
   ${st.on&&st.ch==null?'<p class="note">Modalità ascolto: senza rumore di prova il grafico mostra quello che il microfono sente (film, musica o il rumore della stanza). Con la stanza in silenzio è normale che i bassi siano più alti: ventole, ronzii e traffico stanno quasi tutti sotto i 200 Hz. Per tarare usa i tasti dei canali (L, R, C…).</p>':''}</div>
  <div class="ovg" style="margin-top:14px"><div class="panel"><h3>Rumore rosa</h3>
   <label class="lbl xp" style="margin-top:0">Percorso</label><select class="xp" data-r="path"><option value="dsp"${st.path==='dsp'?' selected':''}>Attraverso il DSP (controlla la correzione)</option><option value="direct"${st.path==='direct'?' selected':''}>Diretto alla scheda (sala senza correzione)</option></select>
-  ${st.path==='dsp'&&!E.running?'<p class="note bad">La correzione non è avviata: avviala nella pagina Correzione, altrimenti il rumore non arriva alle casse.</p>':''}
+  ${st.path==='dsp'&&!E.running?'<p class="note bad">La correzione non è avviata: avviala nella pagina Input, altrimenti il rumore non arriva alle casse.</p>':''}
   <label class="lbl">Livello del rumore</label><div class="row" style="margin:0"><input type="range" min="-40" max="-6" step="1" value="${st.level}" data-r="level"><output class="tc" id="rtL">${st.level} dBFS</output></div>
-  <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p>${(()=>{const pr=A.curPreset(),bm=pr&&pr.bm&&pr.bm.on&&A.D.dsp.layout!=='2.0'&&!pr.noSub;return bm&&st.path!=='direct'?`<p class="note">Gestione dei bassi attiva: sotto l'incrocio (${pr.bm.xover} Hz) il rumore di una cassa esce dal subwoofer, come al cinema. Se il sub è spento o lontano dal microfono i bassi sembrano tagliati: per vedere la cassa da sola a banda intera scegli «Diretto alla scheda».</p>`:''})()}</div>
+  <p class="note">Come sui processori cinema: un canale alla volta, rumore rosa a banda intera (il sub con filtro a 120 Hz). Le barre dovrebbero stare dentro la fascia gialla.</p>
+  <div class="row" style="margin:0">${CY.on?'<button class="warn" data-r="cyclestop">Ferma il ciclo</button>':'<button data-r="cycle">Ciclo rumore rosa su tutti i canali</button>'}</div>
+  <p class="note">Il ciclo suona 4 secondi per canale e alla fine dice la coerenza di ciascuno: quanto il microfono sente il segnale di prova rispetto ai rumori della stanza.</p>
+  ${CY.msg?`<p class="note">${esc(CY.msg)}</p>`:''}${(()=>{const pr=A.curPreset(),bm=pr&&pr.bm&&pr.bm.on&&A.D.dsp.layout!=='2.0'&&!pr.noSub;return bm&&st.path!=='direct'?`<p class="note">Gestione dei bassi attiva: sotto l'incrocio (${pr.bm.xover} Hz) il rumore di una cassa esce dal subwoofer, come al cinema. Se il sub è spento o lontano dal microfono i bassi sembrano tagliati: per vedere la cassa da sola a banda intera scegli «Diretto alla scheda».</p>`:''})()}</div>
  <div class="panel"><h3>Lettura</h3><div class="rtspl"><span class="tc" id="rtSpl">—</span><small>dB SPL (stima)</small></div>
   <div class="xp"><label class="lbl">Scala</label><select data-r="scale"><option value="rel"${st.scale==='rel'?' selected':''}>Relativa (1 kHz = 0 dB), per tarare</option><option value="abs"${st.scale==='abs'?' selected':''}>Assoluta (dB SPL)</option></select>
   ${st.scale==='abs'?`<label class="lbl">Livello di riferimento</label><select data-r="refspl">${[[85,'85 dB SPL (cinema, L C R a fader 7.0)'],[82,'82 dB SPL (cinema, ogni surround)'],[79,'79 dB SPL'],[75,'75 dB SPL (casa, volume moderato)']].map(([v,n])=>`<option value="${v}"${st.refSpl===v?' selected':''}>${n}</option>`).join('')}</select>`:''}
@@ -270,6 +304,8 @@ window.__slotMatch=slotMatch;window.__SM=SM;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t||!t.closest('#rtaView'))return;const a=t.dataset.r;
  if(a==='ch'){const k=t.dataset.k==='mic'?null:+t.dataset.k;if(st.on&&st.ch===k){stop();return}start(k)}
  else if(a==='stop')stop();
+ else if(a==='cycle')cyclePink();
+ else if(a==='cyclestop'){CY.cancel=true;stop()}
  else if(a==='retry'){st.err=null;start(st.ch)}
  else if(a==='mem'){if(st.rel){st.mem=st.rel.slice();A.toast('Curva memorizzata')}render()}
  else if(a==='memx'){st.mem=null;render()}

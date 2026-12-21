@@ -53,7 +53,7 @@ function render(){
  <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button><button data-d="p-exp">Esporta</button>${p.calibOrig?'<button data-d="p-reset" title="Riporta livelli, ritardi, incroci ed EQ ai valori della calibrazione">Ripristina la calibrazione</button>':''}<button data-d="p-imp">Importa</button></div>
  <div class="row"><button hidden class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
  <label hidden class="lbl" for="dsLayout" style="margin:0 0 0 8px">Impianto</label><select hidden id="dsLayout">${['2.0','2.1','5.1','7.1'].map(l=>`<option value="${l}"${D.dsp.layout===l?' selected':''}>${l}</option>`).join('')}</select>
- ${p.calib?`<span class="badge ok">Correzione della calibrazione: ${({mix:'FIR a fase mista',fir:'FIR a fase minima',peq:'EQ parametrica',lin:'FIR a fase lineare (solo ampiezza)'})[p.calib.mode]||(fir?'FIR':'EQ parametrica')}</span><span class="note">Per cambiare tipo torna al passo FIR della calibrazione.</span>`:fir?'<span class="badge ok">correzione FIR attiva</span>':''}</div></div>
+ ${p.calib?`<span class="badge ok">Correzione della calibrazione: ${({mix:'FIR a fase mista',fir:'FIR a fase minima',peq:'EQ parametrica',lin:'FIR a fase lineare (solo ampiezza)'})[p.calib.mode]||(fir?'FIR':'EQ parametrica')}</span><span class="note">Per cambiare tipo di correzione usa la modalità Esperto in Calibrazione (in Semplice è FIR a fase mista).</span>`:fir?'<span class="badge ok">correzione FIR attiva</span>':''}</div></div>
 
  <div class="panel" style="margin-top:14px"><h3>Canali</h3>
  <div class="scroll"><table class="dsct"><thead><tr><th>Canale</th><th>Livello dB</th><th title="Con la calibrazione (in grigio): quanti metri la cassa è più vicina di quella più lontana">Distanza m<small class="thsub">− = più vicina</small></th><th>Ritardo ms</th><th>Incrocio</th><th>Fase</th><th>Muto</th><th>Solo</th><th>EQ</th><th></th></tr></thead><tbody>
@@ -70,7 +70,7 @@ function render(){
  <p class="note">Distanza: se la scrivi (m dal punto d'ascolto) i ritardi si calcolano da soli. In grigio, con la calibrazione: la differenza rispetto alla cassa più lontana (−1,42 = 1,42 m più vicina), come in Risultato › Livelli, ritardi e consigli. Il livello del sub include i dB del «Livello LFE».</p></div>
 
  <div class="panel" style="margin-top:14px"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
- <div class="fig" style="min-height:260px"><canvas id="dsGraph"></canvas></div>
+ <p class="note" style="margin-top:0">Tratteggiata chiara: curva misurata. Verde spessa: dopo la correzione. Blu punteggiata: correzione applicata. Gialla tratteggiata: obiettivo.</p><div class="fig" style="min-height:260px"><canvas id="dsGraph"></canvas></div>
  <div id="dsPeq"></div>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
 
@@ -108,10 +108,10 @@ function renderPeq(){const c=P().ch[sel];
  <td><button class="sm" data-d="f-del" data-i="${i}" aria-label="Elimina">×</button></td></tr>`).join('')}</tbody></table>`:'<p class="note">Nessun filtro su questo canale.</p>')+(c.geq&&c.geq.b.length?`<p class="note">In più: EQ a terzi d'ottava dal rumore rosa, ${c.geq.b.length} bande da ${c.geq.b[0][0]} a ${c.geq.b[c.geq.b.length-1][0]} Hz (si modifica in RTA › Calibrazione con rumore rosa). <button class="sm" data-d="geq-del">Togli da questo canale</button></p>`:'')}
 function graph(){const cv=$('#dsGraph');if(!cv)return;const c=P().ch[sel],fs=(A.AC&&A.AC.sampleRate)||48000;
  const eq=DSP.peqResponse(DSP.allPeq(c),GRID,fs);const m=window.__calData&&window.__calData(sel);
- const series=[];if(m&&m.meas)series.push({name:'Misura (media)',data:m.meas,color:'rgba(232,236,241,.55)',width:1.5});
+ const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:m.meas,color:'rgba(232,236,241,.75)',width:1.6,dash:[5,4]});
  if(m&&m.target)series.push({name:'Obiettivo',data:m.target,color:'#d9a441',width:1.5,dash:[6,4]});
- if(m&&m.meas)series.push({name:'Misura corretta',data:m.meas.map((v,i)=>v+eq[i]),color:'#3fcf8e',width:2});
- series.push({name:'EQ',data:eq,color:'#4c9be8',width:2.5});
+ if(m&&m.meas)series.push({name:'Dopo la correzione',data:m.meas.map((v,i)=>v+eq[i]),color:'#3fcf8e',width:3});
+ series.push({name:'Correzione applicata',data:eq,color:'#4c9be8',width:2.2,dash:[2,3]});
  const all=series.flatMap(s=>s.data);const mx=Math.max(12,Math.ceil(Math.max(...all)/6)*6),mn=Math.min(-24,Math.floor(Math.min(...all)/6)*6);
  drawGraph(cv,series,{ymin:Math.max(mn,-48),ymax:Math.min(mx,24),legend:true})}
 function setDistances(){const p=P(),L=CLs();const ds=L.map(k=>p.ch[k].dist);if(ds.some(d=>d==null||d===''||isNaN(d)))return;

@@ -491,7 +491,7 @@ aumento massimo 2 dB per banda).
    misure e registro (nessun dato personale) da allegare a una segnalazione su GitHub o da
    mandare su Discord.
 
-RoomCurve è gratuito e open source (licenza GPL-3.0), creato da Alessandro Orlandini e Mauro Ottonello ·
+RoomCurve è gratuito e open source (licenza GPL-3.0), creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56 ·
                                                                 ⭐
 https://github.com/orlandinialle12/RoomCurve · Se ti è utile, una su GitHub aiuta altre persone a trovarlo.
 

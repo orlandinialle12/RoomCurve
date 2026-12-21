@@ -22,17 +22,56 @@
 <main>
 <div class="gbar" id="gbar" hidden></div>
 
+<section class="view" id="v-sinottico"><div class="ovg2">
+  <div class="panel"><h3>Volume</h3>
+    <div class="bigvol"><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output class="tc" id="bigVol">0.0 dB</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="mute" id="bMute2">Muto</button></div>
+    <input type="range" id="volRange" min="-40" max="6" step="0.5" value="0" aria-label="Volume">
+    <label class="tone"><span>Bilanciamento</span><input type="range" id="balRange" min="-6" max="6" step="0.5" value="0" aria-label="Bilanciamento sinistra destra"><output class="tc" id="balOut">centro</output></label>
+    <p class="note">Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione.</p>
+    <label class="lbl">Profilo d'ascolto</label>
+    <div class="row" style="margin:0" id="profRow"></div>
+    <label class="chk"><input type="checkbox" id="eAutoProf"> Automatico: Film con l'audio multicanale, Musica con quello stereo</label>
+    <div class="tones" id="tones"></div>
+    <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
+  </div>
+  <div class="panel"><h3>Livelli</h3>
+    <h3 class="sp" style="margin-top:0">Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>stereo → 5.1</span></h3><div class="met" data-met="in"></div>
+    <h3 class="sp">Uscita (verso la scheda audio, dopo il DSP)</h3><div class="met" data-met="out"></div>
+    <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
+    <div id="sumMain"></div>
+    <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl></div>
+  </div>
+  <div class="panel"><h3>Canali: livello e ritardo</h3>
+    <p class="note" style="margin-top:0">Valori dello slot attivo. Correggili a mano, poi premi «Sovrascrivi lo slot» per salvarli nel banco di memoria.</p>
+    <div id="synCh"></div>
+    <div class="row"><button class="big" data-a="syn-save">Sovrascrivi lo slot</button><button data-a="syn-reset">Ripristina i valori dello slot</button></div>
+  </div>
+  <div class="panel"><h3>Suono</h3>
+    <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
+    <label class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</label>
+    <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">Converti in 5.1</button></div>
+    <div class="row adv" id="upStyleRow" style="margin:6px 0 0"><button class="sm" data-a="ups" data-v="full">Voce al centrale + ambienza</button><button class="sm" data-a="ups" data-v="center">Solo voce al centrale</button><button class="sm" data-a="ups" data-v="amb">Solo ambienza nei surround</button></div>
+    <div class="row adv" style="margin-top:10px"><button data-a="dsp-on" id="bDsp">DSP attivo</button></div>
+    <h3 class="sp">Test delle vibrazioni</h3>
+    <div class="row" style="margin:0;align-items:center"><button data-a="vib" id="bVib">Avvia (bassi da 20 a 120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
+    <p class="note">Un suono lento sale dai bassi più profondi: ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p>
+    <h3 class="sp">Analizzatore</h3>
+    <p class="note" style="margin-top:0">Rumore rosa e barre a terzi d'ottava, con il ciclo dei canali e il controllo di coerenza.</p>
+    <div class="row" style="margin:0"><a href="#rta"><button>Apri l'Analizzatore</button></a></div>
+  </div>
+</div></section>
+
 <section class="view" id="v-motore"><div class="note updtop" id="updTop" hidden></div><div class="ovg2">
   <div class="panel"><h3>Correzione</h3>
     <p class="note adv" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
-    <div id="engKindRow" class="adv"><label class="lbl" for="eKind">Motore audio</label>
+    <div id="engKindRow"><label class="lbl" for="eKind">Motore audio</label>
     <select id="eKind"><option value="native">RoomCurve (solo Windows)</option><option value="camilla">CamillaDSP (Linux, macOS; su Windows sperimentale)</option></select></div>
-    <div id="natBox" class="adv">
+    <div id="natBox">
     <label class="lbl" for="eIn">Sorgente: scheda virtuale (es. CABLE Input)</label>
     <select id="eIn"></select>
     <label class="lbl" for="eOut">Uscita: scheda audio vera (multicanale, collegata all'impianto)</label>
     <select id="eOut"></select>
-    <div class="adv"><label class="lbl" for="eMode">Collegamento alla scheda vera</label>
+    <div><label class="lbl" for="eMode">Collegamento alla scheda vera</label>
     <select id="eMode"><option value="exclusive">WASAPI esclusivo (consigliato)</option><option value="asio">ASIO (driver della scheda)</option><option value="shared">WASAPI condiviso (passa dal mixer di Windows)</option></select>
     <p class="note good" id="asioRec" hidden></p>
     <div id="asioRow" hidden><label class="lbl" for="eAsio">Driver ASIO</label><select id="eAsio"></select></div>
@@ -46,32 +85,18 @@
     <div class="note" id="eMsg"></div>
     <div class="row" id="vbcRow" hidden><button data-a="vbcable">Scarica e installa VB-CABLE</button></div>
   </div>
-  <div class="panel"><h3>Suono</h3>
-    <div hidden><div class="row" style="margin:0"><button data-a="lay" data-v="2.0">2.0</button><button data-a="lay" data-v="2.1">2.1</button><button data-a="lay" data-v="5.1" id="lay51">5.1</button><button data-a="lay" data-v="7.1" id="lay71">7.1</button></div></div>
-    <label class="lbl">Contenuti stereo (YouTube, musica, film in stereo)</label>
-    <div class="row" style="margin:0"><button data-a="up" data-v="off" id="upOff">Lascia in stereo</button><button data-a="up" data-v="auto" id="upAuto">Converti in 5.1</button></div>
-    <div class="row adv" id="upStyleRow" style="margin:6px 0 0"><button class="sm" data-a="ups" data-v="full">Voce al centrale + ambienza</button><button class="sm" data-a="ups" data-v="center">Solo voce al centrale</button><button class="sm" data-a="ups" data-v="amb">Solo ambienza nei surround</button></div>
-    
-    <label class="lbl">Profilo d'ascolto</label>
-    <div class="row" style="margin:0" id="profRow"></div>
-    <label class="chk"><input type="checkbox" id="eAutoProf"> Automatico: Film con l'audio multicanale, Musica con quello stereo</label>
-    <div class="tones" id="tones"></div>
-    <p class="note adv">Film: il suono della calibrazione. Musica: bassi e alti per la musica. Notte: esplosioni più basse e dialoghi più alti.</p>
-    <div class="row adv" style="margin:0"><button data-a="dsp-on" id="bDsp">DSP attivo</button></div>
-    <div id="sumMain"></div>
-    <div class="adv"><h3 class="sp">Stato</h3><dl class="kv" id="eInfo"></dl></div>
+  <div class="panel" id="asioMapPanel" hidden><h3>Uscite ASIO: quale cassa su quale uscita</h3>
+    <p class="note" style="margin-top:0">Di serie RoomCurve usa l'ordine standard: L 1, R 2, C 3, sub 4, posteriori 5-6, surround 7-8. Se la tua scheda ha solo alcune uscite collegate (per esempio 3 coppie: 1-2, 3-4, 5-6), metti qui ogni cassa sull'uscita giusta: per un 5.1 con 3 coppie, surround sinistro su Uscita 5 e surround destro su Uscita 6. Poi controlla con la Prova canali qui sotto.</p>
+    <div id="asioMapBox"></div>
+    <p class="note bad" id="asioMapWarn" hidden></p>
+    <div class="row"><button data-a="asio-map-reset">Torna all'ordine standard</button></div>
   </div>
-  <div class="panel adv"><h3>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>stereo → 5.1</span></h3><div class="met" data-met="in"></div></div>
-  <div class="panel adv"><h3>Uscita (verso la scheda audio, dopo il DSP)</h3><div class="met" data-met="out"></div>
-    <h3 class="sp">Prova canali · rumore rosa −20 dBFS</h3>
+  <div class="panel"><h3>Prova canali · rumore rosa −20 dBFS</h3>
     <div class="row" id="tBtns" style="margin:0"></div>
     <div class="row"><button data-a="tcyc" id="bCyc">Ciclo automatico</button><button data-a="tstop">Ferma</button></div>
-    <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP.</p>
-    <div class="adv"><h3 class="sp">Test delle vibrazioni</h3>
-    <div class="row" style="margin:0;align-items:center"><button data-a="vib" id="bVib">Avvia (bassi da 20 a 120 Hz, 1 minuto)</button><output class="tc vibf" id="vibF"></output></div>
-    <p class="note">Un suono lento sale dai bassi più profondi: ascolta se qualcosa vibra o fa rumore (mobili, vetri, pannelli, mensole) e annota la frequenza che vedi qui sopra in quel momento. Tieni il volume come quando guardi un film.</p></div>
+    <p class="note">La prova esce direttamente sulla scheda vera, passando dal DSP. Serve a controllare che ogni cassa suoni dal posto giusto.</p>
   </div>
-  <div class="panel adv" id="refPanel"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
+  <div class="panel" id="refPanel"><h3>Volume di riferimento (come al cinema)</h3><div id="refBox"></div>
   </div>
 </div></section>
 
@@ -95,7 +120,7 @@
   </div></div></section>
 
 <section class="view" id="v-impostazioni">
-<div class="rcsign"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Creato da Alessandro Orlandini e Mauro Ottonello</span></div></div><div class="ovg2">
+<div class="rcsign"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Creato da Alessandro Orlandini, Mauro Ottonello e Stefano Barucchi, con la collaborazione di cheekit56</span></div></div><div class="ovg2">
   <div class="panel"><h3>Lingua / Language</h3>
     <select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
     
@@ -137,7 +162,7 @@
     <p class="note xp">Il telefono deve essere sulla stessa rete Wi-Fi del PC. Apri il link nel browser del telefono e aggiungilo alla schermata Home. Il link contiene un codice segreto: senza codice la pagina non risponde. La prima volta Windows può chiedere di consentire l'accesso alla rete: scegli «Reti private».</p>
   </div>
   <div class="panel about"><h3>Informazioni</h3>
-    <p class="aboutby">RoomCurve è stato creato da <b>Alessandro Orlandini</b> e <b>Mauro Ottonello</b>.</p>
+    <p class="aboutby">RoomCurve è stato creato da <b>Alessandro Orlandini</b>, <b>Mauro Ottonello</b> e <b>Stefano Barucchi</b>, con la collaborazione di <b>cheekit56</b>.</p>
     <p class="note">Programma gratuito e open source. La centratura del microfono si basa sul metodo dello strumento Mic Centering 1.1 (licenza MIT); le altre licenze sono nel file THIRD-PARTY.txt.</p>
     <div class="row"><button data-a="url" data-u="https://roomcurve.app/">Sito</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve">GitHub</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Discord</button><button class="pri" data-a="url" data-u="https://ko-fi.com/roomcurve">☕ Sostieni su Ko-fi</button></div>
   </div>

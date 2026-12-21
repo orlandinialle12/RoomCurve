@@ -936,3 +936,24 @@ body.wzon,html:not(.light) body.wzon{background:var(--bg)}
 .zbox.seq{margin-top:10px}.zbox.seq h4{margin:0 0 6px}
 .seqst{border-left:3px solid var(--line,#888);padding:4px 0 4px 8px;margin:6px 0}.seqst.done{border-left-color:var(--ok,#3a3);opacity:.85}
 .seqst>b:first-child{display:inline-block;min-width:1.4em}
+
+/* Sinottico e Input (2026-12-21): pannello di ascolto e settaggi di ingresso, compatti senza scorrimento */
+#v-sinottico .top{border:1px solid var(--ln);border-radius:12px;margin-bottom:14px}
+.bigvol{display:flex;align-items:center;gap:10px;margin:6px 0}
+.bigvol output{font-size:34px;font-weight:700;min-width:4.2em;text-align:center}
+.bigvol output small{display:block;font-size:13px;color:var(--mu);font-weight:400}
+.bigvol button{min-width:52px;min-height:52px;font-size:22px}
+#volRange{width:100%;height:34px}
+.syntab{border-collapse:collapse;width:100%}
+.syntab th{text-align:left;color:var(--mu);font-size:13px;padding:2px 8px 6px 0}
+.syntab td{padding:3px 8px 3px 0}
+.syntab input{width:96px}
+#v-motore .ovg2{align-items:start}
+@media(min-width:1101px){#v-motore .panel{padding-bottom:12px}#v-sinottico .met{height:104px}}
+/* Misura compatta, legenda Curva coerente, conferma Zero */
+.wzleft svg{max-height:230px}
+.wzright .mgraph{height:240px}
+.wzright .zbox{margin-top:10px}
+.leg i.ln.thin{border-top:2px dashed #9fb4c8}
+.leg i.ln.thick{border-top:4px solid #3fcf8e}
+.zok{background:rgba(63,207,142,.14);border:1px solid #3fcf8e;border-radius:10px;padding:10px 12px;font-weight:600}

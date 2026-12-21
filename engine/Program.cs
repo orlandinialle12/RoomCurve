@@ -29,7 +29,7 @@ public static class Program
         if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) & ArtProc.SelfTest(Console.WriteLine) & SincResampler.SelfTest(Console.WriteLine) & LinkedLimiter.SelfTest(Console.WriteLine) & Engine.OutMapSelfTest(Console.WriteLine) ? 0 : 1;
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High; } catch { }
         var eng = new Engine(Emit);
-        string lastIn = null, lastOut = null, lastMode = "exclusive", lastAsio = null; bool want = false;
+        string lastIn = null, lastOut = null, lastMode = "exclusive", lastAsio = null; int[] lastAsioMap = null; bool want = false;
         // tutte le operazioni sulle schede su un solo thread STA (alcuni driver ASIO lo richiedono)
         var jobs = new System.Collections.Concurrent.BlockingCollection<Action>();
         var worker = new Thread(() => { foreach (var j in jobs.GetConsumingEnumerable()) { try { j(); } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } } }) { IsBackground = true };
@@ -41,7 +41,7 @@ public static class Program
         var retry = new System.Threading.Timer(_ =>
         {
             if (!want || eng.Running || lastIn == null) return;
-            jobs.Add(() => { if (want && !eng.Running) try { eng.Start(lastIn, lastOut, lastMode, lastAsio); } catch { } });
+            jobs.Add(() => { if (want && !eng.Running) try { eng.Start(lastIn, lastOut, lastMode, lastAsio, lastAsioMap); } catch { } });
         }, null, 3000, 3000);
         Emit(new { ev = "ready", version = (typeof(Program).Assembly.GetName().Version ?? new Version(0, 0)).ToString(3) });
         string line;
@@ -56,8 +56,8 @@ public static class Program
                 {
                     case "devices": Do(() => Emit(Engine.ListDevices())); break;
                     case "start":
-                        lastIn = (string)n["in"]; lastOut = (string)n["out"]; lastMode = (string)n["mode"] ?? "exclusive"; lastAsio = (string)n["asio"]; want = true;
-                        Do(() => { try { eng.Start(lastIn, lastOut, lastMode, lastAsio); } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } });
+                        lastIn = (string)n["in"]; lastOut = (string)n["out"]; lastMode = (string)n["mode"] ?? "exclusive"; lastAsio = (string)n["asio"]; lastAsioMap = n["asioMap"]?.Deserialize<int[]>(opt); want = true;
+                        Do(() => { try { eng.Start(lastIn, lastOut, lastMode, lastAsio, lastAsioMap); } catch (Exception ex) { Emit(new { ev = "error", msg = ex.Message }); } });
                         break;
                     case "stop": want = false; Do(eng.Stop); break;
                     case "config":
