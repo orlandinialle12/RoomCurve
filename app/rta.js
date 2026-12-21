@@ -180,7 +180,7 @@ function devOf(k){const m=avgDb(k);if(!m)return null;const tp=tPts(k),t=BANDS.ma
  const dev=BANDS.map((_,i)=>m[i]-t[i]-off);return{m,t,B,dev,lvl:mean(BANDS.map((_,i)=>i).filter(i=>k===3?BANDS[i]>=31.5&&BANDS[i]<=80:BANDS[i]>=500&&BANDS[i]<=2000).map(i=>m[i]-t[i]))}}
 function summary(k){const d=devOf(k);if(!d||!d.B.length)return null;const e=d.B.map(i=>d.dev[i]);return{rms:Math.sqrt(mean(e.map(x=>x*x))),out:e.filter(x=>Math.abs(x)>3).length,n:e.length}}
 async function pinkMeasure(){
- if(PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Correzione: il rumore rosa passa dal DSP');return}
+ if(PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Input: il rumore rosa passa dal DSP');return}
  PK.on=true;PK.cancel=false;const was={avg:st.avg,path:st.path};stop();st.path='dsp';st.avg='inf';
  const fail=[];
  try{for(const k of pinkCh()){if(PK.cancel)break;PK.cur=k;PK.msg=PK.mmm?`${NAMES[k]}: muovi lentamente il microfono intorno alla testa…`:`Posizione ${PK.pos+1}: ${NAMES[k]}…`;render();await start(k);await sleep(1800);st.acc=null;st.n=0;
@@ -199,7 +199,7 @@ async function pinkMeasure(){
 const SM={on:false,cancel:false,msg:'',res:null};
 const cW=f=>{const f2=f*f,a=12194*12194;return 20*Math.log10(a*f2/((f2+20.6*20.6)*(f2+a)))+0.06};
 async function slotMatch(){
- if(SM.on||PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Correzione: il rumore rosa passa dal DSP');return}
+ if(SM.on||PK.on)return;const E=A.E||{};if(!E.running){A.toast('Avvia prima la correzione nella pagina Input: il rumore rosa passa dal DSP');return}
  const sv=A.savedSlots();if(sv.length<2){A.toast('Salva almeno 2 slot per pareggiarli');return}
  if(!A.D.dsp.on){A.toast('Metti «Dopo» (correzione accesa) prima di pareggiare gli slot');return}
  SM.on=true;SM.cancel=false;SM.res=null;const was={avg:st.avg,path:st.path,cur:A.D.dsp.cur};stop();st.path='dsp';st.avg='inf';

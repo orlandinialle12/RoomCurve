@@ -115,20 +115,20 @@ function recordAll(){return mics.map(m=>{const chunks=[];let first=null;m.node.p
 /* ---------- regolazione automatica dei volumi ---------- */
 // Prima ascolta tutti i canali, poi sceglie il livello generale (fino a 0 dBFS) e quello di ogni cassa:
 // così con un microfono poco sensibile si alza il segnale di prova invece del guadagno del microfono.
-async function autoVolume(){if(busy)return;if(camOff()){msg=A.camMode()?'Con CamillaDSP il segnale di prova passa dalla correzione: avviala nella pagina Correzione, poi premi di nuovo «Regola automaticamente».':'Con l\'uscita esclusiva o ASIO il segnale di prova passa dalla correzione: avviala nella pagina Correzione, poi premi di nuovo «Regola automaticamente».';render();return}autoVol=true;busy=true;
+async function autoVolume(){if(busy)return;if(camOff()){msg=A.camMode()?'Con CamillaDSP il segnale di prova passa dalla correzione: avviala nella pagina Input, poi premi di nuovo «Regola automaticamente».':'Con l\'uscita esclusiva o ASIO il segnale di prova passa dalla correzione: avviala nella pagina Input, poi premi di nuovo «Regola automaticamente».';render();return}autoVol=true;busy=true;
  try{await openMics();const m=mics[0],goal=-28,c=C(),read={};
   for(const k of chans()){if(cancel)break;msg=`Ascolto ${NAMES[k]}…`;paintVol();startLevel(k);await sleep(1400);
    let s=0;for(let j=0;j<6;j++){s+=micLevel(m).rms;await sleep(120)}read[k]=s/6}
   stopLevel();
   const ok=Object.keys(read).map(Number).filter(k=>read[k]>-75);
   if(ok.length){const old={},need={};for(const k of ok){old[k]=outDb(k);need[k]=old[k]+(goal-read[k])}   // livello d'uscita che servirebbe a ogni cassa
-   c.level=clamp(Math.round(Math.max(...ok.map(k=>need[k]))-6),-40,0);          // le casse più deboli hanno ancora 6 dB di margine nel loro cursore
-   for(const k of ok){c.chGain[k]=clamp(Math.round((Math.min(0,need[k])-c.level)*2)/2,-20,12);c.volRead[k]=Math.round((read[k]+outDb(k)-old[k])*10)/10}}
+   c.level=clamp(Math.round(Math.max(...ok.map(k=>need[k]))-6),-40,-6);         // tetto di sicurezza -6 dBFS: oltre, prima si controlla il volume ingresso del microfono
+   for(const k of ok){c.chGain[k]=clamp(Math.round((Math.min(-6,need[k])-c.level)*2)/2,-20,12);c.volRead[k]=Math.round((read[k]+outDb(k)-old[k])*10)/10}}
   for(const k of Object.keys(read).map(Number))if(read[k]<=-75)c.volRead[k]=null;
   const low=ok.filter(k=>c.volRead[k]<goal-6),deaf=Object.keys(read).map(Number).filter(k=>read[k]<=-75);
   msg=!ok.length?'Il microfono non ha sentito nessuna cassa: controlla che il microfono scelto sia quello giusto, che la correzione sia avviata e che l\'amplificatore sia acceso e non in muto. I volumi non sono stati cambiati.'
    :deaf.length?`Il microfono non ha sentito ${deaf.map(k=>A.LBL[k]).join(', ')}: controlla cavi e uscite di queste casse. Le altre sono state regolate.`
-   :low.length?`Alza il volume dell'amplificatore. Anche con il segnale di prova al massimo, ${low.map(k=>A.LBL[k]).join(', ')} arriva basso al microfono: alza il volume dell'amplificatore o del processore. Lo sweep misura bene anche intorno a −45 dBFS, non serve alzare il guadagno del microfono.`
+   :low.length?`Il microfono legge basso (${low.map(k=>A.LBL[k]).join(', ')}). Prima controlla che il volume di ingresso del microfono in Windows sia a 100: se è basso, l'impianto dovrebbe suonare troppo forte per compensare, e RoomCurve non spinge il segnale di prova sopra −6 dBFS. Con il microfono a 100, alza semmai un po' il volume dell'amplificatore. Lo sweep misura bene anche intorno a −45 dBFS.`
    :`Livelli a posto: tutti i canali arrivano al microfono intorno a ${goal} dBFS (segnale di prova a ${c.level} dBFS).`;
  }catch(e){msg=errMsg(e)}
  finally{stopLevel();busy=false;autoVol=false;cancel=false;A.measureEnd();A.save();render()}}
