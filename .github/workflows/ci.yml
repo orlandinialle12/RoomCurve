@@ -17,7 +17,7 @@ jobs:
           $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
           gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe -D vecchia
           (Get-FileHash vecchia\RoomCurve-Windows.exe).Hash
-          for ($n = 1; $n -le 4; $n++) {
+          for ($n = 1; $n -le 8; $n++) {
             $t = Get-Date
             $p = Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -PassThru; $null = $p.Handle
             $visti = @{}
@@ -27,8 +27,7 @@ jobs:
             if (!$ok) { $visti.GetEnumerator() | Sort-Object Value | ForEach-Object { "   $($_.Value) $($_.Key)" }
               Get-ChildItem $d -ErrorAction SilentlyContinue | Out-Host
               Get-ChildItem $env:TEMP -Filter 'ns*' | Out-Host
-              Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=$t} -ErrorAction SilentlyContinue | Select-Object -First 8 TimeCreated,ProviderName,Message | Format-List | Out-Host
-              Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';StartTime=$t} -ErrorAction SilentlyContinue | Select-Object -First 8 TimeCreated,Id,Message | Format-List | Out-Host
-              Start-Sleep 10; "dopo 10 s: $(Test-Path "$d\RoomCurve.exe")" }
+              Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';StartTime=$t} -ErrorAction SilentlyContinue | Select-Object -First 3 TimeCreated,Id | Format-List | Out-Host
+              Start-Sleep 10; Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=$t} -ErrorAction SilentlyContinue | Where-Object { $_.Id -in 1000,1001 } | ForEach-Object { "EVENTO $($_.Id) " + ($_.Message -replace '\s+',' ') }; "dopo 10 s: $(Test-Path "$d\RoomCurve.exe")" }
             else { $u = Get-ChildItem $d -Filter 'Uninstall*.exe' | Select-Object -First 1; Start-Process $u.FullName -ArgumentList '/S','/currentuser' -Wait; Start-Sleep 8; Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }
           }
