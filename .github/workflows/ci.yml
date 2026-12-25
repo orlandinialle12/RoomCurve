@@ -1,288 +1,34 @@
-# Controlli automatici a ogni modifica: formule dei filtri e configurazioni CamillaDSP verificate con il vero camilladsp
 name: Controlli
 on:
-  push:
-    branches: [main, 'electron-*']
-  pull_request:
   workflow_dispatch:
-permissions:
-  contents: read
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Formule e traduzione per CamillaDSP
-        run: |
-          node test/run.js
-          node test/speakerfir.js
-          node test/clock.js
-          node test/headless.js
-          node test/server-mode.js
-          node test/browser-control.js
-          node test/dspgraph.js
-      - name: Scarica CamillaDSP
-        run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true; sudo apt-get install -y -qq libpulse0
-          curl -sSL -o cdsp.tgz https://github.com/HEnquist/camilladsp/releases/download/v4.1.3/camilladsp-linux-pulseaudio-amd64.tar.gz
-          tar xzf cdsp.tgz
-          ./camilladsp --version
-      - name: CamillaDSP accetta le configurazioni di RoomCurve
-        run: |
-          for f in test/out/check/*.yml; do echo "== $f"; ./camilladsp --check "$f"; done
-          # anche la versione con PulseAudio, come la usa il programma su Linux
-          ./camilladsp --check test/out/pulse-51.yml
-      - name: Un impulso attraverso camilladsp suona come il calcolo di RoomCurve
-        run: |
-          ./camilladsp test/out/ascolto.yml
-          node test/compare.js
-      - name: Linux, suono vero canale per canale (PulseAudio e PipeWire)
-        run: |
-          sudo apt-get install -y -qq pulseaudio pulseaudio-utils libasound2-plugins
-          CDSP=$PWD/camilladsp node test/pulse-audio.js
-      - name: La correzione della cassa attraverso camilladsp esce come il filtro
-        run: |
-          for f in cassa cassa-passante; do ./camilladsp test/out/$f.yml; node test/speakerfir.js uscita; done
-  interfaccia:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Prepara un browser senza finestra
-        run: |
-          npm install --no-save --no-audit --no-fund playwright@1
-          npx playwright install --with-deps chromium
-      - name: Il programma si usa come un utente (profili, conversione 5.1, volume, calibrazione)
-        run: |
-          node test/ui.js
-          node test/ui-speakerfir.js
-          node test/ui-autostart.js
-          node test/ui-strada.js
-          node test/ui-microfono.js
-  docker:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: RoomCurve Server, il container si costruisce
-        run: docker build -f server/Dockerfile -t roomcurve-server:local .
-      - name: Il container parte, risponde solo con il codice, scrive il registro e tiene le impostazioni
-        run: |
-          docker compose -f server/docker-compose.yml config -q
-          docker run -d --name rc --init --network host -e ROOMCURVE_SERVER_KEY=provaci12345 -v rcdata:/home/roomcurve/.config/RoomCurve roomcurve-server:local
-          for i in $(seq 1 45); do c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=provaci12345" || true); [ "$c" = 200 ] && break; sleep 2; done
-          docker logs rc 2>&1 | tail -30
-          echo "con codice: $c"; [ "$c" = 200 ]
-          b=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=sbagliato123"); echo "codice sbagliato: $b"; [ "$b" != 200 ]
-          docker logs rc 2>&1 | grep -q '\[server\] RoomCurve Server'
-          if docker logs rc 2>&1 | grep -q provaci12345; then echo "ERRORE: il codice segreto finisce nel registro"; exit 1; fi
-          docker exec rc test -s /home/roomcurve/.config/RoomCurve/server.json
-          docker exec rc camilladsp --version
-          docker restart -t 10 rc; sleep 12; [ "$(docker inspect -f '{{.State.Running}}' rc)" = true ]
-      - name: Modalità leggera (solo Node), stesse prove
-        run: |
-          docker rm -f rc
-          docker compose -f server/docker-compose.light.yml config -q
-          docker build -f server/Dockerfile.light -t roomcurve-server:light .
-          docker run -d --name rl --init --network host -e ROOMCURVE_SERVER_KEY=provaci12345 -v rldata:/home/roomcurve/.config/RoomCurve roomcurve-server:light
-          for i in $(seq 1 30); do c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=provaci12345" || true); [ "$c" = 200 ] && break; sleep 1; done
-          docker logs rl 2>&1 | tail -20
-          [ "$c" = 200 ]
-          b=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8780/?k=sbagliato123"); [ "$b" != 200 ]
-          curl -s -X POST -H 'x-roomcurve-key: provaci12345' -d '{"args":[""]}' http://127.0.0.1:8780/api/cam-find | grep -q /usr/local/bin/camilladsp
-          if docker logs rl 2>&1 | grep -q provaci12345; then echo "ERRORE: il codice segreto finisce nel registro"; exit 1; fi
-          docker exec rl test -s /home/roomcurve/.config/RoomCurve/server.json
-  ffmpeg:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - id: cache
-        uses: actions/cache@v4
-        with:
-          path: ffmpeg-out
-          key: ffmpeg-ac3-win64-${{ hashFiles('build/ffmpeg-ac3.sh') }}
-      - name: FFmpeg ridotto (LGPL) per l'uscita codificata AC3 / E-AC-3
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get update -qq || true
-          sudo apt-get install -y -qq mingw-w64
-          bash build/ffmpeg-ac3.sh ffmpeg-out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ffmpeg-ac3-win64
-          path: ffmpeg-out
-  engine:
-    needs: ffmpeg
+  installa:
     runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        m: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-      - name: Il motore audio di Windows si compila
-        run: dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o engine/bin/publish
-      - name: La conversione in 5.1 mette la voce al centrale e l'ambienza ai surround
-        run: engine/bin/publish/RoomCurveEngine.exe --test-upmix
-      - uses: actions/download-artifact@v4
-        with:
-          name: ffmpeg-ac3-win64
-          path: engine/bin/publish
-      - name: Uscita codificata AC3 / E-AC-3 (pacchetti IEC 61937 in tempo reale, senza scheda audio)
-        run: engine/bin/publish/RoomCurveEngine.exe --test-bitstream engine/bin/publish/ffmpeg.exe
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Le prove passano anche su Windows (righe CRLF)
-        run: node test/run.js
-      - name: Anche l'installazione di Windows si crea
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: |
-          npm install --no-audit --no-fund
-          npx electron-builder --win nsis --publish never
-      # non basta che l'installer si crei: si aggiorna la versione pubblicata, si apre il programma, si usa, si controlla che i dati restino
-      - name: "Si installa sopra la versione pubblicata, tiene i dati, si apre e si usa"
-        shell: pwsh
+      - shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          FOTO: foto
         run: |
-          npm install --no-save --no-audit --no-fund playwright@1 | Out-Null
-          $d = "$env:LOCALAPPDATA\Programs\RoomCurve"; $u = "$env:APPDATA\RoomCurve"
-          $env:ATTESO = (node -p "require('./package.json').devDependencies.electron.split('.')[0]")
+          $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
           gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe -D vecchia
-          Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -Wait
-          for ($i = 0; $i -lt 90 -and !((Test-Path "$d\resources\engine\RoomCurveEngine.exe") -and (Test-Path "$d\RoomCurve.exe")); $i++) { Start-Sleep 1 }
-          Start-Sleep 5   # l'installazione silenziosa finisce di scrivere i file dopo essere tornata
-          if (!(Test-Path "$d\RoomCurve.exe")) {   # a volte sulla macchina di GitHub manca il programma: si scrive perché e si riprova una volta sola
-            Write-Host "RoomCurve.exe manca dopo l'installazione della versione pubblicata"; Get-ChildItem $d -ErrorAction SilentlyContinue | Format-Table Name,Length | Out-Host
-            Get-Process | Where-Object { $_.Name -match 'RoomCurve|Un_|Au_' } | Format-Table Name,Id | Out-Host
-            Get-MpThreatDetection -ErrorAction SilentlyContinue | Select-Object -Last 3 InitialDetectionTime,ProcessName,Resources | Format-List | Out-Host
-            Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -Wait; Start-Sleep 30
-            if (!(Test-Path "$d\RoomCurve.exe")) { throw "la versione pubblicata non si installa" }
+          (Get-FileHash vecchia\RoomCurve-Windows.exe).Hash
+          for ($n = 1; $n -le 4; $n++) {
+            $t = Get-Date
+            $p = Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -PassThru; $null = $p.Handle
+            $visti = @{}
+            while (!$p.HasExited) { Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $p.Id -or $_.Name -match 'tasklist|taskkill|find.exe|RoomCurve' } | ForEach-Object { $k = "$($_.Name) $($_.CommandLine)"; if (!$visti[$k]) { $visti[$k] = [math]::Round(((Get-Date) - $t).TotalSeconds, 1) } }; Start-Sleep -Milliseconds 150 }
+            $s = [math]::Round(((Get-Date) - $t).TotalSeconds, 1); $ok = Test-Path "$d\RoomCurve.exe"
+            "PROVA $n uscita $($p.ExitCode) secondi $s installato $ok"
+            if (!$ok) { $visti.GetEnumerator() | Sort-Object Value | ForEach-Object { "   $($_.Value) $($_.Key)" }
+              Get-ChildItem $d -ErrorAction SilentlyContinue | Out-Host
+              Get-ChildItem $env:TEMP -Filter 'ns*' | Out-Host
+              Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=$t} -ErrorAction SilentlyContinue | Select-Object -First 8 TimeCreated,ProviderName,Message | Format-List | Out-Host
+              Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';StartTime=$t} -ErrorAction SilentlyContinue | Select-Object -First 8 TimeCreated,Id,Message | Format-List | Out-Host
+              Start-Sleep 10; "dopo 10 s: $(Test-Path "$d\RoomCurve.exe")" }
+            else { $u = Get-ChildItem $d -Filter 'Uninstall*.exe' | Select-Object -First 1; Start-Process $u.FullName -ArgumentList '/S','/currentuser' -Wait; Start-Sleep 8; Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }
           }
-          $p = Start-Process "$d\RoomCurve.exe" -PassThru; Start-Sleep 20; Get-Process RoomCurve | Stop-Process -Force
-          New-Item -ItemType Directory -Force "$u\dati" | Out-Null; Set-Content "$u\dati\prova-ci.json" '{"calibrazione":"resta"}' -NoNewline
-          $prima = (Get-Item "$d\RoomCurve.exe").VersionInfo.FileVersion
-          $new = (Get-ChildItem installer -Recurse -Filter 'RoomCurve Setup*.exe' | Select-Object -First 1).FullName
-          Start-Process $new -ArgumentList '/S','/currentuser','--updated' -Wait; Start-Sleep 20
-          if ((Get-Content "$u\dati\prova-ci.json" -Raw) -ne '{"calibrazione":"resta"}') { throw "i dati non sono rimasti" }
-          "dati rimasti dopo l'aggiornamento (prima era la $prima)"
-          node test/app-vera.js "$d\RoomCurve.exe"
-          if ($LASTEXITCODE) { throw "prova del programma vero non superata" }
-      # versione da provare a mano senza toccare quella installata: cartella a parte, dati separati, niente aggiornamenti (prova.flag)
-      - name: Versione di prova che non tocca quella installata
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        shell: pwsh
-        run: |
-          Set-Content prova.flag 'prova'
-          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json'));p.build.files.push('prova.flag');p.build.directories.output='prova';fs.writeFileSync('prova.json',JSON.stringify(p.build))"
-          npx electron-builder --win dir --publish never --config prova.json
-          if (!(Test-Path prova\win-unpacked\RoomCurve.exe)) { throw "versione di prova non creata" }
-          Rename-Item prova\win-unpacked 'RoomCurve Prova'
-          $env:ATTESO = (node -p "require('./package.json').devDependencies.electron.split('.')[0]"); $env:PROVA = '1'
-          node test/app-vera.js "prova\RoomCurve Prova\RoomCurve.exe"
-          if ($LASTEXITCODE) { throw "versione di prova non superata" }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: RoomCurve-Prova-senza-installazione
-          path: prova/RoomCurve Prova
-          include-hidden-files: true
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: foto-windows
-          path: foto
-          retention-days: 14
-      # installer di prova da scaricare dalla pagina dei controlli (serve l'accesso a GitHub): non è una versione pubblicata
-      - uses: actions/upload-artifact@v4
-        with:
-          name: RoomCurve-prova-windows
-          path: installer/**/*.exe
-          if-no-files-found: error
-          retention-days: 14
-  # il programma vero su Linux: pacchetti .deb e AppImage, installati sopra la versione pubblicata, aperti e usati
-  programma-linux:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Costruisci
-        run: |
-          npm install --no-audit --no-fund
-          npx electron-builder --linux AppImage deb --x64 --publish never
-      - name: Prepara
-        timeout-minutes: 6
-        env:
-          GH_TOKEN: ${{ github.token }}
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true
-          sudo -E apt-get install -y -qq libfuse2 xvfb pulseaudio-utils > /dev/null
-          npm install --no-save --no-audit --no-fund playwright@1 > /dev/null
-          gh release download -R $GITHUB_REPOSITORY -p RoomCurve-Linux.deb -D vecchia
-          echo "ATTESO=$(node -p "require('./package.json').devDependencies.electron.split('.')[0]")" >> "$GITHUB_ENV"
-      - name: La versione pubblicata, aperta una volta
-        timeout-minutes: 4
-        run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ./vecchia/RoomCurve-Linux.deb < /dev/null > /dev/null
-          (xvfb-run -a roomcurve < /dev/null > vecchia.out 2>&1 &)
-          sleep 20; pkill -9 -x roomcurve || true; sleep 2; ls ~/.config/RoomCurve 2>/dev/null | head -5 || true; grep -a FATAL vecchia.out | cut -c1-250 || true
-          mkdir -p ~/.config/RoomCurve/dati; echo resta > ~/.config/RoomCurve/dati/prova-ci.json
-      - name: La nuova si installa sopra e tiene i dati
-        timeout-minutes: 4
-        run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --allow-downgrades --reinstall ./installer/*/*.deb < /dev/null > /dev/null
-          grep -qx resta ~/.config/RoomCurve/dati/prova-ci.json && echo "dati rimasti dopo l'aggiornamento"
-          grep Exec= /usr/share/applications/roomcurve.desktop
-      - name: "Il .deb si apre e si usa"
-        timeout-minutes: 6
-        run: FOTO=foto timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js /opt/RoomCurve/roomcurve < /dev/null
-      - name: "L'AppImage si apre e si usa"
-        if: always()
-        timeout-minutes: 6
-        run: |
-          chmod +x installer/*/*.AppImage
-          XDG_CONFIG_HOME=$HOME/.config-ai timeout -k 10 300 xvfb-run -a -s '-screen 0 1500x950x24' node test/app-vera.js $(ls -d $PWD/installer/*/*.AppImage) --no-sandbox < /dev/null
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: foto-linux
-          path: foto
-          retention-days: 14
-  # VB-CABLE come un utente nuovo, su un Windows pulito che non ce l'ha: si scarica davvero dal sito ufficiale, la firma è valida, e si installa
-  vbcable:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Manca, si scarica dal sito ufficiale, la firma è valida
-        shell: powershell
-        run: |
-          $s = powershell -NoProfile -ExecutionPolicy Bypass -File build\vbcable.ps1 -status; "stato: $s"
-          if ($s -ne 'missing') { throw "su un Windows pulito doveva mancare" }
-          $o = powershell -NoProfile -ExecutionPolicy Bypass -File build\vbcable.ps1 -prova; $c = $LASTEXITCODE; $o; "uscita $c"
-          if ($c -ne 0) { throw "scaricamento o firma non riusciti" }
-          if (($o -join "`n") -notmatch 'PASSO download' -or ($o -join "`n") -notmatch 'PASSO firma Valid') { throw "passi mancanti" }
-      # il driver su queste macchine a volte non si installa (niente scheda audio, niente schermo): serve a sapere, non blocca
-      - name: Installazione vera e riconoscimento
-        continue-on-error: true
-        timeout-minutes: 6
-        shell: powershell
-        run: |
-          Start-Service Audiosrv -ErrorAction SilentlyContinue
-          $e = Get-ChildItem "$env:TEMP\RoomCurve-VBCABLE" -Recurse -Filter VBCABLE_Setup_x64.exe | Select-Object -First 1
-          $c = (Get-AuthenticodeSignature $e.FullName).SignerCertificate; Get-ChildItem $e.DirectoryName -Filter *.cat | ForEach-Object { $k = (Get-AuthenticodeSignature $_.FullName).SignerCertificate; if ($k) { $st = New-Object System.Security.Cryptography.X509Certificates.X509Store('TrustedPublisher','LocalMachine'); $st.Open('ReadWrite'); $st.Add($k); $st.Close() } }
-          $p = Start-Process $e.FullName -ArgumentList '-i','-h' -WorkingDirectory $e.DirectoryName -PassThru; if (-not $p.WaitForExit(120000)) { $p.Kill(); 'setup fermo da 2 minuti' }
-          Start-Sleep 10; $s = powershell -NoProfile -ExecutionPolicy Bypass -File build\vbcable.ps1 -status; "stato dopo l'installazione: $s"
-          Get-CimInstance Win32_SoundDevice | Format-List Name,Status,ConfigManagerErrorCode
-          if ($s -ne 'ok') { throw "non riconosciuto" }
