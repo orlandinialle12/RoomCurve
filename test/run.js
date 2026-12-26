@@ -923,7 +923,7 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   const AJ2 = require('fs').readFileSync(require('path').join(__dirname, '../app/app.js'), 'utf8');
   const CE2 = require('fs').readFileSync(require('path').join(__dirname, '../app/camengine.js'), 'utf8');
   ok(/DevicesPresent/.test(EN2) && /watchdog/.test(PR2) && /strictAsio: true/.test(PR2), 'riconnessione Windows: watchdog scheda/ASIO e ripresa senza ripiego WASAPI');
-  ok(/if \(strictAsio\) \{ CloseOut\(\); throw; \}/.test(EN2), 'riconnessione ASIO: nella ripresa niente strada sbagliata');
+  ok(/if \(strictAsio\) \{ CloseOut\(\); try \{ cap\?\.Dispose\(\); \} catch \{ \} cap = null; throw; \}/.test(EN2), 'riconnessione ASIO: nella ripresa niente strada sbagliata');
   ok(/devicechange/.test(AJ2) && /RCReconnect\.plan/.test(AJ2) && /Scheda audio ricollegata: correzione ripresa/.test(AJ2), 'riconnessione interfaccia: elenco aggiornato e ripresa da sola');
   ok(/camillaStuck/.test(CE2), 'riconnessione CamillaDSP: ricarica se resta fermo');
   ok(RC.camillaRoute({ ok: true, target: 'dac', present: false, attached: false }) === 'wait'
@@ -1444,7 +1444,9 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
   const asioFn = EN.match(/internal static int\[\] AsioOrder\(int ch\)[\s\S]*?\n    \}/)[0];
   const ord8 = asioFn.match(/ch >= 8 \? new\[\] \{ ([^}]*) \}/)[1].split(',').map(Number);
   ok(JSON.stringify(ord8) === JSON.stringify(CC.orderOf('wav', 8)), 'ASIO: ordine delle 8 uscite uguale a quello del selettore dei sub e di CamillaDSP (WAV 7.1)');
-  const oa = EN.match(/void OpenAsio\(string name, int\[\] asioMap = null\)[\s\S]*?\n    \}/)[0];
+  const oa = EN.match(/void OpenAsio\(string name, int\[\] asioMap, bool direct\)[\s\S]*?\n    \}/)[0];
+  ok(oa.includes('if (direct) throw') && EN.includes('outDev = direct ? null : Resolve(') &&
+    EN.includes('strictAsio = true;'), 'Direct ASIO skips Windows output resolution and refuses fallback');
   ok(/outCh = ch; outBase = AsioMap\(ch, asioMap\); outMap = EffMap\(Config\);/.test(oa) && !/Array\.Copy\(outBase/.test(oa), 'ASIO: conta e ordine delle uscite dal driver, non dall\'endpoint stereo di Windows');
   ok(oa.indexOf('if (ch < 2)') < oa.indexOf('outBase = AsioMap'), 'ASIO: la mappa cambia solo dopo i controlli del driver');
   ok(/warn = "ASIO non disponibile[\s\S]{0,200}outCh = outFmt\.Channels; outBase = MapByMask\(outFmt\); outMap = EffMap\(Config\);/.test(EN), 'ASIO non riuscito (avvio manuale): si torna alla mappa e ai canali dell\'endpoint di Windows');
