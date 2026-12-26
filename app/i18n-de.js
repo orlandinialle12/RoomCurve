@@ -28,5 +28,7 @@ window.RC_I18N_DE={"File di calibrazione":"Kalibrierdatei","= troppo alto, abbas
 "Controllo da browser non avviato:":"Browsersteuerung nicht gestartet:",
 "Inquadra il codice con la fotocamera del telefono, oppure apri nel browser:":"Scanne den Code mit der Handykamera oder öffne ihn im Browser:",
 "Nuovo codice: riapri il link nel browser":"Neuer Code: Link im Browser erneut öffnen",
-"Controllo da browser attivo.":"Browsersteuerung ist aktiv."
+"Controllo da browser attivo.":"Browsersteuerung ist aktiv.",
+"Esporta preset RoomCurve…":"RoomCurve-Preset exportieren…",
+"Curva per Audyssey (.ady)…":"Kurve für Audyssey (.ady)…"
 };

@@ -1,0 +1,26 @@
+/* pulsante Aiuto: sempre nello stesso posto della colonna di sinistra, sopra a tutto (anche a un grafico a tutto schermo). #postoAiuto tiene libero il suo spazio */
+#postoAiuto{position:sticky;top:0;height:44px;flex:none}
+#bAiuto{position:fixed;z-index:9700;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border-radius:10px;background:var(--p2)!important;border:1px solid var(--blue)!important;color:var(--ink)!important;font-size:16px;font-weight:600;cursor:pointer;flex:none;box-sizing:border-box}
+#bAiuto i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;background:var(--blue);color:#fff;flex:none}
+#bAiuto:hover,#bAiuto[aria-expanded=true]{background:color-mix(in srgb,var(--blue) 22%,var(--p2))!important}
+/* riquadro: accanto alla colonna, sopra la pagina, che sotto resta ferma dov'era */
+#aiuto{position:fixed;z-index:9690;left:232px;top:0;bottom:0;width:min(440px,calc(100vw - 232px));background:var(--p);color:var(--ink);border-right:1px solid var(--ln);box-shadow:14px 0 34px rgba(0,0,0,.28);display:flex;flex-direction:column;box-sizing:border-box}
+#aiuto[hidden]{display:none}
+#aiuto header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}#aiuto header b{font-size:20px}#aiuto header small{color:var(--mu);font-size:13px;flex:1}
+#aiuto header button{min-width:40px;min-height:40px;font-size:17px;padding:0}#aiuto header button[hidden]{display:none}
+#aiuto form{display:flex;gap:8px;padding:0 16px 12px;border-bottom:1px solid var(--ln)}#aiuto form input{flex:1;min-width:0;min-height:46px;font-size:16px;padding:0 12px;box-sizing:border-box}#aiuto form button{min-height:46px;padding:0 18px}
+#aiuto .aicorpo{flex:1;overflow-y:auto;padding:14px 16px 24px;position:relative;font-size:15.5px;line-height:1.5}
+#aiuto h4{margin:4px 0 10px;font-size:14px;color:var(--mu);font-weight:600}
+.aiq{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}.aiq button{text-align:left;min-height:46px;padding:8px 14px;font-size:15.5px;white-space:normal}
+#aiuto .aitutto{width:100%;min-height:46px}
+.aipz{border:1px solid var(--ln);border-radius:10px;padding:12px 14px;margin-bottom:14px;background:var(--p2)}.aipz p{margin:6px 0 12px}.aicap{color:var(--mu);font-size:13px}
+.aibt{display:flex;flex-wrap:wrap;gap:8px}.aibt button{min-height:42px}
+.aino{border:1px solid var(--ln);border-left:4px solid var(--blue);border-radius:10px;padding:14px;margin-bottom:18px}.aino b{font-size:17px}.aino button{min-height:42px}
+.aiman h3{font-size:19px;margin:22px 0 8px}.aiman h4{color:var(--ink)!important;font-size:16px!important;margin:16px 0 6px!important}.aiman li{margin:6px 0 6px 18px}.aiman p{margin:8px 0}
+.aiman .qui{background:color-mix(in srgb,var(--blue) 20%,transparent);border-radius:6px;box-shadow:0 0 0 6px color-mix(in srgb,var(--blue) 20%,transparent)}
+#aiuto .aicorpo:focus{outline:none}
+#bAiuto[hidden]{display:none}.aiblo{display:block;margin-top:8px;color:var(--mu);font-size:13px}.aiblo[hidden]{display:none}.aiman h5{margin:14px 0 6px;font-size:15px}#aiuto button:disabled{opacity:.5;cursor:default}
+/* grafici ingranditi: lasciano libera la colonna di sinistra, così Aiuto non copre il titolo e non resta coperto */
+@media(min-width:901px){.panel.grande{left:244px!important}.seatz.big #seatBox{left:calc(50% + 116px);width:min(calc(96vw - 250px),1100px)}.seatz.big .seathint{left:calc(50% + 116px)}}
+/* finestra stretta e telefono: pulsante rotondo in basso a sinistra, riquadro a tutta larghezza */
+@media(max-width:900px){#postoAiuto{display:none}#bAiuto{left:10px;bottom:84px;width:auto;min-height:46px;padding:9px 14px 9px 10px;border-radius:24px;box-shadow:0 4px 16px rgba(0,0,0,.3)}#aiuto{left:0;width:100vw}#bAiuto[aria-expanded=true]{display:none}}
