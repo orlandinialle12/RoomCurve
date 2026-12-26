@@ -2384,7 +2384,32 @@ const lvTxt=l=>{const T=window.RC_tr||(x=>x);return l.rms<-150?T('nessun segnale
 function paintNoise(l){const e=$('#noiseL');if(!e)return;if(levelTest||autoVol){e.textContent='';return}const T=window.RC_tr||(x=>x);
  const v=l.rms,cls=v<-150?'':v>-50?'bad':v>-60?'warn':'ok';e.className='noisel '+cls;
  e.textContent=v<-150?'':T('Rumore di fondo (senza suono)')+': '+v.toFixed(1)+' dBFS · '+T(v>-50?'alto: spegni ventilatori e condizionatori, chiudi le finestre':v>-60?'un po\' alto: i bassi possono sporcarsi':'ok')}
-function paintMeters(){for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);if(m.i===0&&C().step==='vol')paintNoise(l);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=lvCls(l)});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>{e.textContent=lvTxt(l);e.classList.toggle('bad',lvCls(l)==='r')});
+// Prova dei livelli, solo in Esperto: guadagno del segnale di prova e picco digitale sull'uscita della scheda.
+// La somma dei guadagni non è un picco e nessuno dei due è un volume misurato in stanza. L'uscita si scrive solo se il motore la conosce davvero.
+function levelDiagnostic(k,db,vol,mute,map,peaks,lang){
+ const L=({en:['Test signal','volume','total','muted','output','digital peak','no signal'],de:['Testsignal','Lautstärke','gesamt','stumm','Ausgang','digitaler Spitzenwert','kein Signal']})[lang]||['Segnale di prova','volume','in tutto','muto','uscita','picco digitale','nessun segnale'];
+ const n=x=>x.toFixed(1).replace('-','−').replace('.',lang==='en'?'.':',');
+ const gain=L[0]+' '+n(db)+' dB · '+L[1]+' '+n(vol)+' dB · '+L[2]+' '+(mute?L[3]:n(db+vol)+' dB');
+ const i=map?.indexOf(k)??-1, peak=peaks?.[i];
+ if(i<0||!Number.isFinite(peak))return gain;
+ return gain+' · '+L[4]+' '+(i+1)+', '+L[5]+' '+(peak>0?n(20*Math.log10(peak))+' dBFS':'— ('+L[6]+')');
+}
+function paintLevelDiagnostic(){
+ const msg=$('#cMsg');if(!msg)return;
+ let el=$('#levelDiagnostic');
+ const live=isEx()&&levelTest&&A.E.running&&A.E.measuring&&A.viaVirt()&&!A.camMode();
+ if(!live){if(el)el.hidden=true;return}
+ if(!el){
+  el=document.createElement('div');el.id='levelDiagnostic';el.className='note xp';
+  msg.after(el);
+ }
+ el.hidden=false;
+ const {vol,mute}=A.engineVolume(),k=levelTest.ch;
+ el.textContent=levelDiagnostic(k,outDb(k),vol,mute,A.E.st?.outputMap,A.E.m?.portPeaks,window.RC_LANG);
+}
+function paintMeters(){
+ if(C().step==='vol')paintLevelDiagnostic();
+ for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);if(m.i===0&&C().step==='vol')paintNoise(l);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=lvCls(l)});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>{e.textContent=lvTxt(l);e.classList.toggle('bad',lvCls(l)==='r')});
   document.querySelectorAll(`[data-mmv="${m.i}"]`).forEach(b=>{b.style.height=(p*100)+'%';b.className=lvCls(l)});if(levelTest&&m.i===0){const v=$(`[data-vm="${levelTest.ch}"]`);if(v){v.style.height=(p*100)+'%';v.className=lvCls(l)}}
   if(levelTest&&m.i===0&&!autoVol){const r=$(`[data-r="${levelTest.ch}"]`);if(r){r.textContent=lvTxt(l);r.classList.toggle('bad',lvCls(l)==='r')}}
   // durante le misure: livello in parole (troppo forte, buono, troppo basso); da fermo il rumore della stanza

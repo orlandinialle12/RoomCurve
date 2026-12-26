@@ -151,6 +151,15 @@ public sealed class Engine : IDisposable
         bool ok = true; void T(bool c, string n) { log((c ? "OK  " : "NO  ") + "mappa uscite: " + n); ok &= c; }
         bool Eq(int[] a, params int[] b) => a.Length == b.Length && a.Zip(b, (x, y) => x == y).All(z => z);
         T(Eq(AsioOrder(8), 0, 1, 2, 3, 6, 7, 4, 5), "ASIO 8 canali = ordine WAV 7.1 anche con endpoint Windows stereo");
+        var probe = new Engine(_ => { }) { outCh = 8, outMap = new[] { 0, 1, 2, 3, 4, 5, 8, -1 },
+            Config = new GraphConfig { Measuring = true }, cur = new double[Block * Graph.CH], curPos = 0 };
+        probe.cur[Graph.CH + 8] = -0.125;
+        probe.cur[2 * Graph.CH] = 1.25;
+        probe.Render(new float[24], 3, 8);
+        T(probe.portPeaks[6] == 0.125f && probe.portPeaks[3] == 0 && probe.portPeaks[0] == 1 &&
+            probe.portPeaks[7] == 0, "PCM peak after mapping and clamp");
+        probe.Meters();
+        T(probe.portPeaks.All(v => v == 0), "PCM peak reset");
         T(Eq(AsioOrder(10), 0, 1, 2, 3, 6, 7, 4, 5, -1, -1), "ASIO 10 canali: uscite 9-10 libere");
         T(Eq(AsioOrder(6), 0, 1, 2, 3, 4, 5) && Eq(AsioOrder(2), 0, 1) && Eq(AsioOrder(4), 0, 1, 4, 5), "ASIO 6/4/2 canali");
         var m = ApplySubOut(AsioOrder(8), new[] { new[] { 4, 8 } });
@@ -441,6 +450,7 @@ public sealed class Engine : IDisposable
             g.UpActive = c.Upmix == "on" || (c.Upmix == "auto" && graph != null && graph.UpActive);
             g.UpFill = c.Upmix == "auto" && graph != null && graph.UpFill;
             if (graph != null) { g.CopyStateFrom(graph); if (Running) { oldGraph = graph; xPos = 0; } }
+            Array.Clear(portPeaks);
             Config = c; graph = g; if (outBase.Length > 0) outMap = bitsCodec != null ? outBase : EffMap(c);   // codificato: solo i 6 canali del 5.1
         }
         if (Running && outBase.Length > 0) emit(new { ev = "outmap", outputMap = outMap });   // per lo stato: la mappa cambia quando cambiano i sub in più
@@ -585,6 +595,9 @@ public sealed class Engine : IDisposable
 
     readonly Queue<double[]> outQ = new();   // blocchi interleaved pronti
     double[] cur; int curPos;
+    // PCM sample peaks after mapping and clamping, before the hardware.
+    // Only inspect measurement blocks. Keep the legacy eight logical meters.
+    readonly float[] portPeaks = new float[16];
     public int Render(float[] dst, int frames, int chOut)
     {
         int written = 0;
@@ -620,6 +633,12 @@ public sealed class Engine : IDisposable
                     int src = (curPos + i) * Graph.CH, dst0 = (written + i) * chOut;
                     for (int c = 0; c < chOut; c++) { int m = c < outMap.Length ? outMap[c] : -1; dst[dst0 + c] = m >= 0 ? (float)Math.Clamp(cur[src + m], -1.0, 1.0) : 0f; }
                 }
+                if (Config?.Measuring == true && bitsCodec == null)
+                {
+                    for (int i = written; i < written + n; i++)
+                        for (int c = 0; c < Math.Min(chOut, portPeaks.Length); c++)
+                            portPeaks[c] = Math.Max(portPeaks[c], Math.Abs(dst[i * chOut + c]));
+                }
                 curPos += n; written += n;
             }
         }
@@ -633,12 +652,14 @@ public sealed class Engine : IDisposable
             var r = new
             {
                 ev = "meters",
+                portPeaks = Config?.Measuring == true && bitsCodec == null ? portPeaks.Take(outCh).ToArray() : null,
                 inp = inPeak.Select(v => Math.Round(v, 4)).ToArray(),
                 outp = outPeak.Select(v => Math.Round(v, 4)).ToArray(),
                 fill = fifoLen - (int)readPos, target, adj = Math.Round(reg.Adj * 1e6, 1), drift = Math.Round(reg.Drift * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };
+            Array.Clear(portPeaks);
             Array.Clear(inPeak, 0, 8); Array.Clear(outPeak, 0, 8);
             return r;
         }
