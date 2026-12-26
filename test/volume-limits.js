@@ -1,0 +1,28 @@
+'use strict';
+// Renderer decisions without Electron or OS key registration.
+const assert = require('node:assert/strict'), fs = require('node:fs');
+const code = fs.readFileSync('app/app.js','utf8');
+const D = {dsp:{cur:'s1'},calib:{slots:[{id:'s1'},null,{id:'s3'}]},volMax:0,vol:-10};
+const clamp = (n,a,b)=>Math.max(a,Math.min(b,n));
+const api = eval(code.slice(code.indexOf('const globalCap='),code.indexOf('let slotKeysActive='))+'\n;({vmax,startupVolume,volumeStep})');
+api.startupVolume();
+assert.equal(D.vol,-10);
+assert.equal(api.volumeStep(),1);
+Object.assign(D,{startMuted:true,startCap:-28,volumeStep:1.5,slotCaps:[-6,null,6]});
+api.startupVolume();
+assert.equal(D.mute,true);
+assert.equal(D.vol,-28);
+assert.equal(api.volumeStep(),1.5);
+assert.equal(api.vmax(),-6);
+D.vol=-42;
+api.startupVolume();
+assert.equal(D.vol,-42);
+D.dsp.cur='s3';
+assert.equal(api.vmax(),0);
+D.volMax=-12;
+assert.equal(api.vmax(),-12);
+D.dsp.cur='other';
+assert.equal(api.vmax(),-12);
+D.volumeStep=40;
+assert.equal(api.volumeStep(),1);
+console.log('Volume limits PASS');

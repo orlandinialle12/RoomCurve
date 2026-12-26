@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('cabina', {
   camFiles: f => inv('cam-files', f),
   remoteSet: o => inv('remote-set', o),
   slotKeys: enabled => ipcRenderer.send('slot-keys', enabled),
-  volumeKeys: enabled => ipcRenderer.send('volume-keys', enabled),
+  volumeKeys: (enabled, fnKeys) => ipcRenderer.send('volume-keys', enabled, fnKeys === true),
   showVolume: (db, muted, cap) => ipcRenderer.send('volume-osd', db, muted, cap),
   remoteState: st => ipcRenderer.send('remote-state', st),
   remoteSnapshot: st => ipcRenderer.send('remote-snapshot', st),
