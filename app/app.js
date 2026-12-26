@@ -174,6 +174,11 @@ async function compile(){
  if(D.dsp.firOff&&p.useFir)p={...p,useFir:false};   // pulsante FIR: confronto con e senza i filtri FIR
  const fir=p.useFir?firAt(soundPreset(),await loadFir(p.id),fs):null;
  try{/* margine solo per la correzione della stanza: i toni del profilo e il volume basso più pieno sono scelte d'ascolto, se servono li tiene a bada il limitatore (altrimenti +6 dB di bassi abbasserebbero di 6 dB medi e alti) */const full=soundPreset(),ff=full.useFir?(fir&&!bf?fir:firAt(full,await loadFir(full.id),fs)):null;HR=DSP.headroomDb(full,{layout:D.dsp.layout,fs,fir:ff})}catch(e){HR=0}
+ // Keep speaker PEQ out of the room solver, stored slots and raw sweeps.
+ if(D.speakerEq?.on && D.dsp.on && !E.measuring && window.RCSpeakerEQ){
+  const layer=window.RCSpeakerEQ.apply(p,D.speakerEq,chList(),fs);
+  p=layer.preset;HR+=layer.margin;
+ }
  await loadSpk();const spkB64={};for(const [k,h] of Object.entries(spkFirs(fs)))spkB64[k]=b64f(h);
  return DSP.engineConfig(p,{spkB64,art:true,layout:D.dsp.layout,fs,dspOn:D.dsp.on,...engineVolume(),firB64:fir?fir.map(a=>a?b64f(a):null):null,bypass:E.measuring&&viaVirt(),measuring:(E.measuring&&viaVirt())||!!E.verPure,   // il motore tiene fermo l'orologio (ClockReg in Engine.cs): gli arrivi delle casse restano veri
   
