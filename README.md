@@ -194,7 +194,7 @@ Installazione: scarica da [Releases](../../releases) il setup per Windows (poi l
 l'AppImage, il .deb o il .rpm per Linux (su Fedora puoi usare il pacchetto RPM per evitare la dipendenza FUSE 2 dell'AppImage),
 il .dmg per Mac. Su Linux e Mac serve anche il programma `camilladsp` versione 4 (dalla 4.0 alla 4.1.x, consigliata la 4.1.3; la 5 beta non è ancora supportata; su Linux il file `camilladsp-linux-pulseaudio-amd64`, più il pacchetto `libasound2-plugins` o, su Fedora, `alsa-plugins-pulseaudio`)
 nella cartella home o nel PATH; su Mac anche BlackHole 16ch.
-Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf), in tedesco [`docs/RoomCurve Handbuch.pdf`](docs/RoomCurve%20Handbuch.pdf). Programma in italiano, inglese e tedesco; installazione in italiano e inglese.
+Manuale completo: [`docs/Manuale RoomCurve.pdf`](docs/Manuale%20RoomCurve.pdf). Programma in italiano, inglese e tedesco; installazione in italiano e inglese.
 
 ## Server headless (Linux / Raspberry Pi / Docker)
 RoomCurve Server gira senza monitor, senza Electron e senza Xvfb come normale processo Node:

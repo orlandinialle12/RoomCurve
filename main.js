@@ -291,13 +291,22 @@ ipcMain.handle('logs-read', (e, n) => { try { const d = path.join(userDir(), 're
 ipcMain.handle('open-logs', () => shell.openPath(path.join(userDir(), 'registro')));
 ipcMain.handle('set-login', (e, on) => { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--nascosto'] }); return true; });
 ipcMain.handle('get-login', () => app.getLoginItemSettings({ args: ['--nascosto'] }).openAtLogin);
+// nome del sistema come lo dice chi lo usa: serve al ticket dell'Aiuto
+const osName = () => { const v = process.getSystemVersion ? process.getSystemVersion() : ''; if (IS_WIN) { const b = +(v.split('.')[2] || 0); return 'Windows ' + (b >= 22000 ? '11' : '10') + (v ? ' (' + v + ')' : ''); }
+  if (process.platform === 'darwin') return 'macOS ' + v; let n = 'Linux'; try { n = (/^PRETTY_NAME="?([^"\n]+)/m.exec(fs.readFileSync('/etc/os-release', 'utf8')) || [])[1] || n; } catch (e) {} return n; };
+// messaggio vocale del ticket: un file WAV in Download, sul computer; non viene mandato a nessuno
+ipcMain.handle('voice-save', (e, name, b64) => {
+  const b = Buffer.from(String(b64 || ''), 'base64'); if (b.length < 44 || b.length > 12e6 || b.toString('latin1', 0, 4) !== 'RIFF') return false;
+  const base = path.basename(String(name || 'RoomCurve-ticket')).replace(/[^\w.-]/g, '-').replace(/\.wav$/i, ''), dir = app.getPath('downloads'); let p = path.join(dir, base + '.wav'), i = 2; while (fs.existsSync(p)) p = path.join(dir, base + '-' + (i++) + '.wav');
+  try { fs.writeFileSync(p, b); } catch (x) { return false; } shell.showItemInFolder(p); return p;
+});
 ipcMain.handle('app-info', () => {
   const packageType = process.env.APPIMAGE
     ? 'appimage'
     : process.platform === 'linux' && (fs.existsSync('/var/lib/rpm') || fs.existsSync('/usr/lib/sysimage/rpm'))
       ? 'rpm'
       : 'deb';
-  return { version: app.getVersion(), prova: PROVA, server: SERVER ? serverCfg() : null, data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
+  return { version: app.getVersion(), prova: PROVA, server: SERVER ? serverCfg() : null, data: userDir(), engine: IS_WIN && !!enginePath(), platform: process.platform, os: osName(), arch: process.arch, appimage: !!process.env.APPIMAGE, packageType };
 });
 ipcMain.handle('open-sound', () => IS_WIN && shell.openExternal('ms-settings:sound'));
 ipcMain.handle('open-sound-cpl', () => { if (!IS_WIN) return false; spawn('control.exe', ['mmsys.cpl'], { detached: true, stdio: 'ignore' }).unref(); return true; });

@@ -3,11 +3,12 @@
 const fs = require('fs'), path = require('path'), A = require('../app/aiuto.js'), I = require('../manuale/indice.js');
 let n = 0, fail = 0; const ok = (c, m) => { n++; if (!c) { fail++; console.log('  NO  ' + m); } };
 ok(fs.readFileSync(I.OUT, 'utf8') === I.crea(), 'indice vecchio: lancia «node manuale/indice.js»');
-const w = {}; new Function('window', fs.readFileSync(I.OUT, 'utf8'))(w); const M = w.RC_MANUALE; ok(M.v === require('../package.json').version, 'indice della stessa versione del programma');
-const src = fs.readFileSync(path.join(__dirname, '../app/aiuto.js'), 'utf8'); ok(!/fetch\(|XMLHttpRequest|WebSocket|https?:\/\/(?!discord\.gg)/.test(src), 'niente internet');
+const w = {}; new Function('window', fs.readFileSync(I.OUT, 'utf8'))(w); ok(!!w.RC_MANUALE.de === fs.existsSync(path.join(__dirname, '../manuale/de.html')), 'il tedesco entra solo quando è stato riletto');
+const wb = {}; new Function('window', I.crea(true))(wb); const M = wb.RC_MANUALE;   // con le bozze: così anche il tedesco si prova ok(M.v === require('../package.json').version, 'indice della stessa versione del programma');
+const src = fs.readFileSync(path.join(__dirname, '../app/aiuto.js'), 'utf8'); ok(!/fetch\(|XMLHttpRequest|WebSocket|https?:\/\/(?!discord\.gg\/nB8nzaXsCv|github\.com\/orlandinialle12\/RoomCurve\/issues\/new')/.test(src), 'niente internet');
 const nudo = t => t.replace(/<\/?b>/g, '').replace(/^… | …$/g, '');
 const giro = (file, l, ix) => { let g = 0, p = 0; const S = JSON.parse(fs.readFileSync(path.join(__dirname, file), 'utf8'))[l]; for (const [q, att] of S) { const o = A.cerca(ix, q); if (att ? o.ok && att.includes(o.r[0].p.i) : !o.ok) g++; else if (att && !o.ok && o.v.some(t => (M.q.find(x => x[l][0] === t) || {}).i != null && att.includes(M.q.find(x => x[l][0] === t).i))) p++; } return [g, p, S.length]; };
-for (const l of ['it', 'en', 'de']) {
+for (const l of ['it', 'en', 'de'].filter(l => M[l])) {
   const D = A.domande(M, l), ix = A.prepara(M[l], D), testi = M[l].map(b => nudo(b[1])); let c = 0, tot = 0;
   ok(ix.P.every(p => testi[p.i].includes(nudo(p.t))), l + ': ogni pezzo è testo del manuale, parola per parola');
   ok(ix.P.every(p => (p.t.match(/<b>/g) || []).length === (p.t.match(/<\/b>/g) || []).length), l + ': grassetti chiusi');

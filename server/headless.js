@@ -6,6 +6,7 @@
    Serves the full interface to the browser with the same secret code as browser control
    and exposes system operations to the browser (config, measurements, CamillaDSP, PulseAudio, REW, AI). */
 const fs = require('fs');
+const osName = () => { let n = process.platform === 'linux' ? 'Linux' : process.platform; try { n = (/^PRETTY_NAME="?([^"\n]+)/m.exec(fs.readFileSync('/etc/os-release', 'utf8')) || [])[1] || n; } catch (e) {} return (isRoomcurveOs() ? 'RoomCurve OS · ' : '') + n; };
 const path = require('path');
 const os = require('os');
 const http = require('http');
@@ -470,7 +471,7 @@ function makeHandlers() {
     'get-login': () => false,
     'app-info': () => ({
       version: VERSION, prova: false, server: null, headless: true, roomcurveOs: isRoomcurveOs(), data: userDir(), engine: false,
-      platform: process.platform, arch: process.arch, appimage: false, packageType: 'deb'
+      platform: process.platform, os: osName(), arch: process.arch, appimage: false, packageType: 'deb'
     }),
     'open-sound': () => true,
     'open-sound-cpl': () => false,

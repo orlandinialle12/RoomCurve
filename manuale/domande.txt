@@ -25,9 +25,9 @@ it: Il video e l'audio non sono insieme; il labiale è in ritardo; audio in rita
 en: Video and audio are not in sync; lip sync is off; sound is late in films; which delay do I set in VLC; how much latency does it add; voices do not match the lips; milliseconds to set in the video player; in films the words come after the picture
 de: Bild und Ton sind nicht synchron; Lippen passen nicht zum Ton; Ton kommt im Film zu spät; welche Verzögerung stelle ich in VLC ein; wie viel Latenz kommt dazu; Stimmen passen nicht zu den Lippen; Millisekunden für den Videoplayer; im Film kommen die Worte nach dem Bild
 > Chiedere aiuto ★
-it: Come chiedo aiuto?; a chi segnalo un problema; mandare i file per l'assistenza; pacchetto per l'aiuto; ho trovato un errore nel programma; scrivere agli sviluppatori; mandare il registro degli errori
-en: How do I ask for help?; where do I report a problem; send files to support; support package; I found a bug; contact the developers; send the error log
-de: Wie bekomme ich Hilfe?; wo melde ich ein Problem; Dateien an den Support schicken; Supportpaket; ich habe einen Fehler gefunden; die Entwickler kontaktieren; Fehlerprotokoll senden
+it: Come chiedo aiuto?; mandare i file per l'assistenza; pacchetto per l'aiuto; mandare il registro degli errori
+en: How do I ask for help?; send files to support; support package; send the error log
+de: Wie bekomme ich Hilfe?; Dateien an den Support schicken; Supportpaket; Fehlerprotokoll senden
 > Servono una scheda audio
 it: Cosa mi serve per usarlo?; che microfono devo comprare; quale scheda audio serve; quale microfono va bene
 en: What do I need to use it?; which microphone should I buy; which sound card do I need; which microphone is suitable
@@ -332,3 +332,7 @@ de: Kann ich die Lautsprecher-Korrektur an einem anderen Tag fortsetzen?; Filter
 it: Come lo installo su Windows?; scaricare per Windows; quale Windows serve
 en: How do I install it on Windows?; download for Windows; which Windows is needed
 de: Wie installiere ich es unter Windows?; für Windows herunterladen; welches Windows ist nötig
+> Segnalare un problema dall'Aiuto
+it: Come segnalo un problema?; aprire un ticket; a chi segnalo un problema; ho trovato un errore nel programma; mandare un messaggio vocale; scrivere agli sviluppatori
+en: How do I report a problem?; open a ticket; where do I report a problem; I found a bug; send a voice message; contact the developers
+de: Wie melde ich ein Problem?; ein Ticket öffnen; wo melde ich ein Problem; ich habe einen Fehler gefunden; Sprachnachricht schicken; die Entwickler kontaktieren

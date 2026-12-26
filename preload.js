@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('cabina', {
   openWavs: () => inv('open-wavs'),
   openMdat: () => inv('open-mdat'),
   saveBundle: b => inv('save-bundle', b),
+  saveVoice: (n, b64) => inv('voice-save', n, b64),
   lang: (() => { try { return ipcRenderer.sendSync('get-lang'); } catch (e) { return ''; } })(),
   setLang: l => ipcRenderer.send('set-lang', l),
   setTray: st => ipcRenderer.send('set-tray', st),
