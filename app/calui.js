@@ -116,7 +116,23 @@ function spkStage(out){const AC=A.AC,key=A.spkKey();if(!key)return out;if(spkM&&
  mer.connect(sp);for(let i=0;i<n;i++){const v=AC.createGain();v.gain.value=g;v.connect(out,0,i);if(!by[i]){sp.connect(v,i);continue}
   const b=AC.createBuffer(1,by[i].length,AC.sampleRate),c=AC.createConvolver();b.getChannelData(0).set(by[i]);c.normalize=false;c.buffer=b;sp.connect(c,i);c.connect(v)}
  spkM={key,out,mer};return mer}
-const chDb=k=>(+C().chGain[k]||0);
+// I sub in più senza un livello loro seguono la regolazione automatica del sub (nei progetti vecchi: il livello del sub, come prima).
+// subAuto è quel livello, messo da parte quando il sub si muove a mano: così un cursore sposta solo la sua cassa.
+const chDb=k=>+(C().chGain[k]??(k>=8?C().subAuto??C().chGain[3]:0))||0;
+const levelChannels=()=>A.camMode()||macOn()?chans():chans().concat(extraSubs());
+function subTrim(k){
+ if(k<8||A.trial)return '';
+ const p=A.curPreset(),out=C().subs.out[k-8];
+ if(!DSP.subsOf(p).some(x=>x.ch===k&&x.out===out))return '';
+ const label=({en:'Lower while listening',de:'Beim Hören absenken'})[window.RC_LANG]||'Abbassa in ascolto';
+ return '<label class="tc">'+label+' (dB)<input style="width:5em" type="number" min="-20" max="0" step="0.5" data-v="subTrim" data-k="'+k+'" value="'+DSP.subTrimDb(p,k,out)+'"></label>';
+}
+function subReady(k){
+ const out=C().subs.out[k-8],base=outBaseNow();
+ return extraSubs().includes(k)&&Number.isInteger(out)&&out>=0&&base&&out<base.length&&
+  !A.chList().includes(base[out])&&extraSubs().filter(j=>C().subs.out[j-8]===out).length===1&&
+  !macOn()&&!A.camMode()&&!A.D.eng.bits;
+}
 // livello d'uscita del segnale di prova: mai sopra 0 dBFS (oltre si taglierebbe lo sweep)
 const outDb=k=>Math.min(0,C().level+chDb(k)),outGain=k=>Math.pow(10,outDb(k)/20);
 function pinkBuf(AC){const n=AC.sampleRate*3,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,s=0;
@@ -124,11 +140,12 @@ function pinkBuf(AC){const n=AC.sampleRate*3,b=AC.createBuffer(1,n,AC.sampleRate
  const k=1/Math.sqrt(s/n)*0.5;for(let i=0;i<n;i++)d[i]*=k;return b}
 function levelChain(AC,src,ch){
  const g=AC.createGain();g.gain.value=outGain(ch);
- let n=src;if(ch===3){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=100;src.connect(f);n=f}else{const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1000;f.Q.value=0.25;src.connect(f);n=f}
+ let n=src;if(ch===3||ch>=8){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=100;src.connect(f);n=f}else{const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1000;f.Q.value=0.25;src.connect(f);n=f}
  n.connect(g);return g;
 }
 // Solo ascolto manuale: non cambiare tempi o rumore della regolazione automatica.
 const previewFade=.020;
+let previewSub=0;
 let previewId=0, previewReady=null, previewTimer, previewNoise, previewEnd=0;
 function loopNoise(ac){
  if(previewNoise?.sampleRate===ac.sampleRate)return previewNoise;
@@ -154,6 +171,7 @@ function endPreview(){
  clearTimeout(previewTimer);
  if(!previewReady)return;
  previewReady=null;
+ if(previewSub){A.E.measSub=0;previewSub=0}
  if(!busy)A.measureEnd();
 }
 function pausePreview(){
@@ -166,6 +184,7 @@ function pausePreview(){
 }
 async function playPreview(ch){
  if(busy||camOff())return;
+ if(ch>=8&&!subReady(ch)){A.toast(NAMES[ch]+' · '+(({en:'check which output it is connected to',de:'prüfe, an welchem Ausgang er angeschlossen ist'})[window.RC_LANG]||'controlla a quale uscita è collegato'));return}
  if(levelTest?.ch===ch){if(macOn())stopLevel();else pausePreview();return}
  const id=++previewId;
  try{await openMics()}catch{}
@@ -174,14 +193,27 @@ async function playPreview(ch){
  A.audio();const ac=A.AC;if(!ac)return;
  clearTimeout(previewTimer);
  try{
+  // The native bypass carries just one LFE. Drain before switching routes.
+  const sub=ch>=8?ch:0;
+  if(previewSub!==sub){
+   fadePreview();
+   if(previewReady)await sleep(200);
+   if(id!==previewId||busy)return;
+   if(A.D.mute||sub&&!subReady(sub)){pausePreview();return}
+   previewSub=A.E.measSub=sub;
+   previewReady=Promise.resolve(A.stopAll()).then(()=>sleep(600));
+  }
   if(!previewReady)previewReady=Promise.resolve(A.stopAll());
   await previewReady;
   if(id!==previewId)return;
   if(busy||A.D.mute||camOff()){pausePreview();return}
+  if(sub&&(!subReady(sub)||!A.viaVirt()&&C().subs.out[sub-8]>=ac.destination.channelCount||A.viaVirt()&&A.E.st.outputMap?.[C().subs.out[sub-8]]!==sub)){
+   pausePreview();A.toast(NAMES[sub]+' · '+(({en:'this output is not available now',de:'dieser Ausgang ist gerade nicht verfügbar'})[window.RC_LANG]||'questa uscita adesso non è disponibile'));return
+  }
   const src=ac.createBufferSource(),env=ac.createGain();
   src.buffer=loopNoise(ac);src.loop=true;src.loopStart=previewFade;
   const g=levelChain(ac,src,ch);
-  g.connect(env);env.connect(measOut(),0,A.wch(ac,ch));
+  g.connect(env);env.connect(measOut(),0,sub&&!A.viaVirt()?C().subs.out[sub-8]:A.wch(ac,sub?3:ch));
   src.onended=()=>{src.disconnect();env.disconnect()};
   fadePreview();
   const start=Math.max(ac.currentTime,previewEnd);
@@ -317,6 +349,7 @@ async function autoVolume(){if(busy)return;stopLevel();if(camOff()){msg=A.camMod
    c.level=clamp(Math.round(Math.max(...ok.map(k=>need[k]))-6),-52,-6);         // tetto di sicurezza -6 dBFS: oltre, prima si controlla il volume ingresso del microfono
    for(const k of ok){c.chGain[k]=clamp(Math.round((Math.min(-6,need[k])-c.level)*2)/2,-20,12);c.volRead[k]=Math.round((read[k]+outDb(k)-old[k])*10)/10}}
   for(const k of Object.keys(read).map(Number))if(read[k]<=-75)c.volRead[k]=null;
+  if(ok.includes(3))delete c.subAuto;   // nuova regolazione automatica del sub: gli altri la seguono
   const low=ok.filter(k=>c.volRead[k]<goal-6),deaf=Object.keys(read).map(Number).filter(k=>read[k]<=-75);
   msg=!ok.length?'Il microfono non ha sentito nessuna cassa: controlla che il microfono scelto sia quello giusto, che la correzione sia avviata e che l\'amplificatore sia acceso e non in muto. I volumi non sono stati cambiati.'
    :deaf.length?`Il microfono non ha sentito ${deaf.map(k=>A.LBL[k]).join(', ')}: controlla cavi e uscite di queste casse. Le altre sono state regolate.`
@@ -780,7 +813,7 @@ async function measure(pi,only){let auto=-1;
   // sub in più: uno alla volta, con il segnale del canale LFE mandato solo a lui (stessa scala dei tempi degli altri canali)
   for(const k of (only!=null?[]:extraSubs())){if(cancel)break;
    A.E.measSub=k;await A.applyDSP();await sleep(600);
-   const recs2=activeCapture=await beginPointCapture();if(cancel)break;const t1=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;g.gain.value=outGain(3);src.connect(g);
+   const recs2=activeCapture=await beginPointCapture();if(cancel)break;const t1=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;g.gain.value=outGain(k);src.connect(g);
    g.connect(measOut(),0,A.viaVirt()?A.wch(AC,3):+C().subs.out[k-8]);scheduled.push(src);src.start(t1);
    const end2=t1+SWEEP_T+GAP;while(AC.currentTime<end2){if(cancel)break;progress=(AC.currentTime-t1)/(end2-t1);msg=`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[k]}…`;paintMeas();await sleep(150)}
    if(cancel)break;
@@ -790,7 +823,7 @@ async function measure(pi,only){let auto=-1;
     const sf=Math.round(t1*fs)-first,a=Math.max(0,sf-Math.round(PRE*fs)),b=Math.min(data.length,sf+Math.round((SWEEP_T+GAP)*fs));
     const ir=CAL.deconvolve(data.subarray(a,b),sweep,fs),o=CAL.onset(ir,fs);let n=0,cnt=0;for(let j=Math.min(ir.length-1,o.peak+Math.round(fs*0.6));j<Math.min(ir.length,o.peak+Math.round(fs*0.9));j++){n+=ir[j]*ir[j];cnt++}
     const snr=20*Math.log10(o.amp/Math.sqrt(n/Math.max(1,cnt)+1e-30));if(snr<MIN_SNR){warn.push(`${NAMES[k]} al punto ${p+1}: il microfono non lo sente, non salvato`);return}if(snr<25)warn.push(`${NAMES[k]} al punto ${p+1}: segnale debole (${Math.round(snr)} dB)`);
-    pos.ch[k]=chData({ir,o,snr,off:a-sf},3,pos.t0??Math.max(0,o.onset-Math.round(fs*0.002)),c.mics[mi].pts,fs);
+    pos.ch[k]=chData({ir,o,snr,off:a-sf},k,pos.t0??Math.max(0,o.onset-Math.round(fs*0.002)),c.mics[mi].pts,fs);
     if(pos.tref&&pos.tref.ok&&starts.length){const sp=tRef-starts[0];if(sp>0){const d=pos.tref.ms/1000/sp*(t1-starts[0]);pos.ch[k].arr-=d;shiftResp(pos.ch[k],d)}}})}
   if(A.E.measSub){A.E.measSub=0;await A.applyDSP()}
   // controllo: un punto troppo lontano dal principale
@@ -1295,7 +1328,7 @@ async function backupPreset(p,slot){const D=A.D,id='bk'+A.uid(),cp=A.plainPreset
 async function restoreBackup(i){const D=A.D,c=C(),b=D.backups[i];if(!b)return;const n=b.slot||0,cur=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(cur)await backupPreset(cur,n);const p=DSP.normPreset(JSON.parse(JSON.stringify(b.preset)));p.id=A.uid();
  if(p.useFir){await A.saveFir(p.id,await A.loadFir(b.id))}
- if(cur){Object.assign(cur,p,{id:cur.id,slotCurve:p.slotCurve||null});if(!p.safeBoost)delete cur.safeBoost;if(!p.suono)delete cur.suono}else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
+ if(cur){Object.assign(cur,p,{id:cur.id,slotCurve:p.slotCurve||null});if(!p.safeBoost)delete cur.safeBoost;if(!p.suono)delete cur.suono;if(!p.subTrim)delete cur.subTrim}else D.dsp.presets.push(p);const id=cur?cur.id:p.id;if(cur&&p.useFir)await A.saveFir(cur.id,await A.loadFir(b.id));
  c.slots[n]={id,name:p.name,date:(p.calib&&p.calib.date)||b.date};if(!p.useFir)await A.saveFir(id,null);if(b.cal!=null)await A.X.saveBlob('cal-'+id+'.json',b.cal);A.setPreset(id,'backup');await A.applyDSP();A.toast('Ripristinata la versione del '+new Date(b.date).toLocaleString()+' nello slot '+(n+1));render()}
 // Use the slot snapshot, never the measurements currently open in the wizard.
 // This scope must stay synchronous: restore the wizard and its MIMO cache before returning.
@@ -1344,7 +1377,7 @@ async function exportSlot(n){
  const D=A.D,c=C(),old=c.slots[n]&&D.dsp.presets.find(p=>p.id===c.slots[n].id);
  if(old&&old.calib)await backupPreset(old,n);
  const p=calBase(old);if(!old)p.id=A.uid();
- p.slotCurve=null;
+ p.slotCurve=null;p.subTrim={};
  await window.RCLavoro.passo('Preparo i filtri di ogni cassa');const fir=await calBuild(p,n,old);await window.RCLavoro.passo('Salvo e accendo la correzione');
  if(!old)D.dsp.presets.push(p);else{Object.assign(old,p);if(!p.safeBoost)delete old.safeBoost}
  c.slots[n]={id:p.id,name:p.name,date:p.calib.date};c.sourceSlotId=p.id;c.savedKey=calKey();delete c.saveTo;A.setPreset(p.id,'slot '+(n+1));
@@ -1670,12 +1703,12 @@ async function wMic(){const devs0=await micDevices();micPick(devs0);const c=C(),
    <div class="sqo"><span>Come metti il microfono</span><div class="wzseg sm2"><button data-c="worient" data-v="90" class="${m.orient!=='0'?'act':''}">90° verso il soffitto</button><button data-c="worient" data-v="0" class="${m.orient==='0'?'act':''}">0° verso le casse</button></div></div></div>`:''}${!measured().length&&A.X.openWavs?'<p class="wzline rewl">Hai già le misure di REW? Il microfono non serve. <button class="sm" data-c="rewgo">Caricale</button></p>':''}</div>`}
 
 function wVol(){const c=C();
- const strip=k=>`<div class="wzch"><b style="color:${COL[k]}">${A.LBL[k]}</b><small>${NAMES[k]}</small>
+ const strip=k=>`<div class="wzch"><b style="color:${COL[k]||COL[3]}">${k>=8?NAMES[k]:A.LBL[k]}</b><small>${k>=8?(({en:'output',de:'Ausgang'})[window.RC_LANG]||'uscita')+' '+(+c.subs.out[k-8]+1):NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
-  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd xp" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
+  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd xp" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span>${subTrim(k)}</div>`;
  return`${audBox()}${exBox()}<div class="wzwrap sqw"><div class="sq"><div class="sqp"><span class="wzmic">${window.RCArt.mic((c.mics[0]||{}).orient)}</span><div class="sqt"><b>Volume del microfono</b><span class="wzmeter" title="Il livello deve restare tra le due linee: verde va bene, rosso è troppo alto, giallo è basso."><span class="mbar big"><i data-mm="0"></i><s></s></span><b class="tc" data-ml="0">—</b></span></div>${busy?'<button class="sqc warn" data-c="cancel">Annulla</button>':sqBtn('vol','Regola a mano')}</div>
   <p class="wzline${/^Livelli a posto/.test(msg)?' good':/^(Alza il volume|Il microfono)/.test(msg)?' bad':''}" id="cMsg">${msgH(msg)}</p><p class="noisel" id="noiseL" aria-live="polite"></p>${busy?'':vpBox()}</div>
-  ${SQ.vol||busy?`<div class="wzvol"><div class="wzchs">${chans().map(strip).join('')}</div>${busy?'':'<div class="wzrow"><button data-c="stop">Ferma il suono di prova</button></div>'}</div>`:''}</div>`}
+  ${SQ.vol||busy?`<div class="wzvol"><div class="wzchs">${levelChannels().map(strip).join('')}</div>${busy?'':'<div class="wzrow"><button data-c="stop">Ferma il suono di prova</button></div>'}</div>`:''}</div>`}
 
 function wDis(){const c=C(),a=WZDIS[c.arr]||[ARR[c.arr].name,''],tot=ARR[c.arr].pts.length;
  return`<div class="wzwrap sqw"><div class="sqd"><div class="wzprev">${seatSvg()}</div><div class="sqdr">${sqBox('dis',{t:a[0],s:`${a[1]?esc(a[1])+' · ':''}<span>${tot} punti da misurare</span>`,more:`<div class="wzcards dis">${Object.keys(ARR).map(k=>`<button class="wzcard${c.arr===k?' sel':''}" data-c="arr" data-v="${k}">${wzSeatArt(k)}<b>${esc((WZDIS[k]||[ARR[k].name])[0])}</b><small>${ARR[k].pts.length} punti</small></button>`).join('')}</div>`})}
@@ -2035,15 +2068,15 @@ async function vMic(){const c=C(),devs=await micDevices();if(window.RCMac&&RCMac
   <p class="note">Il file di calibrazione può essere a 90° (microfono verticale, punta verso il soffitto) o a 0° (microfono puntato verso lo schermo): carica quello giusto per come metti il microfono e scegli lo stesso angolo nel menu. Per le misure in più punti si usa il 90°. In Windows: volume di registrazione del microfono al 100%, nessun "miglioramento" audio.</p>
   <p class="note">Con più microfoni (anche di marche diverse, ognuno con il suo file) si misurano più punti insieme: il microfono 1 va sul punto indicato, il 2 sul successivo e così via.</p></div>`}
 
-function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spkw">${window.RCArt.speaker(k)}</div><b style="color:${COL[k]}">${A.LBL[k]}</b><small>${NAMES[k]}</small>
+function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spkw">${window.RCArt.speaker(k>=8?3:k)}</div><b style="color:${COL[k]||COL[3]}">${k>=8?NAMES[k]:A.LBL[k]}</b><small>${k>=8?(({en:'output',de:'Ausgang'})[window.RC_LANG]||'uscita')+' '+(+c.subs.out[k-8]+1):NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
-  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span></div>`;
+  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dBFS':'—'}</span>${subTrim(k)}</div>`;
  return`${audBox()}${exBox()}<div class="panel"><h3>Livelli delle casse</h3><div class="mixer">
   <div class="strip mst"><div class="spkw"><svg viewBox="0 0 60 70" class="spk"><path d="M12 26h12l16-14v46L24 44H12z" class="cab"/><path d="M46 24q8 11 0 22" class="dr" fill="none"/></svg></div><b>Generale</b><small>segnale di prova</small>
    <div class="vs"><input type="range" class="vert" min="-52" max="-3" step="1" value="${c.level}" data-v="level" aria-label="Livello generale" title="Quanto forte escono i suoni di prova"></div><output class="tc" id="cvL">${c.level} dBFS</output></div>
   <div class="strip mst"><div class="spkw">${window.RCArt.mic(c.mics[0]&&c.mics[0].orient)}</div><b>Microfono</b><small>${esc((c.mics[0]&&c.mics[0].label)||'—')}</small>
    <div class="vs"><div class="mbar vmeter big"><i data-mmv="0"></i><s></s></div></div><output class="tc" data-ml="0">—</output></div>
-  <div class="sep"></div>${chans().map(strip).join('')}</div>
+  <div class="sep"></div>${levelChannels().map(strip).join('')}</div>
   <div class="row">${busy?'<button class="warn" data-c="cancel">Annulla</button>':vpBox()}<button data-c="stop">Ferma</button></div>
   <p class="note" id="cMsg">${msgH(msg)}</p>
   <p class="noisel" id="noiseL" aria-live="polite"></p><p class="note">Premi ▶ su ogni cassa: il microfono deve leggere tra <b>−45 e −18 dBFS</b>: la barra diventa <b class="ok">verde</b> tra le due linee verdi. <b style="color:var(--red)">Rossa</b> = troppo alto, abbassa; gialla = basso, alza il cursore Generale o l'amplificatore.</p></div>`}
@@ -2608,13 +2641,22 @@ function confirmed(t){if(t.dataset.ok==='1')return true;t.dataset.ok='1';const o
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
  if(v==='rcomp'){c.roomComp=+t.value;const o=$('#rcompO');if(o)o.textContent=c.roomComp+'%';A.save();drawFil();return}
  if(v==='level'){c.level=testLevel(t.value);t.value=c.level;$('#cvL').textContent=c.level+' dBFS';if(levelTest)levelTest.g.gain.value=outGain(levelTest.ch);A.save()}
- else if(v==='ch'){const k=+t.dataset.k;c.chGain[k]=+t.value;const o=$(`[data-o="${k}"]`);if(o)o.textContent=(c.chGain[k]>0?'+':'')+c.chGain[k]+' dB';if(levelTest&&levelTest.ch===k)levelTest.g.gain.value=outGain(k);A.save()}
+ else if(v==='ch'){const k=+t.dataset.k;
+  if(k===3&&c.subAuto==null)c.subAuto=+c.chGain[3]||0;
+  c.chGain[k]=+t.value;const o=$(`[data-o="${k}"]`);if(o)o.textContent=(c.chGain[k]>0?'+':'')+c.chGain[k]+' dB';if(levelTest&&levelTest.ch===k)levelTest.g.gain.value=outGain(k);A.save()}
  else if(v==='w'){c.firstWeight=+t.value;$('#cwO').textContent=c.firstWeight;$('#cwN').textContent=c.firstWeight;R=null;A.save()}});
 document.addEventListener('change',e=>{const t=e.target;if(t.classList&&t.classList.contains('slotnm')){const i=+t.dataset.i,s=C().slots[i],p=s&&A.D.dsp.presets.find(q=>q.id===s.id),nm=t.value.replace(/\s+/g,' ').trim().slice(0,60);if(p&&nm){p.name=nm;s.name=nm;A.save();A.renderStatus();A.toast('Calibrazione rinominata: '+nm)}else if(!p){const c=C();c.slotNames=c.slotNames||{};c.slotNames[i]=nm;A.save()}return}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.dec&&t.closest('#calView')){dec[t.dataset.dec]=+t.value;render();return}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('#calView')||!window.RCGeo||C().step!=='geo')return;if(window.RCGeo.onInput(t)){A.save();render()}});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-gu]');if(!b||!b.closest('#calView')||!window.RCGeo)return;window.RCGeo.setUnit(b.dataset.gu);render()});
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'))return;const c=C(),v=t.dataset.v;
+ if(v==='subTrim'){
+  const k=+t.dataset.k,p=A.curPreset(),out=c.subs.out[k-8];
+  if(!subTrim(k))return;
+  if(t.value===''||!Number.isFinite(+t.value)){t.value=DSP.subTrimDb(p,k,out);return}
+  t.value=clamp(+t.value,-20,0);p.subTrim??={};p.subTrim[k]={out,db:+t.value};
+  A.save();if(!levelTest&&!busy)A.applyDSP();return
+ }
  if(t.dataset.mic!=null){const m=c.mics[+t.dataset.mic];m[t.dataset.k]=t.value;if(t.dataset.k==='deviceId')m.label=t.options[t.selectedIndex].text;closeMics();A.save();render();return}
  if(t.dataset.side!=null){c.art.sides=c.art.sides||{};c.art.sides[t.dataset.side]=t.value;A.syncBassCoord();A.save();render();return}
  if(t.dataset.bmx!=null){c.bmx=c.bmx||{};c.bmx[t.dataset.bmx]=t.value==='g'?null:t.value==='large'?'large':+t.value;A.save();R=null;msg='Ricalcolo…';render();return}

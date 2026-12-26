@@ -114,7 +114,7 @@
     p.calib = { date: new Date().toISOString(), geometry: true, positions: 0, eqLevel: 0 };
     p.calibOrig = JSON.parse(JSON.stringify({ ch: p.ch, bm: p.bm, subs: null, bassSup: null, noSub: false, useFir: false }));
     const old = c.slots[n] && D.dsp.presets.find(q => q.id === c.slots[n].id);
-    if (old) { p.id = old.id; Object.assign(old, p); } else D.dsp.presets.push(p);
+    if (old) { p.id = old.id; Object.assign(old, p); if (!p.subTrim) delete old.subTrim; } else D.dsp.presets.push(p);
     c.slots[n] = { id: p.id, name: p.name, date: p.calib.date, geo: true };
     A.setPreset(p.id, 'geometria'); A.save(); A.applyDSP && A.applyDSP();
     A.toast('Salvato nello slot ' + (n + 1) + ': geometria (solo ritardi e incroci)');

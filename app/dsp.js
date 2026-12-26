@@ -172,6 +172,12 @@
   const supFir = (o, k, p) => (p && p.bassMimo && o.firB64 && o.firB64[16 + k]) || null;
   /* o.spkB64[k]: filtro della «Correzione della cassa» (app/speakerfir.js) in base64, separato dal FIR della stanza: resta anche in passante
      (misura e «Prima»), perché fa parte della cassa. Senza filtro il campo non c'è e la configurazione è quella di sempre. */
+  // Per-preset playback cut. Test levels are normalized out of the IR,
+  // and are never a second multiplier on the solver's gain.
+  function subTrimDb(p, k, out) {
+    const t = p.subTrim && p.subTrim[k];
+    return t && t.out === out && Number.isFinite(t.db) ? Math.max(-20, Math.min(0, t.db)) : 0;
+  }
   function engineConfig(p, o) {
     p = normPreset(p); o = o || {};
     const fs = o.fs || 48000, lay = o.layout || '5.1', n7 = lay === '7.1', CL = LAYOUTS[lay] || LAYOUTS['5.1'];
@@ -197,7 +203,7 @@
     if (artOn) for (let k = 0; k < 8; k++) ch[k].DelayMs += A.latMs;
     const art = artOn ? { Dec: A.dec, Taps: Array.from({ length: 8 }, (_, j) => A.taps[j] ? Array.from({ length: 13 }, (_, s) => A.taps[j][s] ? Array.from(A.taps[j][s]) : null) : null),
       Pre: (p.ch[0] && p.ch[0].peq || []).filter(f => f.tone && f.on !== false && f.type === 'lowshelf').map(f => coef(f.type, f.f, f.q, f.g)) } : null;
-    return { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, ...(o.measuring ? { Measuring: true } : {}), Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, MatFill: fill, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
+    const cfg = { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, ...(o.measuring ? { Measuring: true } : {}), Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, MatFill: fill, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
       ,BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
       Sup: artOn ? [] : [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)
@@ -208,6 +214,19 @@
           : ({ Ch: x.ch, Gain: Math.pow(10, (+x.gainDb || 0) / 20) * (x.inv ? -1 : 1), DelayMs: +x.delayMs || 0, Hp: [] }))],
       SubOut: o.subOut || subsOf(p).map(x => [x.out, x.ch]), BypassSub: o.bypassSub || 0, SubOwnDelayMs: artOn ? 0 : +p.subOwn || 0,
       Night: !!p.night, ...(p.night && !nuovo(p) ? { NightOwn: true } : {}), LimOn: !!(p.limiter && p.limiter.on === true), LimCeilDb: p.limiter ? +p.limiter.ceil || -1 : -1, MasterDb: o.vol || 0, Mute: !!o.mute };
+    if (!cfg.Bypass && p.subTrim) for (const { ch: k, out } of subsOf(p)) {
+      const db = subTrimDb(p, k, out);
+      if (!db) continue;
+      const scale = Math.pow(10, db / 20);
+      if (art) {
+        // Taps above are private copies. Never mutate a saved filter.
+        for (const row of art.Taps) if (row && row[k]) row[k] = row[k].map(x => x * scale);
+      } else {
+        const send = cfg.Sup.find(s => s.Ch === k);
+        if (send) send.Gain *= scale;
+      }
+    }
+    return cfg;
   }
 
   /* --- bassi per canale ---
@@ -390,7 +409,7 @@
     if (!c) { c = {}; firRsCache.set(h, c); } c[key] = o; return o;
   }
 
-  const api = { firResponse, parsePEQ, sincResampler, resampleIr, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, BW_DB, MAINS, headroomDb, matchedPeak };
+  const api = { firResponse, parsePEQ, sincResampler, resampleIr, resampleFir, SR_H, SR_PH, ART_DEC, artAa, ArtProc, artFullFir, CH, LAYOUTS, matrices, engineConfig, subTrimDb, subsOf, geqFilters, allPeq, defPreset, normPreset, biquadCoefs, biquadH, peqResponse, BW_DB, MAINS, headroomDb, matchedPeak };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaDSP = api;
 })(typeof window !== 'undefined' ? window : globalThis);
