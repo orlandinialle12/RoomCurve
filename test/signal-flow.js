@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict'), routes = require('../app/signal-flow');
+const peaks = [1,.5,0,.125,.25,0,0,0,.0625];
+const a=routes([0,1,2,3,4,5,8,-1],peaks);
+assert.equal(a[6].name,'Sub 2');
+assert.equal(a[6].db.toFixed(1),'-24.1');
+assert.equal(a[3].db.toFixed(1),'-18.1');
+assert.equal(a[2].db,-Infinity);
+assert.equal(a[0].db,0);
+assert.equal(a[7].db,null);
+assert.equal(routes([8],peaks.slice(0,8))[0].db,null);
+assert.equal(routes([1,1],peaks)[1].duplicate,true);
+assert.equal(routes([0],null)[0].db,null);
+assert.equal(routes([12],[])[0].name,'Sub 6');
+console.log('Signal Flow PASS');

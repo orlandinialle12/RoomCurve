@@ -158,6 +158,12 @@ public sealed class Engine : IDisposable
         T(Eq(ApplySubOut(AsioOrder(8), new[] { new[] { 9, 8 }, new[] { 2, 3 }, new[] { 1, 99 } }), 0, 1, 2, 3, 6, 7, 4, 5), "sub fuori dal driver o non validi: ignorati");
         T(Eq(ApplySubOut(AsioOrder(10), new[] { new[] { 8, 8 }, new[] { 9, 9 } }), 0, 1, 2, 3, 6, 7, 4, 5, 8, 9), "Sub 2 e 3 sulle uscite 9 e 10");
         T(Eq(AsioMap(8, null), 0, 1, 2, 3, 6, 7, 4, 5), "mappa ASIO senza scelta = ordine A");
+        var meter = new Engine(_ => { });
+        meter.outPeak[8] = 0.25;
+        var sample = System.Text.Json.JsonSerializer.SerializeToElement(meter.Meters());
+        T(sample.GetProperty("outp").GetArrayLength() == 8 &&
+          sample.GetProperty("flowPeaks")[8].GetDouble() == 0.25 && meter.outPeak[8] == 0,
+          "Signal Flow: peak e reset del sub aggiuntivo, otto canali originali");
         // XMOS con 3 coppie collegate: surround 5.1 (canali 4,5) sulle uscite 5-6 (indici 4,5), posteriori scollegati
         T(Eq(AsioMap(8, new[] { 0, 1, 2, 3, 4, 5, -1, -1 }), 0, 1, 2, 3, 4, 5, -1, -1), "mappa ASIO personalizzata: surround sulle uscite 5-6");
         T(Eq(AsioMap(6, new[] { 0, 1, 2, 3, 4, 4, 9, 0 }), 0, 1, 2, 3, 4, -1), "mappa ASIO: conflitti e uscite fuori dal driver ignorati");
@@ -167,7 +173,7 @@ public sealed class Engine : IDisposable
     public bool Running { get; private set; }
     public Action<Action> Post = a => Task.Run(a);   // dove eseguire Stop quando la scheda si ferma (il programma usa il suo thread STA)
     // misure
-    readonly double[] inPeak = new double[8], outPeak = new double[8];
+    readonly double[] inPeak = new double[8], outPeak = new double[Graph.CH];
     readonly ClockReg reg = new ClockReg(); bool primed;
     SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
@@ -611,7 +617,7 @@ public sealed class Engine : IDisposable
                     else { for (int k = 0; k < 8; k++) Array.Copy(blkIn[k], blkOut[k], Block); for (int k = 8; k < Graph.CH; k++) Array.Clear(blkOut[k], 0, Block); }
                     const int C = Graph.CH;
                     cur ??= new double[Block * C];
-                    for (int i = 0; i < Block; i++) for (int k = 0; k < C; k++) { double v = blkOut[k][i]; cur[i * C + k] = v; if (k < 8) { double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; } }
+                    for (int i = 0; i < Block; i++) for (int k = 0; k < C; k++) { double v = blkOut[k][i]; cur[i * C + k] = v; double a = Math.Abs(v); if (a > outPeak[k]) outPeak[k] = a; }
                     curPos = 0;
                 }
                 int n = Math.Min(frames - written, Block - curPos);
@@ -634,12 +640,14 @@ public sealed class Engine : IDisposable
             {
                 ev = "meters",
                 inp = inPeak.Select(v => Math.Round(v, 4)).ToArray(),
-                outp = outPeak.Select(v => Math.Round(v, 4)).ToArray(),
+                flowPeaks = outPeak.Select(v => Math.Round(v, 6)).ToArray(),
+                outp = outPeak.Take(8).Select(v => Math.Round(v, 4)).ToArray(),
                 fill = fifoLen - (int)readPos, target, adj = Math.Round(reg.Adj * 1e6, 1), drift = Math.Round(reg.Drift * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };
             Array.Clear(inPeak, 0, 8); Array.Clear(outPeak, 0, 8);
+            Array.Clear(outPeak, 8, Graph.CH - 8);
             return r;
         }
     }

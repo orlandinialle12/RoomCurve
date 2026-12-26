@@ -1,0 +1,17 @@
+#signalFlow{margin:12px 0;padding:14px 18px;border:1px solid var(--ln);border-radius:12px;background:var(--p);color:var(--ink)}
+#signalFlow summary{cursor:pointer;font-size:18px;font-weight:650}
+#signalFlow button{margin-top:10px}
+#signalFlow:not([open]) button{display:none}
+#signalFlow small,.sfInfo,.sfHead{color:var(--mu)}
+.sfPath,.sfInfo{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 10px}
+.sfPath div{flex:1 1 130px;border-left:3px solid var(--ad);background:var(--p2);border-radius:4px;padding:9px 14px;overflow-wrap:anywhere}
+.sfPath div:nth-child(2){border-color:var(--blue)}
+.sfPath strong{display:block}
+.sfLine{display:grid;grid-template-columns:38px 64px 1fr 58px 58px;gap:8px;align-items:center;min-height:34px;border-bottom:1px solid var(--ln);font:14px ui-monospace,monospace}
+.sfHead{font-size:12px}.sfHead span:nth-child(3){display:flex;justify-content:space-between}
+.sfLine span:nth-last-child(-n+2){text-align:right}
+.sfHead i{font-style:normal}.sfTrack em{position:absolute;width:2px;background:var(--ink);height:100%;top:0;transform:translateX(-100%)}
+.sfTrack{position:relative;height:10px;border-radius:4px;background:var(--p2);overflow:hidden}
+.sfTrack i{display:block;height:100%;background:var(--ad);border-radius:4px;transition:width .15s}
+.sfHot{color:var(--red)}.sfInfo{font-size:13px;gap:24px}
+@media(max-width:600px){.sfLine{grid-template-columns:28px 46px 1fr 42px 42px;gap:4px;font-size:12px}.sfHead span:nth-child(3){visibility:hidden}}

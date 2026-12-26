@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="dspapp.css">
 <link rel="stylesheet" href="ai.css">
+<link rel="stylesheet" href="signal-flow.css">
 <link rel="stylesheet" href="light.css">
 <script src="theme.js"></script>
 <script src="aperti.js"></script><script src="grafici.js"></script><script src="parole.js"></script><script src="schermo.js"></script>
@@ -64,6 +65,7 @@
     <div id="autoBox" hidden></div>
     <p class="note adv" style="margin-top:0">Tutto quello che esce sulla <b>scheda virtuale</b> (VLC, YouTube, Netflix, giochi…) passa nel DSP e arriva corretto alla <b>scheda audio vera</b> (la scheda multicanale collegata all'impianto).</p>
     <div id="natBox">
+    <details id="signalFlow"><summary>Signal Flow</summary><section></section><button type="button" class="sm">Reset hold</button></details>
     <label class="lbl" for="eIn">Da dove prende il suono RoomCurve?</label>
     <select id="eIn"></select>
     <p class="diz">La scheda virtuale: lì suonano i programmi. Di solito CABLE Input.</p>
@@ -192,6 +194,7 @@
 <script src="i18n-de.js"></script><script src="i18n-extra.js"></script><script src="i18n-strada.js"></script><script src="i18n.js"></script>
 <script src="dsp.js"></script>
 <script src="camilla.js"></script>
+<script src="signal-flow.js"></script>
 <script src="reconnect.js"></script><script src="vbcable.js"></script><script src="autostart.js"></script><script src="strada.js"></script><script src="schede.js"></script><script src="aiuti.js"></script>
 <script src="camengine.js"></script>
 <script src="calmath.js"></script>
