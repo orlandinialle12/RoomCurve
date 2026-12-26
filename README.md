@@ -6,7 +6,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 
 <p align="center"><img src="docs/img/en-risultato.jpg" width="49%" alt="Listen step: room score before and after, with buttons to hear the difference before saving"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points"></p>
 <p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Measure step: where you sit"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Volume page: volume, profiles and levels"></p>
-<p align="center"><sub>Version 3.20.0. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
+<p align="center"><sub>Version 3.21.0. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -17,22 +17,21 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Stable version 3.20.0, for everyone.** RoomCurve updates itself; calibrations and data stay, and saved calibrations sound the same.
-> - Shorter measuring: short check passes, the next point starts by itself after a countdown you can stop, “Redo with the same choices”
-> - Left and right aligned on the phase of the direct sound, deep bass left whole (new measurements only)
-> - Fast pink noise, all speakers together in less than 8 seconds per point: **experimental**, from an idea by Mauro Ottonello; the sweep remains the recommended choice
-> - Cleaner audio on Windows: with the correction off, samples pass through identical (tested in simulation, to be confirmed on real cards)
-> - 2.1 systems, Night profile and narrow filters fixed by Stefano Barucchi, for calibrations saved from this version on
-> - Optional keyboard shortcuts for calibrations and curves, and the chosen curve shown on the desktop, by cheekit56 (off by default)
-> - Large graphs with plain sentences; the “centre and subwoofer swapped” warning no longer reacts to room noise
-> - [RoomCurve OS](ansible/README.md), by Jordan Koehn: **experimental**, now also as a ready image for PC and 64-bit Raspberry Pi, controlled from a phone or tablet with the microphone on the machine. Tested only in virtual machines, not yet on a real Raspberry Pi
+> 🆕 **Stable version 3.21.0, for everyone.** RoomCurve updates itself; calibrations and data stay, and saved calibrations sound the same.
+> - Help on every screen: ask in your own words and it looks up the manual of the same version, without the internet and without AI
+> - No answer in the manual? “Write the problem” prepares a ticket with version, system, screen and question, ready to paste on GitHub, with an optional voice message that stays on your computer. Idea by Stefano Barucchi
+> - A level for each extra subwoofer, by cheekit56 (Windows; to be confirmed on real systems)
+> - Volume key step, F1/F2 keys, start muted and volume ceilings, by cheekit56 (off by default)
+> - Gain and digital peak in the level test, by cheekit56 (Expert only)
+> - Direct ASIO without a Windows output, by cheekit56: **experimental**, off by default, not yet tested on real cards
+> - RoomCurve OS: status and pairing box for receivers installed separately, by Jordan Koehn: **experimental**, hidden when there are none
 >
 > **Mac: macOS 13 or later. With macOS 11 or 12 stay on [3.16.21](../../releases/tag/v3.16.21).**
 > **If you calibrated with WASAPI exclusive or ASIO before 3.16.21, measure the points again:** left/right delays could be wrong (found thanks to Mauro Ottonello's measurements).
 >
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
 >
-> *Versione stabile 3.20.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati: quelle salvate suonano uguali. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
+> *Versione stabile 3.21.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati: quelle salvate suonano uguali. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
@@ -82,6 +81,7 @@ require the FUSE 2 compatibility library needed by the AppImage.
 - Pink noise calibration (like cinema calibration tools): 1/3-octave average over several mic positions, EQ towards the target curve on top of the sweep correction, check and refine
 - Rotatable 3D view of the measurement points
 - 4 renamable slots with instant ⇄ comparison, limiter, night mode, fuller sound at low volume, All Channels (stereo on every speaker at the same level)
+- Built-in Help that searches the manual offline, and prepares a GitHub ticket when the answer is not there
 - Full browser control over Wi-Fi with QR code, maximum volume limit, keyboard shortcuts, clip lights
 - Native low-latency audio engine on Windows (C#): output in WASAPI exclusive mode (default, bypasses the Windows mixer), ASIO, or WASAPI shared; on Linux and macOS the sound runs through [CamillaDSP](https://github.com/HEnquist/camilladsp), driven by RoomCurve
 - Interface in English, Italian and German; checks GitHub for new versions at startup
@@ -145,15 +145,14 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 
 ## Italiano
 
-**Novità della 3.20.0**
-- Misura più corta: passate di controllo brevi, il punto dopo parte da solo con un conto che puoi fermare, «Rifai con le stesse scelte»
-- Sinistra e destra allineate sulla fase del suono diretto e bassi profondi interi (solo misure nuove)
-- Rumore rosa veloce, tutte le casse insieme in meno di 8 secondi per punto: **sperimentale**, da un'idea di Mauro Ottonello; lo sweep resta la scelta consigliata
-- Audio più pulito su Windows: con la correzione spenta i campioni passano identici (provato in simulazione, da confermare su schede vere)
-- Impianti 2.1, profilo Notte e filtri stretti corretti da Stefano Barucchi, per le calibrazioni salvate da questa versione in poi
-- Scorciatoie da tastiera per calibrazioni e curve e curva scelta mostrata sul desktop, di cheekit56 (facoltative, spente di base)
-- Grafici grandi con frasi semplici; l'avviso «centrale e subwoofer scambiati» non scatta più per il rumore della stanza
-- [RoomCurve OS](ansible/README.md), di Jordan Koehn: **sperimentale**, ora anche come immagine pronta per PC e Raspberry Pi a 64 bit, comandata da telefono o tablet con il microfono collegato alla macchina. Provata solo in macchina virtuale, non ancora su un Raspberry vero
+**Novità della 3.21.0**
+- Aiuto in ogni schermata: scrivi la domanda con parole tue e la cerca nel manuale della stessa versione, senza internet e senza IA
+- La risposta non c'è? «Scrivi il problema» prepara un ticket con versione, sistema, schermata e domanda, pronto da incollare su GitHub, con un messaggio vocale facoltativo che resta sul tuo computer. Idea di Stefano Barucchi
+- Un livello per ogni subwoofer in più, di cheekit56 (Windows; da confermare su impianti veri)
+- Passo dei tasti volume, tasti F1/F2, avvio in muto e limiti di volume, di cheekit56 (spenti di base)
+- Guadagno e picco digitale nella prova dei livelli, di cheekit56 (solo in Esperto)
+- ASIO diretto senza uscita di Windows, di cheekit56: **sperimentale**, spento di base, non ancora provato su schede vere
+- RoomCurve OS: riquadro di stato e abbinamento per i ricevitori installati a parte, di Jordan Koehn: **sperimentale**, nascosto se non ce ne sono
 
 Correzione acustica gratuita per tutto l'audio del PC (2.0 / 2.1 / 5.1 / 7.1), su Windows, Linux e macOS, con misure
 guidate in più punti (o, senza microfono, dalla pianta della stanza). **In fase di sviluppo:** pareri,

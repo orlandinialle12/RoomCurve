@@ -3,6 +3,34 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.21.0 — 2026-12-26
+
+**Italiano**
+- **Aiuto dentro il programma**: il pulsante «Aiuto» è sotto il logo, in ogni schermata, in Semplice e in Esperto. Scrivi la domanda con parole tue e RoomCurve la cerca nel manuale della stessa versione, senza internet e senza intelligenza artificiale. Mostra solo pezzi veri del manuale con il loro capitolo. «Apri nel manuale» va a quel punto, «Vai a…» porta alla schermata. Ci sono anche le domande più comuni già pronte. Quando lo chiudi sei esattamente dov'eri. La ricerca può sbagliare: se la risposta non è quella giusta, prova con altre parole.
+- **Ticket dall'Aiuto**, idea di **Stefano Barucchi**: se la risposta non c'è, «Scrivi il problema» prepara la segnalazione con versione, sistema operativo, schermata e domanda fatta. Un pulsante copia il testo e apre GitHub, dove lo incolli. Puoi registrare anche un messaggio vocale, al massimo 2 minuti: resta sul tuo computer e lo alleghi tu. RoomCurve non manda niente da solo. Serve un account GitHub gratuito e le segnalazioni sono pubbliche. Dal browser del telefono il messaggio vocale non c'è, il testo sì.
+- **Un livello per ogni subwoofer**, di **cheekit56**, su Windows: con 2 o più sub ognuno ha il suo cursore e il suo tasto di prova, con scritta l'uscita a cui è collegato. Se non li tocchi seguono la regolazione automatica del primo; muovendone uno a mano cambia solo quello. «Abbassa in ascolto» abbassa un sub da 0 a −20 dB nella calibrazione in uso. Da confermare su impianti veri: la prima volta prova a volume basso.
+- **Tasti volume e avvio più sicuri**, di **cheekit56**, tutto spento di base (Opzioni): passo dei tasti da 0,5, 1, 1,5 o 2 dB; F1 e F2 al posto dei tasti volume, per le manopole che mandano quelli (finché è acceso non funzionano negli altri programmi); avvio in muto; limite di volume all'avvio; un limite in più per ogni slot.
+- **Guadagno e picco nella prova dei livelli**, di **cheekit56**, solo in Esperto: mentre una cassa suona una riga mostra il segnale di prova, il volume e il picco digitale sull'uscita. Serve a cercare un guasto: non dice quanto è forte il suono in stanza.
+- **ASIO diretto, sperimentale**, di **cheekit56**, solo Windows e spento di base (Esperto › Collega): usa solo il driver ASIO scelto, senza passare da un'uscita di Windows. È per le schede che in Windows compaiono come tante uscite stereo. Non è ancora stato provato su schede vere: se non parte, togli la spunta.
+- **RoomCurve OS: riquadro per i ricevitori aggiuntivi, sperimentale**, di **Jordan Koehn**: chi installa a parte un altro ricevitore audio ne vede stato, codice di abbinamento e brano. RoomCurve non contiene, non avvia e non configura questi componenti. Senza componenti il riquadro non compare, e nel programma normale non c'è.
+- **Grafici ingranditi**: lasciano libera la colonna di sinistra, così Aiuto si può premere sempre.
+- **Calibrazioni salvate: stesso suono**. Chi non tocca niente manda all'audio gli stessi filtri, livelli e ritardi della 3.20.0.
+- **Manuali, sito e immagini aggiornati** in italiano e inglese. Il manuale tedesco è in revisione: per ora con l'interfaccia in tedesco l'Aiuto mostra i pezzi del manuale inglese, e lo dice.
+- **Provato al computer, non ancora all'ascolto**: aiutaci a provarlo e dicci come va. Su Mac serve macOS 13 o successivo; con macOS 11 o 12 resta sulla 3.16.21.
+
+**English**
+- **Help inside the program**: the “Help” button is below the logo on every screen, in Simple and in Expert. Type your question in your own words and RoomCurve looks it up in the manual of the same version, without the internet and without artificial intelligence. It only shows real passages of the manual with their chapter. “Open in the manual” goes to that point, “Go to…” takes you to the screen. The most common questions are ready to press. When you close it you are exactly where you were. The search can be wrong: if the answer is not the right one, try other words.
+- **Ticket from Help**, an idea by **Stefano Barucchi**: if the answer is not there, “Write the problem” prepares the report with version, operating system, screen and the question you asked. One button copies the text and opens GitHub, where you paste it. You can also record a voice message, 2 minutes at most: it stays on your computer and you attach it yourself. RoomCurve sends nothing by itself. You need a free GitHub account and reports are public. From a phone browser the voice message is not available, the text is.
+- **A level for each subwoofer**, by **cheekit56**, on Windows: with 2 or more subs each one has its own slider and test button, with the output it is connected to. If you do not touch them they follow the automatic level of the first one; moving one by hand changes only that one. “Lower while listening” lowers a sub from 0 to −20 dB in the calibration in use. To be confirmed on real systems: try it at low volume the first time.
+- **Volume keys and a safer start**, by **cheekit56**, all off by default (Options): key step of 0.5, 1, 1.5 or 2 dB; F1 and F2 instead of the volume keys, for knobs that send those (while this is on they do not work in other programs); start muted; volume ceiling at start-up; an extra ceiling for each slot.
+- **Gain and peak in the level test**, by **cheekit56**, only in Expert: while a speaker plays, a line shows the test signal, the volume and the digital peak at the output. It helps to find a fault: it does not say how loud the sound is in the room.
+- **Direct ASIO, experimental**, by **cheekit56**, Windows only and off by default (Expert › Connect): it uses only the chosen ASIO driver, without going through a Windows output. It is for cards that Windows shows as many stereo outputs. It has not been tested on real cards yet: if it does not start, untick it.
+- **RoomCurve OS: box for receiver add-ons, experimental**, by **Jordan Koehn**: if you install another audio receiver separately, you see its status, pairing code and track. RoomCurve does not contain, start or configure these add-ons. Without add-ons the box does not appear, and it is not in the normal program.
+- **Enlarged graphs**: they leave the left column free, so Help can always be pressed.
+- **Saved calibrations: same sound**. If you do not touch anything, the audio gets the same filters, levels and delays as in 3.20.0.
+- **Manuals, website and pictures updated** in Italian and English. The German manual is being reviewed: for now, with the German interface, Help shows the passages of the English manual, and says so.
+- **Tested on the computer, not yet by listening**: help us try it and tell us how it goes. On Mac, macOS 13 or later is required; with macOS 11 or 12 stay on 3.16.21.
+
 ## 3.20.0 — 2026-12-26
 
 **Italiano**

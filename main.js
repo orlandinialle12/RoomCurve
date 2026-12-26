@@ -296,6 +296,7 @@ const osName = () => { const v = process.getSystemVersion ? process.getSystemVer
   if (process.platform === 'darwin') return 'macOS ' + v; let n = 'Linux'; try { n = (/^PRETTY_NAME="?([^"\n]+)/m.exec(fs.readFileSync('/etc/os-release', 'utf8')) || [])[1] || n; } catch (e) {} return n; };
 // messaggio vocale del ticket: un file WAV in Download, sul computer; non viene mandato a nessuno
 ipcMain.handle('voice-save', (e, name, b64) => {
+  if (!b64) { const q = path.join(app.getPath('downloads'), path.basename(String(name || ''))); if (!/^RoomCurve-ticket[\w-]*\.wav$/.test(path.basename(q)) || !fs.existsSync(q)) return false; shell.showItemInFolder(q); return q; }   // già salvato: si apre solo la cartella
   const b = Buffer.from(String(b64 || ''), 'base64'); if (b.length < 44 || b.length > 12e6 || b.toString('latin1', 0, 4) !== 'RIFF') return false;
   const base = path.basename(String(name || 'RoomCurve-ticket')).replace(/[^\w.-]/g, '-').replace(/\.wav$/i, ''), dir = app.getPath('downloads'); let p = path.join(dir, base + '.wav'), i = 2; while (fs.existsSync(p)) p = path.join(dir, base + '-' + (i++) + '.wav');
   try { fs.writeFileSync(p, b); } catch (x) { return false; } shell.showItemInFolder(p); return p;

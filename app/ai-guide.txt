@@ -1,7 +1,7 @@
 === Manuale completo italiano ===
 Manuale RoomCurve
-Versione 3.20.0 · correzione acustica gratuita e open source per l'audio del PC · Windows,
-Linux e macOS
+Versione 3.21.0 · correzione acustica gratuita e open source per l'audio del PC · Windows, Linux
+e macOS
 
 1. Che cos'è
 RoomCurve corregge in tempo reale tutto l'audio del computer (film, musica, YouTube, giochi)
@@ -39,7 +39,7 @@ Opzioni).
 
 
 
-                                     Manuale RoomCurve 3.20.0 · 1/24
+                                      Manuale RoomCurve 3.21.0 · 1/25
 3. Come passa l'audio
 I programmi suonano su una scheda virtuale; RoomCurve la ascolta, applica la correzione e
 manda il risultato alla scheda vera. L'audio parte da solo quando apri il programma, se scheda
@@ -70,6 +70,12 @@ Su Windows il collegamento alla scheda vera può essere WASAPI esclusivo (consig
 (il driver della scheda: RoomCurve lo sceglie da solo se c'è) o WASAPI condiviso. Se la scheda
 rifiuta l'esclusivo o l'ASIO, RoomCurve torna da solo al condiviso.
 
+  ASIO diretto (sperimentale, solo Windows, spento di serie): in Esperto › Collega, con il
+  collegamento ASIO, la casella ASIO diretto usa solo il driver scelto, senza passare da
+  un'uscita di Windows. Serve alle schede che in Windows compaiono come tante uscite
+  stereo. Se il driver manca RoomCurve non passa a un'altra scheda: aspetta quella. Non è
+  ancora stato provato su schede vere: se non parte, togli la spunta.
+
   Ordine delle uscite (anche con ASIO): RoomCurve usa sempre lo stesso ordine, qualunque
   sia l'uscita impostata in Windows (anche se è stereo): 1 L, 2 R, 3 C, 4 LFE, 5–6 posteriori, 7–
   8 surround laterali. Con un impianto 5.1 su una scheda a 8 canali i surround vanno sulle
@@ -78,14 +84,11 @@ rifiuta l'esclusivo o l'ASIO, RoomCurve torna da solo al condiviso.
   riquadro Stato (Esperto), la riga Mappa uscite mostra dove va ogni canale (per esempio «5
   S2» = Sub 2 sull'uscita 5): è il primo controllo da fare se una cassa non suona.
 
+                                      Manuale RoomCurve 3.21.0 · 2/25
   Regola d'oro: la correzione la fa uno solo. Se RoomCurve corregge la stanza, l'amplificatore
   o il processore deve lasciar passare il segnale senza EQ né correzioni proprie, con il volume
   a un valore fisso durante le misure.
 
-
-
-
-                                     Manuale RoomCurve 3.20.0 · 2/24
   Uscita digitale codificata AC3 / E-AC-3 (sperimentale, solo Windows, in Esperto › Collega):
   per gli amplificatori che accettano solo audio compresso e non il multicanale PCM. Scegli
   come uscita la scheda ottica o HDMI collegata all'amplificatore e in «Uscita digitale
@@ -112,6 +115,11 @@ Esperto le schermate di un passo (per esempio Schede audio, Impianto e Microfono
 una fila sotto i quattro passi. La calibrazione salvata in uso e la curva di ascolto si scelgono
 nella barra in alto di Volume e Analizzatore; in DSP la calibrazione è nel suo menu. Chiudendo la
 finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio.
+Aiuto: il pulsante sotto il logo, in ogni schermata, apre un riquadro accanto alla pagina. Scrivi la
+domanda con parole tue: RoomCurve cerca in questo manuale, senza internet, e mostra il pezzo
+giusto con il suo capitolo. Apri nel manuale lo apre in quel punto, Vai a… porta alla schermata.
+Quando lo chiudi sei esattamente dov'eri. Se la risposta non c'è, Scrivi il problema prepara la
+segnalazione (vedi Se qualcosa non va).
 Cosa sta facendo: quando RoomCurve lavora (legge misure, calcola, salva, esporta) un
 riquadro sopra il pulsante grande dice «Sto…» e a che punto è; poi «Fatto», cosa manca e cosa
 fare adesso. Cosa è stato fatto apre il registro, che trovi anche in Opzioni › Aiuto. Se qualcosa
@@ -119,26 +127,28 @@ non va, il messaggio dice cosa fare e ha il pulsante giusto accanto.
 
   Prima volta su Windows: VB-CABLE. Se manca, al passo Collega c'è un riquadro con
   Scarica e installa VB-CABLE: RoomCurve lo prende dal sito ufficiale VB-Audio, controlla la
-  firma e apre il suo programma di installazione. Dopo l'installazione è consigliato riavviare il
-  PC. Al riavvio RoomCurve se ne accorge da solo e dice cosa manca ancora: i canali (5.1 o
-  7.1) e renderlo predefinito. Se non si scarica lo scrive e dà il link al sito ufficiale; se è guasto
-  propone di ripararlo. Chi ce l'ha già a posto non vede niente.
+
+
+                                     Manuale RoomCurve 3.21.0 · 3/25
+firma e apre il suo programma di installazione. Dopo l'installazione è consigliato riavviare il
+PC. Al riavvio RoomCurve se ne accorge da solo e dice cosa manca ancora: i canali (5.1 o
+7.1) e renderlo predefinito. Se non si scarica lo scrive e dà il link al sito ufficiale; se è guasto
+propone di ripararlo. Chi ce l'ha già a posto non vede niente.
 
 
 
 
-                                      Manuale RoomCurve 3.20.0 · 3/24
-               Primo avvio senza VB-CABLE: il riquadro al passo Collega
+                         Primo avvio senza VB-CABLE: il riquadro al passo Collega
 
 
 
 
-Passo 1, Collega: la scheda delle casse è già proposta, «Cambia» per sceglierne un'altra
+          Passo 1, Collega: la scheda delle casse è già proposta, «Cambia» per sceglierne un'altra
 
 
 
 
-                            Manuale RoomCurve 3.20.0 · 4/24
+                                       Manuale RoomCurve 3.21.0 · 4/25
                Lo stesso passo in Esperto: schede audio, collegamento e prove divisi in schede
 
 
@@ -155,7 +165,7 @@ arredamento: anche molto arredata, con librerie e aperta su un altro ambiente.
 
 
 
-                                       Manuale RoomCurve 3.20.0 · 5/24
+                                       Manuale RoomCurve 3.21.0 · 5/25
                            Passo 1: quante casse hai e, se vuoi, i dati della stanza
 
 1 · Collega: il microfono
@@ -182,7 +192,7 @@ microfono al 100%, nessun "miglioramento" audio.
 
 
 
-                                       Manuale RoomCurve 3.20.0 · 6/24
+                                       Manuale RoomCurve 3.21.0 · 6/25
                                   Passo 1: microfono e file di calibrazione
 
 2 · Misura: il volume
@@ -191,16 +201,19 @@ secondi e RoomCurve sceglie il volume giusto per misurare. Regola a mano apre i 
 tasti ▶ per sentire una cassa alla volta. Questi livelli servono solo per le misure: quelli finali li
 calcola la calibrazione. Alla fine l'esito è semplice: Livelli a posto oppure cosa controllare.
 Durante il test la correzione è spenta apposta e alla fine torna com'era.
+Sub in più (Windows): con 2 o più subwoofer ognuno ha il suo cursore e il suo ▶, con scritta
+l'uscita a cui è collegato. Se non li tocchi seguono il livello che Regola il volume dà al primo sub;
+muovendone uno a mano cambia solo quello. Abbassa in ascolto abbassa quel sub da 0 a −20
+dB nella calibrazione salvata in uso; una calibrazione nuova riparte da 0. In Esperto, mentre una
+cassa suona, una riga mostra il segnale di prova, il volume e il picco digitale sull'uscita: servono
+a cercare un guasto, non dicono quanto è forte il suono in stanza.
 
 
 
 
+                                       Manuale RoomCurve 3.21.0 · 7/25
                                        Passo 2: volume per la misura
 
-
-
-
-                                       Manuale RoomCurve 3.20.0 · 7/24
 2 · Misura: dove ti siedi
 Scegli dove ti siedi: Poltrona, Divano, Scrivania, Letto (una o due persone) o Sala. Il punto 1 è il
 tuo posto e pesa di più; gli altri punti coprono la zona intorno alla testa. Il disegno in 3D si ruota
@@ -215,6 +228,9 @@ punti; tutti i punti restano la scelta consigliata.
 
                                   Passo 2: dove ti siedi e i punti di misura
 
+
+
+                                       Manuale RoomCurve 3.21.0 · 8/25
 2 · Misura: i punti
 Metti il microfono sul punto giallo che pulsa e premi il pulsante grande, Misura il punto 1:
 RoomCurve misura tutte le casse con uno sweep e passa al punto successivo. Al punto 1 fa
@@ -232,9 +248,6 @@ disegno c'è dove mettere il microfono, in centimetri rispetto al punto 1 (per e
 al punto…».
 Il punto dopo parte da solo: finito un punto si vede un conto alla rovescia grande, il tempo di
 spostare il microfono. Di serie sono 15 secondi; con Il punto dopo parte da solo scegli 10, 15, 20,
-
-
-                                      Manuale RoomCurve 3.20.0 · 8/24
 30 o no. Ferma il conto o Esc lo blocca, Parti subito non aspetta.
 Quale punto tocca adesso è scritto sotto il disegno: «Ora punto 6». Se riapri una calibrazione o
 importi delle misure, RoomCurve riparte dal primo punto che manca. Quando i punti sono finiti
@@ -258,46 +271,47 @@ grafico di ogni cassa e Tutte le misure.
   dubbio resta l'arrivo misurato. Ogni punto pesa allo stesso modo, anche ascoltando vicino
   alle casse. Alla fine di ogni punto la prima cassa suona di nuovo (in stereo senti sinistra,
   destra e ancora sinistra: è normale): è il riferimento di tempo. Se l'orologio del microfono
-  (per esempio un UMIK-1 USB) e quello della scheda non vanno identici, durante il punto il
+  (per esempio un microfono USB) e quello della scheda non vanno identici, durante il punto il
   tempo scivola un po'; RoomCurve lo misura e corregge i ritardi di ogni cassa. Se il tempo
   salta invece di scivolare, chiede di rimisurare il punto. Al punto 1, da cui vengono tutti i
   ritardi, ogni cassa suona 3 volte di fila: se i ritardi tornano uguali sono giusti, altrimenti
   RoomCurve avvisa di rimisurare. Per questo il punto 1 dura circa 3 volte di più. Ascolto
-  ravvicinato (monitor a circa 1 m): scegli la disposizione Scrivania o studio, con i punti entro
-  15 cm dalla testa. Nei dettagli del passo Misura, Controlli automatici dalle misure mostra
-  cosa RoomCurve controlla da solo su centrale, surround e sub.
 
-  Fase a strati (stereo e multicanale, fino a 7.1 + 6 sub SW1–SW6). Atmos e canali in altezza
-  non sono supportati. A · Fronte L/R: L e R si allineano sugli arrivi misurati al punto 1. B ·
-  Centrale, surround e posteriori (solo multicanale, calcolato dalle misure dei punti): il
-  centrale si allinea alla media di L e R tra 300 e 3000 Hz, la zona della voce; il ritardo si
-  ritocca solo entro 0,25 ms, se tutti i punti sono d'accordo, e con polarità normale. Surround
-  e posteriori vengono controllati tra 200 e 2000 Hz: se la polarità è opposta al fronte, o il
-  ritardo è fuori di più di 2 ms, compare un avviso, ma i ritardi non cambiano. C · Sub e bass
-  management: per i sub niente test a 1 kHz. Prima i sub si accordano tra loro, poi il gruppo
-  sub/LFE si allinea alle casse nella banda di incrocio. I controlli B e C sono nei dettagli del
-  passo Misura, in Controlli automatici dalle misure: ognuno ha Salta, e un controllo saltato si
-  riprende con Riprendi.
+                                      Manuale RoomCurve 3.21.0 · 9/25
+ravvicinato (monitor a circa 1 m): scegli la disposizione Scrivania o studio, con i punti entro
+15 cm dalla testa. Nei dettagli del passo Misura, Controlli automatici dalle misure mostra
+cosa RoomCurve controlla da solo su centrale, surround e sub.
 
-  Controllo dei tempi, i numeri. In Esperto, passo Misura, la riga Controllo dei tempi si apre
-  con un clic: per ogni cassa i tre arrivi del punto 1, lo scarto, il valore tenuto e se sono
+Fase a strati (stereo e multicanale, fino a 7.1 + 6 sub SW1–SW6). Atmos e canali in altezza
+non sono supportati. A · Fronte L/R: L e R si allineano sugli arrivi misurati al punto 1. B ·
+Centrale, surround e posteriori (solo multicanale, calcolato dalle misure dei punti): il
+centrale si allinea alla media di L e R tra 300 e 3000 Hz, la zona della voce; il ritardo si
+ritocca solo entro 0,25 ms, se tutti i punti sono d'accordo, e con polarità normale. Surround
+e posteriori vengono controllati tra 200 e 2000 Hz: se la polarità è opposta al fronte, o il
+ritardo è fuori di più di 2 ms, compare un avviso, ma i ritardi non cambiano. C · Sub e bass
+management: per i sub niente test a 1 kHz. Prima i sub si accordano tra loro, poi il gruppo
+sub/LFE si allinea alle casse nella banda di incrocio. I controlli B e C sono nei dettagli del
+passo Misura, in Controlli automatici dalle misure: ognuno ha Salta, e un controllo saltato si
+riprende con Riprendi.
 
-                                      Manuale RoomCurve 3.20.0 · 9/24
-  coerenti (entro 0,1 ms, il sub 0,5 ms); per ogni punto lo scivolamento tra microfono e
-  scheda, corretto o no, o l'avviso se il tempo è saltato. Copia i dati li mette negli appunti.
-  Sono anche in cima al file del pacchetto per l'aiuto. In Semplice compare solo un avviso,
-  quando serve rimisurare.
+Controllo dei tempi, i numeri. In Esperto, passo Misura, la riga Controllo dei tempi si apre
+con un clic: per ogni cassa i tre arrivi del punto 1, lo scarto, il valore tenuto e se sono
+coerenti (entro 0,1 ms, il sub 0,5 ms); per ogni punto lo scivolamento tra microfono e
+scheda, corretto o no, o l'avviso se il tempo è saltato. Copia i dati li mette negli appunti.
+Sono anche in cima al file del pacchetto per l'aiuto. In Semplice compare solo un avviso,
+quando serve rimisurare.
 
-  Quanti punti servono: per andare avanti bastano almeno 3 punti (il punto 1 è il tuo posto);
-  con tutti i punti della posizione scelta la correzione vale per tutta la zona intorno alla testa ed
-  è la scelta migliore. Un punto che non puoi raggiungere si salta con Non arrivo a questo
-  punto: salta. Se il microfono non sente il segnale di prova (scollegato, sbagliato, cassa
-  spenta) RoomCurve non salva la misura e dice cosa controllare.
-
-
+Quanti punti servono: per andare avanti bastano almeno 3 punti (il punto 1 è il tuo posto);
+con tutti i punti della posizione scelta la correzione vale per tutta la zona intorno alla testa ed
+è la scelta migliore. Un punto che non puoi raggiungere si salta con Non arrivo a questo
+punto: salta. Se il microfono non sente il segnale di prova (scollegato, sbagliato, cassa
+spenta) RoomCurve non salva la misura e dice cosa controllare.
 
 
-                          Passo 2: i punti fatti sono verdi, quello giallo è il prossimo
+
+
+                                   Manuale RoomCurve 3.21.0 · 10/25
+                         Passo 2: i punti fatti sono verdi, quello giallo è il prossimo
 
 Misure fatte con REW
 Al passo Microfono o Misura premi Caricale (in Esperto, al passo Misura, Importa da REW), poi
@@ -312,9 +326,10 @@ il riferimento acustico, oppure scrivi le distanze nella pagina DSP.
 
 
 
-                                        Manuale RoomCurve 3.20.0 · 10/24
-                        Misure di REW caricate: cosa c'è, cosa manca e dove andare
+                       Misure di REW caricate: cosa c'è, cosa manca e dove andare
 
+
+                                       Manuale RoomCurve 3.21.0 · 11/25
 3 · Ascolta
 Prima il risultato: il voto della stanza prima e dopo, cosa è migliorato e due pulsanti, Ascolta
 prima e Ascolta dopo. Metti la tua musica e passa dall'uno all'altro. È una prova: la correzione
@@ -324,52 +339,50 @@ Quanto correggere e Zona corretta e risenti subito la differenza.
 
 
 
-                          Passo 3: prima il risultato, da ascoltare prima di salvare
+                           Passo 3: prima il risultato, da ascoltare prima di salvare
 
 Vedi i dettagli apre il grafico: linea sottile = prima, linea spessa = dopo. In Semplice ci sono
 solo il grafico, la curva, la curva per la tua stanza e i canali; in Esperto ci sono tutte le
 regolazioni qui sotto. Se una scelta fatta in Esperto è ancora attiva, Semplice lo scrive.
+   Curva: Musica (di serie: bassi +3 dB, alti in leggera discesa, come nelle ricerche sull'ascolto
+   in stanza), Cinema (cinema in casa: bassi pieni, alti in leggera discesa), Calda, Piatta, più
+   altre nell'elenco. La curva X (SMPTE ST 202) resta solo come riferimento delle sale cinema
+   oltre 125 m³: in una stanza di casa rende gli alti spenti. I punti gialli si trascinano; doppio clic
+   aggiunge o toglie un punto. Sotto il grafico, «zona corretta» dice da dove a dove si corregge,
+   e una riga spiega come: fino a 300 Hz la correzione è forte, picco per picco; da 300 Hz al
+   limite scelto in «Correggi fino a» segue solo l'andamento largo; sopra il limite il suono della
+   cassa non si tocca (cambiano solo livello e ritardo).
+   Canali: curva separata per frontali, centrale, surround e subwoofer.
+   L e R: di serie ricevono la stessa correzione sopra i 300 Hz (immagine stereo stabile); nel
+   grafico ognuna mostra comunque la sua misura vera. Con Correggi L e R separatamente
+   (Esperto, scheda Canali) ognuna ha la sua.
+   Livelli e distanza (solo in casa): il livello di ogni cassa è misurato dove ascolti e fa la media
+   di tutti i punti, quindi la distanza e le riflessioni della stanza sono già dentro la misura. Non si
+   aggiunge nessuna compensazione di distanza (si conterebbe due volte). Solo se in un punto
+   una cassa è più di 9 dB più forte che negli altri compare un avviso (di solito il microfono era
+   quasi attaccato alla cassa). Casse vicine: se la disposizione è larga e le casse sono a circa 1
+   m, alcuni punti finiscono quasi addosso a una cassa e la media sbaglierebbe i livelli. Quando
+
+                                       Manuale RoomCurve 3.21.0 · 12/25
+   la differenza supera 3 dB RoomCurve se ne accorge da solo e calcola i livelli, sub compreso,
+   solo con i punti entro 35 cm dal punto 1; le curve usano sempre tutti i punti e un avviso lo
+   dice. Sub: il suo livello si calcola dopo l'EQ, che taglia i picchi, così esce davvero al livello
+   scelto in Livello LFE. Senza microfono RoomCurve stima il livello dalla pianta con il calo tipico
+   di una stanza, circa 3,6 dB ogni volta che la distanza raddoppia (all'aperto sarebbero 6 dB).
+   Non peggiorare (regola fissa): se un canale è già vicino all'obiettivo, o la correzione lo
+   migliorerebbe di meno del 5%, RoomCurve lo lascia com'è e cambia solo livello e ritardo. Nei
+   dettagli compare quali canali sono stati lasciati così.
+   Quanto correggere: Delicata è un ritocco per impianti già tarati (taglia solo i picchi, lascia
+   livelli e ritardi); Normale segue la curva; Decisa corregge di più. In ogni caso sopra i 300–
+   500 Hz la correzione segue solo l'andamento largo e non insegue picchi e buchi stretti, che
+   dipendono dal punto del microfono.
+   Correggi fino a: di serie 500 Hz. Sopra, il suono è soprattutto quello della cassa, non della
+   stanza.
 
 
-                                      Manuale RoomCurve 3.20.0 · 11/24
-Curva: Musica (di serie: bassi +3 dB, alti in leggera discesa, come nelle ricerche sull'ascolto
-in stanza), Cinema (cinema in casa: bassi pieni, alti in leggera discesa), Calda, Piatta, più
-altre nell'elenco. La curva X (SMPTE ST 202) resta solo come riferimento delle sale cinema
-oltre 125 m³: in una stanza di casa rende gli alti spenti. I punti gialli si trascinano; doppio clic
-aggiunge o toglie un punto. Sotto il grafico, «zona corretta» dice da dove a dove si corregge,
-e una riga spiega come: fino a 300 Hz la correzione è forte, picco per picco; da 300 Hz al
-limite scelto in «Correggi fino a» segue solo l'andamento largo; sopra il limite il suono della
-cassa non si tocca (cambiano solo livello e ritardo).
-Canali: curva separata per frontali, centrale, surround e subwoofer.
-L e R: di serie ricevono la stessa correzione sopra i 300 Hz (immagine stereo stabile); nel
-grafico ognuna mostra comunque la sua misura vera. Con Correggi L e R separatamente
-(Esperto, scheda Canali) ognuna ha la sua.
-Livelli e distanza (solo in casa): il livello di ogni cassa è misurato dove ascolti e fa la media
-di tutti i punti, quindi la distanza e le riflessioni della stanza sono già dentro la misura. Non si
-aggiunge nessuna compensazione di distanza (si conterebbe due volte). Solo se in un punto
-una cassa è più di 9 dB più forte che negli altri compare un avviso (di solito il microfono era
-quasi attaccato alla cassa). Casse vicine: se la disposizione è larga e le casse sono a circa 1
-m, alcuni punti finiscono quasi addosso a una cassa e la media sbaglierebbe i livelli. Quando
-la differenza supera 3 dB RoomCurve se ne accorge da solo e calcola i livelli, sub compreso,
-solo con i punti entro 35 cm dal punto 1; le curve usano sempre tutti i punti e un avviso lo
-dice. Sub: il suo livello si calcola dopo l'EQ, che taglia i picchi, così esce davvero al livello
-scelto in Livello LFE. Senza microfono RoomCurve stima il livello dalla pianta con il calo tipico
-di una stanza, circa 3,6 dB ogni volta che la distanza raddoppia (all'aperto sarebbero 6 dB).
-Non peggiorare (regola fissa): se un canale è già vicino all'obiettivo, o la correzione lo
-migliorerebbe di meno del 5%, RoomCurve lo lascia com'è e cambia solo livello e ritardo. Nei
-dettagli compare quali canali sono stati lasciati così.
-Quanto correggere: Delicata è un ritocco per impianti già tarati (taglia solo i picchi, lascia
-livelli e ritardi); Normale segue la curva; Decisa corregge di più. In ogni caso sopra i 300–
-500 Hz la correzione segue solo l'andamento largo e non insegue picchi e buchi stretti, che
-dipendono dal punto del microfono.
-Correggi fino a: di serie 500 Hz. Sopra, il suono è soprattutto quello della cassa, non della
-stanza.
 
 
-
-
-                                  Manuale RoomCurve 3.20.0 · 12/24
-                             Passo 3, dettagli in Semplice: grafico, curva e canali
+                            Passo 3, dettagli in Semplice: grafico, curva e canali
 
 📊 Prima e dopo, una cassa alla volta
 In Esperto, tra i dettagli, la scheda 3 · Prima e dopo mostra una cassa alla volta: linea blu =
@@ -382,12 +395,11 @@ dice la Misura di verifica.
 
 
 
+                                       Manuale RoomCurve 3.21.0 · 13/25
              Prima e dopo: in alto prima, dopo e obiettivo; sotto quanto corregge a ogni frequenza
 
 📐 Curva per la tua stanza
-                                       Manuale RoomCurve 3.20.0 · 13/24
-          📐
-Il pulsante Curva per la tua stanza apre una proposta di curva calcolata per la tua stanza,
+Il pulsante 📐 Curva per la tua stanza apre una proposta di curva calcolata per la tua stanza,
 disegnata come linea azzurra tratteggiata. La proposta non è mai attiva da sola: diventa la tua
 curva solo se premi Usala come base, e dopo puoi trascinarne i punti come sempre. In
 Semplice il riquadro è breve; in Esperto (scheda Curva) aprendo Perché mostra anche da dove
@@ -411,6 +423,9 @@ viene ogni numero.
    Affidabilità: alta, media o bassa, secondo quanti dati ci sono. Se il riverbero misurato non è
    affidabile (troppo rumore, poche misure) RoomCurve usa l'arredamento scelto o una stanza
    arredata tipica: la curva viene proposta lo stesso, con affidabilità più bassa.
+
+
+                                        Manuale RoomCurve 3.21.0 · 14/25
    Sopra i 500 Hz RoomCurve corregge solo l'andamento largo: lì questa curva cambia
    l'equilibrio generale (più o meno brillante), non i singoli picchi. Conta di più con Decisa o con
    il limite Correggi fino a alzato.
@@ -418,10 +433,8 @@ viene ogni numero.
 
 
 
-          Esperto: la proposta per la stanza (linea azzurra tratteggiata); i dettagli sono sotto «Perché»
+           Esperto: la proposta per la stanza (linea azzurra tratteggiata); i dettagli sono sotto «Perché»
 
-
-                                         Manuale RoomCurve 3.20.0 · 14/24
   Il voto confronta prima e dopo nello stesso modo, quindi mostra solo quello che fa davvero
   la correzione. Con Verifica con il microfono RoomCurve rimisura nello stesso punto con la
   correzione spenta e accesa.
@@ -442,6 +455,7 @@ I ritardi scritti nella pagina si calcolano sulla frequenza delle misure. La sce
 
 
 
+                                          Manuale RoomCurve 3.21.0 · 15/25
             Esperto · Ascolta, dettagli: curva obiettivo e schede Canali, Curva, Bassi, Correzione, Vista
 
 4 · Salva
@@ -451,9 +465,6 @@ tutti e quattro (in Esperto si chiamano slot): ne puoi tenere più versioni, per
 Cinema, e passare dall'una all'altra. Con Riapri e modifica riapri misure e scelte di una
 calibrazione salvata e cambi curva o altro senza misurare di nuovo. Prima di sovrascriverne una
 RoomCurve chiede conferma e ne tiene una copia (Opzioni › Ripristina una copia di sicurezza).
-
-
-                                          Manuale RoomCurve 3.20.0 · 15/24
 Livelli e ritardi calcolati mostra quanto cambia ogni cassa. Rifai con le stesse scelte, qui e in
 Volume, torna subito a Misura senza rifare le domande.
 
@@ -464,6 +475,7 @@ Volume, torna subito a Misura senza rifare le domande.
 
 
 
+                                          Manuale RoomCurve 3.21.0 · 16/25
                                          Passo 4: salvata e attiva
 
 Esporta per altri programmi: Esporta filtri… crea FIR in WAV, file per Equalizer APO, PEQ in txt e
@@ -485,10 +497,6 @@ PRIMA (media dei punti) e DOPO calcolato (con la correzione del passo Ascolta), 
 Cartella 2: PRIMA e DOPO misurato al punto 1, dalla Misura di verifica, con i livelli veri. Cartella
 3: le misure dei punti, senza correzione. I .txt (in REW File › Import › Import frequency response)
 hanno già il file del microfono e sono quelli da sovrapporre; i .wav (Import impulse response)
-
-
-
-                                      Manuale RoomCurve 3.20.0 · 16/24
 servono per fase e decadimento. Nello stesso riquadro ci sono anche Invia a REW, Per REW ed
 Esporta misure; nel passo Misura restano le importazioni.
 📈 Tutte le misure (tra i dettagli del passo Misura e, in Esperto, in Ascolta nella scheda Vista)
@@ -497,6 +505,8 @@ obiettivo, e Subwoofer con ogni sub (SW1…SW4), la loro somma così com'è e la
 dopo RoomCurve, con lo zoom sui bassi. Lisciatura da 1/3 a 1/48 d'ottava. Esporta preset
 RoomCurve… sposta calibrazione e impostazioni su un altro PC. Curva per Audyssey (.ady)…
 (in prova): prima fai una copia del tuo file .ady; RoomCurve salva una copia nuova (nome-
+
+                                      Manuale RoomCurve 3.21.0 · 17/25
 RoomCurve.ady) con dentro solo la curva obiettivo. Livelli, distanze, crossover e filtri di
 Audyssey non cambiano.
 
@@ -530,10 +540,6 @@ Esperto: tutte le regolazioni
 Con Esperto (in basso a sinistra) i quattro passi mostrano tutte le regolazioni, divise in schede;
 con Semplice torni a una domanda alla volta. In Ascolta › Vedi i dettagli i comandi a destra sono
 cinque schede (Canali, Curva, Bassi, Correzione, Vista). Oltre a quello che c'è nei passi:
-
-
-
-                                    Manuale RoomCurve 3.20.0 · 17/24
    Gestione dei bassi: bassi dei diffusori al subwoofer, incrocio generale e per gruppo, livello
    LFE (+10 = standard dei film), bassi reindirizzati, ritocco del sub all'incrocio (ritardo in più,
    fase invertita).
@@ -544,6 +550,8 @@ cinque schede (Canali, Curva, Bassi, Correzione, Vista). Oltre a quello che c'è
    rimbombo (EDT), filtri, livelli, ritardi e polarità di ogni cassa sono in «Dettagli tecnici».
    Semplice dice solo se sono attivi. Le casse d'appoggio non vengono mai alzate, hanno un
    passa-alto di protezione e possono anticipare il sub al massimo di 5 ms. Con più sub o con i
+
+                                      Manuale RoomCurve 3.21.0 · 18/25
    bassi coordinati ci sono anche i Filtri dei bassi coordinati (un FIR per ogni cassa di supporto)
    e i bassi per canale. Con l'incrocio dei bassi spento lavorano solo sul canale LFE dei film:
    sulla musica stereo non cambia niente. Ogni slot salvato dice se sono attivi, attivi solo
@@ -578,9 +586,6 @@ valore usato davvero è scritto lì.
    Volume abbassato da solo di quanto alzano i filtri, sub compreso: è normale sentire più
    piano. Alza il volume poco alla volta. Vale anche per i livelli scritti nei file esportati per altri
    programmi.
-
-
-                                      Manuale RoomCurve 3.20.0 · 18/24
    12 dB in più chiedono 16 volte la potenza. Se senti distorsione, colpi secchi o fruscii abbassa
    subito e premi Torna ai limiti normali, poi risalva lo slot.
 Queste protezioni sono calcolate e provate in simulazione: non sostituiscono i limiti delle tue
@@ -589,6 +594,7 @@ casse. All'ascolto è una funzione nuova, ancora da provare su impianti diversi.
 
 
 
+                                     Manuale RoomCurve 3.21.0 · 19/25
    Dettagli › Correzione in Esperto: aumento fino a 12 dB sbloccato, con quanto usa e di quanto scende il volume
 
 Correzione della cassa (sperimentale)
@@ -614,13 +620,12 @@ rimisura la stanza; RoomCurve lo ricorda. Il filtro non è ancora stato provato 
 
   Hai già salvato con la 3.16.20 il filtro di una cassa in alto (surround o cassa appesa)? In
   quella versione il soffitto non contava. Controlla le altezze, soprattutto altoparlante più alto e
-
-                                          Manuale RoomCurve 3.20.0 · 19/24
   soffitto, salva di nuovo e poi rimisura la stanza.
 
 
 
 
+                                          Manuale RoomCurve 3.21.0 · 20/25
                   Correzione della cassa: misura guidata a circa 1 metro, una cassa alla volta
 
 
@@ -647,11 +652,10 @@ scelgono al passo Collega.
    allo stesso livello; non è un vero 5.1).
    Bilanciamento: verso destra abbassa le casse di sinistra, verso sinistra quelle di destra; il
    centrale scende della metà.
-
-
-                                       Manuale RoomCurve 3.20.0 · 20/24
    Livello, ritardo, fase, muto e Solo di ogni cassa: si regolano nella pagina DSP (Esperto).
    Volume basso più pieno: a volume basso alza un po' bassi e alti.
+
+                                        Manuale RoomCurve 3.21.0 · 21/25
    Ritardo aggiunto: RoomCurve lo mostra a pezzi, per esempio «115 ms in tutto = 94 ms
    passaggio dell'audio (scheda virtuale, motore e uscita) + 21 ms filtro FIR a fase mista». Il FIR
    è solo una parte: il resto è il viaggio dell'audio dentro il PC. Il valore da usare in VLC si copia
@@ -671,7 +675,7 @@ scelgono al passo Collega.
 
 
 
-               Curva di ascolto, nella barra in alto: qui è scelta la Calda; con un clic torni a Salvata
+              Curva di ascolto, nella barra in alto: qui è scelta la Calda; con un clic torni a Salvata
 
 
 7. DSP (Esperto)
@@ -682,12 +686,12 @@ decimale, LS/HS 6 dB e BW Oct), Topping e AutoEq (Preamp e filtri PK, LSC, HSC, 
 scegli il canale e ripeti per ogni canale; le misure restano, i tipi non supportati vengono
 segnalati. Gestione dei bassi manda i bassi delle casse al subwoofer con filtri Linkwitz-Riley 24
 dB/ottava. Ripristina la calibrazione torna ai valori calcolati. In alto si vede quale correzione
-
-
-
-                                          Manuale RoomCurve 3.20.0 · 21/24
 della calibrazione è attiva (per esempio FIR a fase mista): per cambiare tipo vai in Ascolta › Vedi
 i dettagli › Correzione (Esperto).
+
+
+
+                                         Manuale RoomCurve 3.21.0 · 22/25
 Limitatore sull'uscita: spento di serie, anche nelle calibrazioni nuove e negli slot già salvati. Se
 interviene spesso schiaccia la musica e toglie dinamica. Il margine automatico, spento di serie,
 abbassa il volume quanto alzano EQ e livelli. Accendilo solo se senti distorsione sui picchi. Negli
@@ -717,7 +721,7 @@ aumento massimo 2 dB per banda).
 
 
 
-                                    Manuale RoomCurve 3.20.0 · 22/24
+                                    Manuale RoomCurve 3.21.0 · 23/25
                             Analizzatore in tempo reale a un terzo di ottava
 
 
@@ -739,16 +743,24 @@ aumento massimo 2 dB per banda).
   nascosto. Con la tastiera italiana € e @ restano liberi; su alcune tastiere straniere (spagnola,
   portoghese, svizzera, belga, nordiche, inglese) questi tasti scrivono @ o € e verrebbero
   occupati: lì lasciale spente.
+  Tasti volume e avvio (Ascolto e avvio, tutto spento di serie): Mostra il volume sullo schermo
+  fa comandare RoomCurve ai tasti volume e muto della tastiera, anche quando è nascosto. Lì
+  scegli il passo (0,5, 1, 1,5 o 2 dB) e, se la tua manopola manda F1 e F2, puoi usare quelli:
+  finché è acceso F1 e F2 non funzionano negli altri programmi. Avvia in muto e Limite
+  all'avvio evitano di partire troppo forte; ogni slot può avere un suo limite di volume in più.
   Mostra la curva sul desktop (spenta di serie): un riquadro mostra per un paio di secondi la
   curva scelta quando la cambi, o con Ctrl+Alt+G.
-  Controllo completo da browser (stessa rete Wi-Fi, spento di serie): dal telefono o da un altro
-  PC vedi e comandi la stessa interfaccia RoomCurve con link e codice segreto. Il microfono
-  per misurare resta collegato al PC.
-  Configurazione: esporta e importa, registro, copie di sicurezza, ricomincia da capo.
+
+
+                                    Manuale RoomCurve 3.21.0 · 24/25
+   Controllo completo da browser (stessa rete Wi-Fi, spento di serie): dal telefono o da un altro
+   PC vedi e comandi la stessa interfaccia RoomCurve con link e codice segreto. Il microfono
+   per misurare resta collegato al PC.
+   Configurazione: esporta e importa, registro, copie di sicurezza, ricomincia da capo.
 
 
 
-                                   Manuale RoomCurve 3.20.0 · 23/24
+
                        Opzioni: lingua, interfaccia, avvio, aggiornamenti, controllo da browser
 
 
@@ -759,6 +771,12 @@ aumento massimo 2 dB per banda).
    Avvisi sui collegamenti (casse forse scambiate, più forti o più deboli): sono controlli
    automatici e possono sbagliare. Prova la cassa con ▶ e controlla i cavi prima di cambiare
    qualcosa.
+   Segnalare un problema dall'Aiuto: se l'Aiuto non trova la risposta premi Scrivi il problema e
+   racconta cosa succede. RoomCurve aggiunge da solo versione, sistema, schermata e
+   domanda fatta. Se vuoi, registra anche un messaggio vocale, al massimo 2 minuti: resta sul
+   tuo computer, in Download. Copia e apri GitHub copia il testo e apre la pagina: incollalo,
+   trascina il file della voce e premi il pulsante verde. Fino a quel momento non hai mandato
+   niente. Le segnalazioni sono pubbliche e serve un account GitHub gratuito.
    Chiedere aiuto: Opzioni › Prepara il pacchetto per l'aiuto crea un file con impostazioni,
    misure e registro (nessun dato personale) da allegare a una segnalazione su GitHub o da
    mandare su Discord.
@@ -771,11 +789,11 @@ GitHub aiuta altre persone a trovarlo.
 
 
 
-                                          Manuale RoomCurve 3.20.0 · 24/24
+                                           Manuale RoomCurve 3.21.0 · 25/25
 
 === Complete English manual ===
 RoomCurve Manual
-Version 3.20.0 · free, open-source room correction for PC audio · Windows, Linux and macOS
+Version 3.21.0 · free, open-source room correction for PC audio · Windows, Linux and macOS
 
 1. What it is
 RoomCurve corrects all the computer audio (films, music, YouTube, games) in real time before it
@@ -813,7 +831,7 @@ off in Options).
 
 
 
-                                     RoomCurve Manual 3.20.0 · 1/25
+                                     RoomCurve Manual 3.21.0 · 1/26
 3. How the audio flows
 Programs play to a virtual card; RoomCurve listens to it, applies the correction and sends the
 result to the real card. The audio starts by itself when you open the program, if the virtual
@@ -844,6 +862,12 @@ On Windows the connection to the real card can be WASAPI exclusive (recommended)
 (the card's own driver: RoomCurve picks it by itself when available) or WASAPI shared. If the
 card refuses exclusive or ASIO, RoomCurve falls back to shared by itself.
 
+  Direct ASIO (experimental, Windows only, off by default): in Expert › Connect, with the ASIO
+  connection, the Direct ASIO box uses only the chosen driver, without going through a
+  Windows output. It is for cards that Windows shows as many stereo outputs. If the driver is
+  missing RoomCurve does not move to another card: it waits for that one. It has not been
+  tested on real cards yet: if it does not start, untick it.
+
   Output order (ASIO too): RoomCurve always uses the same order, whatever output is set in
   Windows (even a stereo one): 1 L, 2 R, 3 C, 4 LFE, 5–6 rear, 7–8 side surround. With a 5.1
   system on an 8-channel card the surrounds go to outputs 7 and 8 and outputs 5 and 6 stay
@@ -852,14 +876,11 @@ card refuses exclusive or ASIO, RoomCurve falls back to shared by itself.
   row shows where each channel goes (for example “5 S2” = Sub 2 on output 5): it is the first
   thing to check if a speaker is silent.
 
+                                     RoomCurve Manual 3.21.0 · 2/26
   Golden rule: only one device corrects. If RoomCurve corrects the room, the amplifier or
   processor must pass the signal without its own EQ or room correction, with the volume at a
   fixed value during measurements.
 
-
-
-
-                                     RoomCurve Manual 3.20.0 · 2/25
   Encoded digital output AC3 / E-AC-3 (experimental, Windows only, in Expert › Connect):
   for amplifiers that accept only compressed audio and not multichannel PCM. Choose as
   output the optical or HDMI device connected to the amplifier and, in “Encoded digital
@@ -886,6 +907,11 @@ screens of a step (for example Sound cards, System and Microphone) are in a row 
 four steps. The saved calibration in use and the playback target are chosen in the bar at the
 top of Volume and Analyser; in DSP the calibration is in its own menu. Closing the window
 keeps the correction running: the RoomCurve icon is next to the clock.
+Help: the button below the logo, on every screen, opens a panel next to the page. Type your
+question in your own words: RoomCurve searches this manual, without the internet, and shows
+the right piece with its chapter. Open in the manual opens it at that point, Go to… takes you to
+the screen. When you close it you are exactly where you were. If the answer is not there, Write
+the problem prepares the report (see If something goes wrong).
 What it is doing: when RoomCurve works (reads measurements, calculates, saves, exports) a
 box above the big button says what it is doing and how far it is; then “Done”, what is missing
 and what to do next. What has been done opens the log, also found in Options › Help. If
@@ -893,27 +919,29 @@ something goes wrong, the message says what to do and has the right button next 
 
   First time on Windows: VB-CABLE. If it is missing, a box in the Connect step offers
   Download and install VB-CABLE: RoomCurve takes it from the official VB-Audio site,
-  checks its signature and opens its own installer. After installing, restarting the PC is
-  recommended. After the restart RoomCurve notices it by itself and says what is still
-  missing: the channels (5.1 or 7.1) and making it the default device. If the download fails it
-  says so and gives the link to the official site; if it is broken it offers to repair it. If yours
-  already works you see nothing.
+
+
+                                     RoomCurve Manual 3.21.0 · 3/26
+checks its signature and opens its own installer. After installing, restarting the PC is
+recommended. After the restart RoomCurve notices it by itself and says what is still
+missing: the channels (5.1 or 7.1) and making it the default device. If the download fails it
+says so and gives the link to the official site; if it is broken it offers to repair it. If yours
+already works you see nothing.
 
 
 
 
-                                       RoomCurve Manual 3.20.0 · 3/25
-                First start without VB-CABLE: the box in the Connect step
+                         First start without VB-CABLE: the box in the Connect step
 
 
 
 
-Step 1, Connect: the card for your speakers is already suggested, “Change” to pick another
+         Step 1, Connect: the card for your speakers is already suggested, “Change” to pick another
 
 
 
 
-                              RoomCurve Manual 3.20.0 · 4/25
+                                       RoomCurve Manual 3.21.0 · 4/26
                   The same step in Expert: sound cards, connection and tests split into tabs
 
 
@@ -931,7 +959,7 @@ furnishing includes heavily furnished, with bookcases and open to another room.
 
 
 
-                                        RoomCurve Manual 3.20.0 · 5/25
+                                        RoomCurve Manual 3.21.0 · 5/26
                      Step 1: how many speakers you have and, if you like, the room data
 
 1 · Connect: the microphone
@@ -958,8 +986,8 @@ recording level at 100%, no audio "enhancements".
 
 
 
-                                       RoomCurve Manual 3.20.0 · 6/25
-                                Step 1: microphone and calibration file
+                                       RoomCurve Manual 3.21.0 · 6/26
+                                 Step 1: microphone and calibration file
 
 2 · Measure: the volume
 Put the microphone at your seat and press Set the volume: each speaker plays for a couple of
@@ -967,16 +995,19 @@ seconds and RoomCurve picks the right volume for measuring. Set by hand opens th
 and the ▶ buttons to hear one speaker at a time. These levels are only for measuring: the final
 ones are calculated by the calibration. The result is simple: Levels OK or what to check. During
 the test the correction is turned off on purpose and afterwards it goes back as it was.
+Extra subs (Windows): with 2 or more subwoofers each one has its own slider and its own ▶,
+with the output it is connected to. If you do not touch them they follow the level that Set the
+volume gives the first sub; moving one by hand changes only that one. Lower while listening
+lowers that sub from 0 to −20 dB in the saved calibration in use; a new calibration starts from 0
+again. In Expert, while a speaker plays, a line shows the test signal, the volume and the digital
+peak at the output: they help to find a fault, they do not say how loud the sound is in the room.
 
 
 
 
-                                    Step 2: volume for measuring
+                                     RoomCurve Manual 3.21.0 · 7/26
+                                     Step 2: volume for measuring
 
-
-
-
-                                    RoomCurve Manual 3.20.0 · 7/25
 2 · Measure: where you sit
 Choose where you sit: Armchair, Sofa, Desk, Bed (one or two people) or Room. Point 1 is your
 seat and weighs more; the other points cover the area around your head. Drag the 3D drawing
@@ -991,6 +1022,9 @@ time press I have little time: 3 points are enough; all points remain the recomm
 
                             Step 2: where you sit and the measurement points
 
+
+
+                                      RoomCurve Manual 3.21.0 · 8/26
 2 · Measure: the points
 Put the microphone on the pulsing yellow point and press the big button, Measure point 1:
 RoomCurve measures every speaker with a sweep and moves to the next point. At point 1 it also
@@ -1008,9 +1042,6 @@ see “✓ Point done, move the microphone to point…”.
 The next point starts by itself: when a point is done you see a large countdown, the time to
 move the microphone. It is 15 seconds by default; with The next point starts by itself you
 choose 10, 15, 20, 30 or no. Stop the countdown or Esc blocks it, Start now does not wait.
-
-
-                                      RoomCurve Manual 3.20.0 · 8/25
 Which point is next is written below the drawing: “Now point 6”. If you reopen a calibration or
 import measurements, RoomCurve starts from the first missing point. When all points are done
 you can measure point 1 again: it is optional and nothing starts over. See the details shows the
@@ -1033,47 +1064,47 @@ graph of each speaker and All measurements.
   are better, and if the calculation is doubtful the measured arrival is kept. Every point has the
   same weight, even when listening close to the speakers. At the end of each point the first
   speaker plays again (in stereo you hear left, right and left again: this is normal): this is the
-  timing reference. If the microphone clock (for example a USB UMIK-1) and the device clock
-  are not identical, the timing slips a little during the point; RoomCurve measures it and
+  timing reference. If the microphone clock (for example a USB microphone) and the device
+  clock are not identical, the timing slips a little during the point; RoomCurve measures it and
   corrects each speaker's delay. If the timing jumps instead of slipping, it asks to measure the
   point again. At point 1, where all the delays come from, each speaker plays 3 times in a row:
   if the delays come back the same they are right, otherwise RoomCurve asks to measure
   again. That is why point 1 takes about 3 times longer. Close listening (monitors at about 1
-  m): choose the Desk or studio layout, with the points within 15 cm of your head. In the
-  details of the Measure step, Automatic checks from the measurements shows what
-  RoomCurve checks by itself on centre, surrounds and subs.
 
-  Layered phase (stereo and multichannel, up to 7.1 + 6 subs SW1–SW6). Atmos and height
-  channels are not supported. A · Front L/R: L and R are aligned on the arrivals measured at
-  point 1. B · Centre, surrounds and rears (multichannel only, calculated from the point
-  measurements): the centre is aligned to the average of L and R between 300 and 3000 Hz,
-  the voice range; its delay is adjusted only within 0.25 ms, if all points agree, and with normal
-  polarity. Surrounds and rears are checked between 200 and 2000 Hz: if the polarity is
-  opposite to the front, or the delay is off by more than 2 ms, a warning appears, but delays
-  don't change. C · Subs and bass management: no 1 kHz test for subs. First the subs are
-  matched to each other, then the sub/LFE group is aligned to the speakers in the crossover
-  band. Checks B and C are in the details of the Measure step, in Automatic checks from the
-  measurements: each has Skip, and a skipped check is resumed with Resume.
+                                     RoomCurve Manual 3.21.0 · 9/26
+m): choose the Desk or studio layout, with the points within 15 cm of your head. In the
+details of the Measure step, Automatic checks from the measurements shows what
+RoomCurve checks by itself on centre, surrounds and subs.
 
-  Timing check, the numbers. In Expert, Measure step, the Timing check line opens with a
-  click: for every speaker the three arrivals of point 1, the spread, the value kept and whether
+Layered phase (stereo and multichannel, up to 7.1 + 6 subs SW1–SW6). Atmos and height
+channels are not supported. A · Front L/R: L and R are aligned on the arrivals measured at
+point 1. B · Centre, surrounds and rears (multichannel only, calculated from the point
+measurements): the centre is aligned to the average of L and R between 300 and 3000 Hz,
+the voice range; its delay is adjusted only within 0.25 ms, if all points agree, and with normal
+polarity. Surrounds and rears are checked between 200 and 2000 Hz: if the polarity is
+opposite to the front, or the delay is off by more than 2 ms, a warning appears, but delays
+don't change. C · Subs and bass management: no 1 kHz test for subs. First the subs are
+matched to each other, then the sub/LFE group is aligned to the speakers in the crossover
+band. Checks B and C are in the details of the Measure step, in Automatic checks from the
+measurements: each has Skip, and a skipped check is resumed with Resume.
 
+Timing check, the numbers. In Expert, Measure step, the Timing check line opens with a
+click: for every speaker the three arrivals of point 1, the spread, the value kept and whether
+they are consistent (within 0.1 ms, the sub 0.5 ms); for every point the drift between
+microphone and output device, corrected or not, or a warning if the timing jumped. Copy the
+data puts them on the clipboard. They are also at the top of the help package file. In Simple
+you only see a warning, when you need to measure again.
 
-                                     RoomCurve Manual 3.20.0 · 9/25
-  they are consistent (within 0.1 ms, the sub 0.5 ms); for every point the drift between
-  microphone and output device, corrected or not, or a warning if the timing jumped. Copy the
-  data puts them on the clipboard. They are also at the top of the help package file. In Simple
-  you only see a warning, when you need to measure again.
-
-  How many points: to go on you need at least 3 points (point 1 is your seat); with all the
-  points of the chosen position the correction works for the whole area around your head,
-  which is the best choice. A point you cannot reach can be skipped with Skip. If the
-  microphone does not hear the test signal (unplugged, wrong device, speaker off)
-  RoomCurve does not save the measurement and tells you what to check.
-
+How many points: to go on you need at least 3 points (point 1 is your seat); with all the
+points of the chosen position the correction works for the whole area around your head,
+which is the best choice. A point you cannot reach can be skipped with Skip. If the
+microphone does not hear the test signal (unplugged, wrong device, speaker off)
+RoomCurve does not save the measurement and tells you what to check.
 
 
 
+
+                                   RoomCurve Manual 3.21.0 · 10/26
                          Step 2: finished points are green, the yellow one is next
 
 Measurements made with REW
@@ -1090,7 +1121,7 @@ acoustic reference in REW, or enter the distances on the DSP page.
 
 
 
-                                      RoomCurve Manual 3.20.0 · 10/25
+                                      RoomCurve Manual 3.21.0 · 11/26
                   REW measurements loaded: what is there, what is missing and where to go
 
 3 · Listen
@@ -1109,7 +1140,7 @@ graph, the curve, the curve for your room and the channels; in Expert all the se
 choice made in Expert is still active, Simple says so.
 
 
-                                       RoomCurve Manual 3.20.0 · 11/25
+                                       RoomCurve Manual 3.21.0 · 12/26
 Curve: Music (default: bass +3 dB, gently falling highs, as in research on listening in rooms),
 Cinema (home cinema: full bass, gently falling highs), Warm, Flat, and more in the list. The
 X-curve (SMPTE ST 202) stays only as the reference for cinema auditoriums over 125 m³: in
@@ -1147,7 +1178,7 @@ room's.
 
 
 
-                                  RoomCurve Manual 3.20.0 · 12/25
+                                  RoomCurve Manual 3.21.0 · 13/26
                               Step 3, details in Simple: graph, curve and channels
 
 📊 Before and after, one speaker at a time
@@ -1163,10 +1194,12 @@ level and delay. The real sound is shown by the verification measurement.
 
        Before and after: at the top before, after and target; below how much it corrects at each frequency
 
+
+
+
+                                         RoomCurve Manual 3.21.0 · 14/26
 📐 Curve for your room
-                                         RoomCurve Manual 3.20.0 · 13/25
-    📐
-The Curve for your room button opens a curve suggestion calculated for your room, drawn
+The 📐 Curve for your room button opens a curve suggestion calculated for your room, drawn
 as a dashed light-blue line. The suggestion is never active by itself: it becomes your curve only
 if you press Use it as a starting point, and then you can drag its points as usual. In Simple the
 panel is short; in Expert (Curve tab), opening Why, it also shows where every number comes
@@ -1200,7 +1233,7 @@ from.
 
 
 
-                                    RoomCurve Manual 3.20.0 · 14/25
+                                     RoomCurve Manual 3.21.0 · 15/26
                Expert: the room suggestion (dashed light-blue line); the details are under “Why”
 
   The score compares before and after in the same way, so it only shows what the correction
@@ -1225,7 +1258,7 @@ applies when you save.
 
 
 
-                                        RoomCurve Manual 3.20.0 · 15/25
+                                        RoomCurve Manual 3.21.0 · 16/26
            Expert · Listen, details: target curve and the Channels, Curve, Bass, Correction and View tabs
 
 4 · Save
@@ -1246,7 +1279,7 @@ Measure without asking again.
 
 
 
-                                          RoomCurve Manual 3.20.0 · 16/25
+                                           RoomCurve Manual 3.21.0 · 17/26
                                       Step 4: saved and active
 
 Export for other programs: Export filters… creates FIR WAV files, Equalizer APO files, PEQ as txt
@@ -1277,7 +1310,7 @@ View tab) shows the curves as in REW: Single overlaid by channel and point, Aver
 after and target, and Subwoofer with each sub (SW1…SW4), their sum as it is and the sum
 before and after RoomCurve, with zoom on the bass. Smoothing from 1/3 to 1/48 octave. Export
 
-                                    RoomCurve Manual 3.20.0 · 17/25
+                                    RoomCurve Manual 3.21.0 · 18/26
 RoomCurve preset… moves calibration and settings to another PC. Curve for Audyssey (.ady)…
 (on trial): first make a copy of your .ady file; RoomCurve saves a new copy (name-
 RoomCurve.ady) with only the target curve inside. Audyssey levels, distances, crossovers and
@@ -1322,7 +1355,7 @@ tabs (Channels, Curve, Bass, Correction, View). Besides what is in the steps:
    better far apart: with fewer points the supporting speakers stay off. You set it in Expert, Bass
    tab: boom (EDT), filters, level, delay and polarity of each speaker are under “Technical
 
-                                     RoomCurve Manual 3.20.0 · 18/25
+                                     RoomCurve Manual 3.21.0 · 19/26
    details”. Simple only says whether it is active. Supporting speakers are never boosted, have
    a protective high-pass and can lead the sub by at most 5 ms. With several subs or with
    coordinated bass there are also the coordinated bass filters (one FIR per supporting
@@ -1367,7 +1400,7 @@ speakers. For listening it is a new function, still to be tried on different sys
 
 
 
-                                      RoomCurve Manual 3.20.0 · 19/25
+                                      RoomCurve Manual 3.21.0 · 20/26
   Details › Correction in Expert: boost up to 12 dB unlocked, with how much is used and how far the volume drops
 
 Speaker correction (experimental)
@@ -1399,7 +1432,7 @@ filter has not been tried on real speakers yet.
 
 
 
-                                          RoomCurve Manual 3.20.0 · 20/25
+                                          RoomCurve Manual 3.21.0 · 21/26
                Speaker correction: guided measurement at about 1 metre, one speaker at a time
 
 
@@ -1429,7 +1462,7 @@ status (cards, connection, delay). Sound cards and connection are chosen in the 
    Fuller sound at low volume: raises bass and treble a little when you turn the volume down.
 
 
-                                       RoomCurve Manual 3.20.0 · 21/25
+                                       RoomCurve Manual 3.21.0 · 22/26
    Added delay: RoomCurve shows it in parts, for example “115 ms in total = 94 ms audio path
    (virtual card, engine and output) + 21 ms mixed-phase FIR filter”. The FIR is only one part:
    the rest is the audio's trip inside the PC. The value for VLC can be copied with one click.
@@ -1464,7 +1497,7 @@ to change type go to Listen › See the details › Correction (Expert).
 Output limiter: off by default, also in new calibrations and in slots already saved. If it acts often
 it squashes the music and takes away dynamics. The automatic headroom, off by default,
 
-                                         RoomCurve Manual 3.20.0 · 22/25
+                                         RoomCurve Manual 3.21.0 · 23/26
 lowers the volume by as much as EQ and levels raise it. Turn it on only if you hear distortion on
 peaks. In slots with the boost up to 12 dB it is always on, counts the sub too and has no ceiling.
 
@@ -1491,7 +1524,7 @@ the treble with several microphone positions (above 300 Hz, at most +2 dB per ba
 
 
 
-                                    RoomCurve Manual 3.20.0 · 23/25
+                                     RoomCurve Manual 3.21.0 · 24/26
                                   Real-time analyzer at 1/3 octave
 
 
@@ -1512,17 +1545,25 @@ the treble with several microphone positions (above 300 Hz, at most +2 dB per ba
   Ctrl+Alt+F, M, W, C picks the Flat, Music, Warm or Cinema curve, even with RoomCurve
   hidden. On some keyboards (Spanish, Portuguese, Swiss, Belgian, Nordic, UK) these keys
   type @ or € and would be taken over: leave the shortcuts off there.
+  Volume keys and start-up (Listening and start-up, all off by default): Show volume on
+  screen lets the volume and mute keys of the keyboard control RoomCurve, even when it is
+  hidden. There you choose the step (0.5, 1, 1.5 or 2 dB) and, if your knob sends F1 and F2,
+  you can use those: while this is on, F1 and F2 do not work in other programs. Start muted
+  and Startup ceiling avoid starting too loud; each slot can have an extra volume ceiling of its
+  own.
   Show playback target on desktop (off by default): a small panel shows the chosen curve for
   a couple of seconds when you change it, or with Ctrl+Alt+G.
-  Full browser control (same Wi-Fi network, off by default): from a phone or another PC you
-  see and control the same RoomCurve interface through a link with a secret code. The
-  measurement microphone stays connected to the PC.
-  Configuration: export and import, log, backups, start from scratch.
+
+
+                                   RoomCurve Manual 3.21.0 · 25/26
+   Full browser control (same Wi-Fi network, off by default): from a phone or another PC you
+   see and control the same RoomCurve interface through a link with a secret code. The
+   measurement microphone stays connected to the PC.
+   Configuration: export and import, log, backups, start from scratch.
 
 
 
 
-                                  RoomCurve Manual 3.20.0 · 24/25
                            Options: language, interface, startup, updates, browser control
 
 
@@ -1533,6 +1574,12 @@ the treble with several microphone positions (above 300 Hz, at most +2 dB per ba
    Connection warnings (speakers that may be swapped, louder or quieter): they are
    automatic checks and can be wrong. Test the speaker with ▶ and check the cables before
    changing anything.
+   Reporting a problem from Help: if Help does not find the answer press Write the problem
+   and say what happens. RoomCurve adds the version, the system, the screen and the
+   question you asked by itself. If you like, also record a voice message, 2 minutes at most: it
+   stays on your computer, in Downloads. Copy and open GitHub copies the text and opens the
+   page: paste it, drag the voice file in and press the green button. Until then you have sent
+   nothing. Reports are public and you need a free GitHub account.
    Getting help: Options › Make the help package creates one file with settings, measurements
    and log (no personal data) to attach to a report on GitHub or to send on Discord.
 
@@ -1544,4 +1591,4 @@ GitHub helps other people find it.
 
 
 
-                                           RoomCurve Manual 3.20.0 · 25/25
+                                           RoomCurve Manual 3.21.0 · 26/26
