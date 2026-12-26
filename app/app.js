@@ -339,20 +339,23 @@ function renderDevs(){if(camMode()){renderCam();return}const R=E.devs;
  const opt=(sel,pick)=>R.map(d=>`<option value="${esc(d.id)}"${d.id===sel?' selected':''}>${esc(d.name)} · ${d.ch} canali · ${(d.rate/1000).toFixed(1)} kHz</option>`).join('');
  // scelta automatica solo alla prima configurazione: se la scheda scelta è scollegata si aspetta lei, non si cambia uscita da soli
  if(!D.eng.in&&!R.some(d=>d.id===D.eng.in)){const v=R.find(d=>isCab(d.name));if(v){D.eng.in=v.id;D.eng.inName=v.name}}
- if(!D.eng.out&&!R.some(d=>d.id===D.eng.out)){const v=R.find(d=>isReal(d.name))||R.find(d=>!isVirt(d.name)&&d.ch>2);if(v){D.eng.out=v.id;D.eng.outName=v.name;
+ if(!directAsio()&&!D.eng.out&&!R.some(d=>d.id===D.eng.out)){const v=R.find(d=>isReal(d.name))||R.find(d=>!isVirt(d.name)&&d.ch>2);if(v){D.eng.out=v.id;D.eng.outName=v.name;
   const q=R.filter(d=>isReal(d.name));if((q.length||R.filter(d=>!isVirt(d.name)&&d.ch>2).length)>1)D.eng.outGuess=true}}   // più candidate: prima di avviare l'audio da soli si chiede conferma
  // uscita: se quella salvata non è nell'elenco ma il motore la sta usando (per esempio con ASIO), si mostra quella vera in uso;
  // se manca davvero lo si dice, invece di lasciare «— scegli —» con la correzione che sembra attiva
  const outOk=R.some(d=>d.id===D.eng.out),usedOut=E.running&&E.st&&E.st.output&&E.st.output.name;
  const optO=(sel)=>R.map(d=>`<option value="${esc(d.id)}"${d.id===sel?' selected':''}>${esc(d.name)}${isVirt(d.name)?' · scheda virtuale, non è l\'uscita vera':` · ${d.ch} canali · ${(d.rate/1000).toFixed(1)} kHz`}</option>`).join('');
  $('#eIn').innerHTML='<option value="">— scegli —</option>'+opt(D.eng.in);
- $('#eOut').innerHTML=(outOk?'<option value="">— scegli —</option>':usedOut?`<option value="${esc(D.eng.out)}" selected>${esc(usedOut)} (in uso)</option>`:'<option value="" selected>— nessuna uscita: scegli la scheda delle casse —</option>')+optO(D.eng.out);
+ $('#asioDirect').checked=!!D.eng.asioDirect;
+ $('#asioDirectLabel').textContent=volumeText('ASIO diretto · sperimentale: non passa dall\'uscita di Windows. Se non parte, togli la spunta','Direct ASIO · experimental: does not use the Windows output. If it does not start, untick it','ASIO direkt · experimentell: nutzt den Windows-Ausgang nicht. Wenn es nicht startet, Haken entfernen');
+ $('#eOut').disabled=directAsio();
+ $('#eOut').innerHTML=directAsio()?'<option>ASIO · '+esc(D.eng.asio||'—')+'</option>':(outOk?'<option value="">— scegli —</option>':usedOut?`<option value="${esc(D.eng.out)}" selected>${esc(usedOut)} (in uso)</option>`:'<option value="" selected>— nessuna uscita: scegli la scheda delle casse —</option>')+optO(D.eng.out);
  const AS=E.asio||[],rec=asioFor(D.eng.outName,AS);
  if(!D.eng.modeSet&&rec&&D.eng.mode!=='asio'){D.eng.mode='asio';D.eng.asio=rec;save()}
  const md=D.eng.mode||'exclusive';$('#eMode').value=md;$('#asioRow').hidden=md!=='asio'||bitsOn();$('#eMode').disabled=bitsOn();renderAsioMap();
  {const eb=$('#eBits'),bn=$('#bitNote');if(eb){const s71=D.dsp.layout==='7.1';eb.value=D.eng.bits||'';eb.disabled=s71&&!D.eng.bits;
   if(bn){bn.hidden=!s71&&!D.eng.bits;bn.textContent=s71?'Disponibile solo con un impianto fino al 5.1: AC3 ed E-AC-3 qui portano al massimo 5.1 canali.':D.eng.bits?'Codificato: l\'uscita scelta sopra deve essere quella ottica o HDMI collegata all\'amplificatore. Il collegamento è sempre esclusivo; ASIO e condiviso non si usano. Aggiunge circa 100–150 ms di ritardo, già contati nel ritardo da dare al lettore video. Sperimentale: se senti scatti o silenzio, rimettilo su Spenta.':'Per gli amplificatori che accettano solo audio compresso e non il multicanale PCM: RoomCurve corregge il 5.1 e lo manda codificato sull\'uscita scelta qui sopra (ottica o HDMI collegata all\'amplificatore), sempre in modo esclusivo. Aggiunge circa 100–150 ms di ritardo. Solo 5.1: niente 7.1 né Atmos.'}}}
- $('#eAsio').innerHTML=AS.length?AS.map(n=>`<option${n===D.eng.asio?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">nessun driver ASIO installato</option>';
+ $('#eAsio').innerHTML=AS.length?(directAsio()&&!AS.includes(D.eng.asio)?'<option value="">— '+esc(D.eng.asio||'ASIO')+' —</option>':'')+AS.map(n=>`<option${n===D.eng.asio?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">nessun driver ASIO installato</option>';
  const vi=R.find(d=>d.id===D.eng.in);let msg='';
  const vb=renderVbc();
  if(vb)msg='';   // lo dice già il riquadro in alto, con il pulsante
@@ -424,7 +427,8 @@ function startCorr(){if(hasCorr()&&!D.dsp.on){D.dsp.on=true;save();X.setTray&&X.
    lo dicono il riquadro in Input, la riga sotto «Audio fermo» e i passi Livelli e Misura. Chi lo ferma non se lo ritrova acceso fino alla prossima apertura.
    Nel sito del server aprire una pagina non è aprire il programma: lì resta com'era. */
 const webPage=()=>!!(window.__RC_BOOT&&window.__RC_BOOT.headless);
-const autoCheck=()=>window.RCAutoStart.check({ready:!!E.ready,devs:E.devs,eng:D.eng,used:D.eng.on===true||savedSlots().length>0,layout:D.dsp.layout,cam:camMode()?D.cam:null,camdev:CAMDEV});
+const directAsio=()=>window.RCAutoStart.direct(D.eng,D.dsp.layout);
+const autoCheck=()=>window.RCAutoStart.check({ready:!!E.ready,devs:E.devs,asio:E.asio,eng:D.eng,used:D.eng.on===true||savedSlots().length>0,layout:D.dsp.layout,cam:camMode()?D.cam:null,camdev:CAMDEV});
 const autoWant=()=>!!D&&!!D.auto&&!E.running&&!E.autoTried&&!E.userStop&&!webPage();
 function tryAuto(){if(!autoWant()||E.measuring||E.testSig||autoCheck().k!=='ok')return;E.autoTried=true;startEngine()}
 // cosa manca, da mostrare solo se l'audio sarebbe dovuto partire da solo
@@ -434,9 +438,11 @@ function renderAuto(){const b=$('#autoBox');if(!b||!window.RCAutoStart)return;co
 function startEngine(){E.warn='';E.userStop=false;
  if(camMode()){camDefaults();if(!D.cam.playback){toast('Scegli l\'uscita: la scheda audio vera (passo Collega)');ENG({cmd:'devices'});if(curView()!=='calibrazione')location.hash='motore';return}
   E.err='';applyDSP().then(()=>ENG({cmd:'start'})).then(()=>applyVol());D.eng.on=true;save();return}
- if(!D.eng.in||!D.eng.out){toast('Scegli sorgente e uscita');return}
- if(D.eng.in===D.eng.out){toast('Sorgente e uscita devono essere schede diverse');return}
- E.err='';applyDSP().then(()=>X.engine({cmd:'start',in:D.eng.in,out:D.eng.out,inName:D.eng.inName||'',outName:D.eng.outName||'',mode:D.eng.mode||'exclusive',asio:D.eng.asio||'',asioMap:asioMapNow(),bitstream:bitsOn()?D.eng.bits:''})).then(()=>applyVol());D.eng.on=true;save()}
+ const direct=directAsio();
+ if(direct&&!D.eng.asio){toast(volumeText('Scegli il driver ASIO della scheda','Choose the ASIO driver of the card','Wähle den ASIO-Treiber der Karte'));return}
+ if(!D.eng.in||(!direct&&!D.eng.out)){toast('Scegli sorgente e uscita');return}
+ if(!direct&&D.eng.in===D.eng.out){toast('Sorgente e uscita devono essere schede diverse');return}
+ E.err='';applyDSP().then(()=>X.engine({cmd:'start',in:D.eng.in,out:direct?'':D.eng.out,inName:D.eng.inName||'',outName:direct?'':D.eng.outName||'',mode:direct?'asio-direct':D.eng.mode||'exclusive',asio:D.eng.asio||'',asioMap:asioMapNow(),bitstream:bitsOn()?D.eng.bits:''})).then(()=>applyVol());D.eng.on=true;save()}
 function stopEngine(){E.warn='';E.userStop=true;E.wasRunning=false;E.lost=false;ENG({cmd:'stop'});D.eng.on=false;save()}
 function onEng(m){
  switch(m.ev){
@@ -444,12 +450,12 @@ function onEng(m){
   case'camdevs':E.ready=true;CAMDEV=m;renderCam();if(window.__calRefresh)window.__calRefresh();if(webPage()){if(!E.running&&D.auto&&D.eng.on!==false&&D.cam.playback&&!E.autoTried){E.autoTried=true;startEngine()}}else tryAuto();break;
   case'restarted':break;
   case'devices':E.ready=true;E.devs=m.render||[];E.asio=m.asio||[];
-   {const rp=window.RCReconnect&&RCReconnect.plan({want:!!D.eng.on||autoWant(),running:E.running,measuring:E.measuring,devices:E.devs,inId:D.eng.in,outId:D.eng.out,inName:D.eng.inName,outName:D.eng.outName});
+   {const rp=!directAsio()&&window.RCReconnect&&RCReconnect.plan({want:!!D.eng.on||autoWant(),running:E.running,measuring:E.measuring,devices:E.devs,inId:D.eng.in,outId:D.eng.out,inName:D.eng.inName,outName:D.eng.outName});
     if(rp){D.eng.in=rp.inId;D.eng.out=rp.outId;D.eng.inName=rp.inName;D.eng.outName=rp.outName;save()}}
    renderDevs();
    // con la scheda scollegata lo stesso elenco arriva ogni 3 secondi: la pagina si ridisegna solo se è cambiato qualcosa (prima ripartiva da capo ogni volta, anche mentre si girava il disegno)
    {const k=JSON.stringify([E.devs,E.asio,E.running,!!E.lost,D.eng.in,D.eng.out,D.eng.inName,D.eng.outName,D.eng.mode]);if(k!==onEng.devKey){onEng.devKey=k;if(window.__calRefresh)window.__calRefresh()}}
-   if(!E.running&&D.eng.on&&D.eng.in&&D.eng.out&&E.wasRunning){E.autoTried=true;startEngine()}else tryAuto();break;
+   if(!E.running&&D.eng.on&&D.eng.in&&(directAsio()?autoCheck().k==='ok':D.eng.out)&&E.wasRunning){E.autoTried=true;startEngine()}else tryAuto();break;
   case'outmap':if(E.st&&Array.isArray(m.outputMap))E.st.outputMap=m.outputMap;break;
   case'status':{const r0=!!E.running;E.running=!!m.running;if(r0!==E.running&&window.__calAudio)window.__calAudio()}if(m.running){delete D.eng.outGuess;E.st=m;E.err='';const resumed=E.wasRunning&&E.lost;E.wasRunning=true;E.lost=false;if(camMode())camDefaults();else{D.eng.inName=m.input.name;if(m.input.id)D.eng.in=m.input.id;if(m.output.id)D.eng.out=m.output.id;if(m.output.mode!=='asio')D.eng.outName=m.output.name}save();if(!camMode())applyDSP();applyVol();if(resumed)toast('Scheda audio ricollegata: correzione ripresa');
     if(AC)sinkCtx(AC,measSink());if(TC){TC.close().catch(()=>{});TC=null}}else{LV.fill(0);LO.fill(0)}
@@ -1044,6 +1050,10 @@ document.addEventListener('change',e=>{const t=e.target;
    if(v>=0&&map.some((o,j)=>j!==k&&o===v)){toast('Quell\'uscita è già usata da un\'altra cassa: scegli un\'uscita libera');renderAsioMap();return}
    map[k]=v;D.eng.asioMap=map;save();renderAsioMap();if(E.running)startEngine();toast('Uscite ASIO salvate');return}
  if(t.id==='eBits'){D.eng.bits=t.value||'';save();renderDevs();if(E.running)startEngine();return}
+ if(t.id==='asioDirect'){
+  D.eng.asioDirect=t.checked;D.eng.modeSet=true;
+  save();renderDevs();if(E.running)stopEngine();return
+ }
  if(t.id==='eMode'||t.id==='eAsio'){if(t.id==='eMode')D.eng.mode=t.value;else D.eng.asio=t.value;D.eng.modeSet=true;save();renderDevs();if(E.running)startEngine();return}
  if(t.id==='eIn'||t.id==='eOut'){const d=E.devs.find(x=>x.id===t.value);if(t.id==='eIn'){D.eng.in=t.value;D.eng.inName=d?d.name:''}else{D.eng.out=t.value;D.eng.outName=d?d.name:'';delete D.eng.outGuess}save();renderDevs();if(E.running)startEngine();else tryAuto()}
  else if(t.id==='eAuto'){D.auto=t.checked;save()}

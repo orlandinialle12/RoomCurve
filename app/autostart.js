@@ -6,6 +6,10 @@
   /* o: ready, devs, eng {in,out,inName,outName,outGuess}, used, layout; con CamillaDSP: cam (impostazioni) e camdev (elenco).
      k: ok = si può partire, wait = elenco non ancora arrivato, altrimenti cosa manca.
      used = l'audio andava già o c'è una calibrazione salvata: canali e uscita scelta non si rimettono in discussione, si parte come sempre. */
+  function direct(e, layout) {
+    return !!e && e.kind !== 'camilla' && e.mode === 'asio' && e.asioDirect === true &&
+      (layout === '7.1' || !['ac3','eac3'].includes(e.bits));
+  }
   function check(o) {
     if (!o || !o.ready) return { k: 'wait' };
     const e = o.eng || {};
@@ -21,6 +25,12 @@
     const devs = o.devs || [], find = (id, n) => RC().resolveDevice(devs, id, n), need = VB().need(o.layout);
     const i = e.in || e.inName ? find(e.in, e.inName) : null, u = e.out || e.outName ? find(e.out, e.outName) : null;
     if (!i) return devs.some(d => VB().isCable(d.name)) ? (e.in ? { k: 'ingone', name: e.inName || '' } : { k: 'in0' }) : { k: 'cable' };
+    if (direct(e, o.layout)) {
+      if (!e.asio) return { k: 'out0' };
+      if (!(o.asio || []).includes(e.asio)) return { k: 'outgone', name: 'ASIO: ' + e.asio };
+      if (!o.used && (i.ch || 0) < need) return { k: 'ch', ch: i.ch || 0, need };
+      return { k: 'ok' };
+    }
     if (!e.out) return { k: 'out0' };
     if (!u) return { k: 'outgone', name: e.outName || '' };
     if (i.id === u.id) return { k: 'same' };
@@ -67,5 +77,5 @@
     let foot = false; try { const n = root.__strada && root.__strada().next; foot = !!(n && n.at && (n.at.c === 'wstart' || n.at.c === 'vai' && n.at.s === 'out')); } catch (e) {}
     return `<div class="vbbox calaud"><b class="vbt">${(/^(fil|esp)$/.test(((root.__app || {}).D || {}).calib && root.__app.D.calib.step) ? T('L\'audio è fermo: per ascoltare serve avviarlo', 'The audio is stopped: start it to listen', 'Der Ton ist aus: Zum Anhören muss er laufen') : T('L\'audio è fermo: per misurare serve avviarlo', 'The audio is stopped: it has to run for the measurement', 'Der Ton ist aus: Für die Messung muss er laufen'))}</b>${x ? `<p><b>${esc(x.t)}.</b> ${esc(x.p)}</p>` : ''}${foot ? `<p class="caldo">${x && !x.go ? T('Premi il pulsante grande in basso: ti porta dove si sistema.', 'Press the big button below: it takes you where to fix it.', 'Drücke die große Schaltfläche unten: Sie führt dich zur Lösung.') : T('Premi il pulsante grande in basso.', 'Press the big button below.', 'Drücke die große Schaltfläche unten.')}</p>` : `<div class="row">${x && !x.go ? `<button class="big" data-c="vai" data-s="out">${T('Vai a Collega', 'Go to Connect', 'Zu Verbinden')}</button>` : `<button class="big" data-c="wstart">${esc(x ? x.go : T('Avvia l\'audio', 'Start the audio', 'Audio starten'))}</button>`}</div>`}</div>`;
   }
-  return { check, waits, text, html, calHtml };
+  return { direct, check, waits, text, html, calHtml };
 });

@@ -150,6 +150,8 @@ public sealed class Engine : IDisposable
     {
         bool ok = true; void T(bool c, string n) { log((c ? "OK  " : "NO  ") + "mappa uscite: " + n); ok &= c; }
         bool Eq(int[] a, params int[] b) => a.Length == b.Length && a.Zip(b, (x, y) => x == y).All(z => z);
+        T(!HasDriver(new[] { "A" }, "B") && !HasDriver(new[] { "A" }, "") &&
+            HasDriver(new[] { "A", "B" }, "B"), "ASIO direct: solo il driver scelto");
         T(Eq(AsioOrder(8), 0, 1, 2, 3, 6, 7, 4, 5), "ASIO 8 canali = ordine WAV 7.1 anche con endpoint Windows stereo");
         var probe = new Engine(_ => { }) { outCh = 8, outMap = new[] { 0, 1, 2, 3, 4, 5, 8, -1 },
             Config = new GraphConfig { Measuring = true }, cur = new double[Block * Graph.CH], curPos = 0 };
@@ -260,20 +262,34 @@ public sealed class Engine : IDisposable
         try
         {
             var en = new MMDeviceEnumerator();
-            Resolve(en, inId, inName); Resolve(en, outId, outName);
+            Resolve(en, inId, inName);
+            if (mode == "asio-direct") return HasDriver(AsioOut.GetDriverNames(), asioName);
+            Resolve(en, outId, outName);
             if (mode == "asio" && !string.IsNullOrEmpty(asioName) && Array.IndexOf(AsioOut.GetDriverNames(), asioName) < 0) return false;
             return true;
         }
         catch { return false; }
     }
 
+    static bool HasDriver(string[] names, string name) =>
+        !string.IsNullOrWhiteSpace(name) && Array.IndexOf(names, name) >= 0;
+
     public void Start(string inId, string outId, string mode = "exclusive", string asioName = null, int[] asioMap = null, string inName = null, string outName = null, bool strictAsio = false, string bitstream = null)
     {
         Stop();
         var en = new MMDeviceEnumerator();
-        inDev = Resolve(en, inId, inName); outDev = Resolve(en, outId, outName);
-        if (inDev.ID == outDev.ID) throw new Exception("La sorgente e l'uscita non possono essere la stessa scheda (l'audio entrerebbe in loop)");
-        var outFmt = outDev.AudioClient.MixFormat;
+        bool direct = mode == "asio-direct";
+        if (direct)
+        {
+            if (!string.IsNullOrEmpty(bitstream)) throw new Exception("ASIO direct: solo PCM");
+            mode = "asio";
+            strictAsio = true;
+        }
+        inDev = Resolve(en, inId, inName);
+        outDev = direct ? null : Resolve(en, outId, outName);
+        if (inDev.ID == outDev?.ID) throw new Exception("La sorgente e l'uscita non possono essere la stessa scheda (l'audio entrerebbe in loop)");
+        // Follow the loopback source rate. OpenAsio sets the physical map before playback.
+        var outFmt = (direct ? inDev : outDev).AudioClient.MixFormat;
         outCh = outFmt.Channels; outRate = outFmt.SampleRate;
         outBase = MapByMask(outFmt); outMap = EffMap(Config);   // 7.1: Windows mette prima i posteriori e poi i laterali (anche con ASIO si usa lo stesso ordine dei canali)
         bitsCodec = bitstream == "ac3" || bitstream == "eac3" ? bitstream : null;
@@ -299,12 +315,12 @@ public sealed class Engine : IDisposable
         }
         else if (mode == "asio")
         {
-            try { OpenAsio(asioName, asioMap); }
+            try { OpenAsio(asioName, asioMap, direct); }
             catch (Exception ex)
             {
                 // nella ripresa automatica niente ripiego WASAPI: partirebbe sulla strada sbagliata
                 // e non tornerebbe più in ASIO quando la scheda ricompare; meglio riprovare tra 3 s
-                if (strictAsio) { CloseOut(); throw; }
+                if (strictAsio) { CloseOut(); try { cap?.Dispose(); } catch { } cap = null; throw; }
                 CloseOut(); warn = "ASIO non disponibile (" + ex.Message + "): uso WASAPI esclusivo"; mode = "exclusive";
                 outCh = outFmt.Channels; outBase = MapByMask(outFmt); outMap = EffMap(Config);   // di nuovo la mappa dell'endpoint di Windows
             }
@@ -324,7 +340,7 @@ public sealed class Engine : IDisposable
         {
             ev = "status", running = true,
             input = new { id = inDev.ID, name = inDev.FriendlyName, ch = inCh, rate = inRate },
-            output = new { id = outDev.ID, name = modeUsed == "asio" ? "ASIO: " + asioName : outDev.FriendlyName, ch = outCh, rate = outRate, mode = modeUsed, format = fmtUsed },
+            directAsio = direct, output = new { id = outDev?.ID, name = modeUsed == "asio" ? "ASIO: " + asioName : outDev.FriendlyName, ch = outCh, rate = outRate, mode = modeUsed, format = fmtUsed },
             map = inMap, inputMap = inMap,
             outputBase = outBase,   // uscita della scheda -> canale interno (0-7 L R C LFE SL SR BL BR, -1 libera), senza i sub in più
             outputMap = outMap      // mappa effettiva, con i sub in più (8 = Sub 2, 9 = Sub 3…)
@@ -393,11 +409,15 @@ public sealed class Engine : IDisposable
         throw new Exception("nessun formato accettato a " + outRate + " Hz, " + outCh + " canali");
     }
     // ASIO: collegamento diretto al driver della scheda (il nome si sceglie nel programma)
-    void OpenAsio(string name, int[] asioMap = null)
+    void OpenAsio(string name, int[] asioMap, bool direct)
     {
         var names = AsioOut.GetDriverNames();
         if (names.Length == 0) throw new Exception("nessun driver ASIO installato");
-        if (string.IsNullOrEmpty(name) || Array.IndexOf(names, name) < 0) name = names[0];
+        if (!HasDriver(names, name))
+        {
+            if (direct) throw new Exception("Driver ASIO non disponibile: " + name);
+            name = names[0];
+        }
         asio = new AsioOut(name);
         // con ASIO si possono usare tutte le uscite del driver (fino a 16): servono per i sub in più
         int ch = Math.Min(16, asio.DriverOutputChannelCount);
