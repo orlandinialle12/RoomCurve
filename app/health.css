@@ -1,0 +1,12 @@
+#rcHealth{padding:14px 18px;border:1px solid var(--ln);border-radius:12px;color:var(--ink);background:var(--p);margin-bottom:12px}
+#rcHealth summary{font-size:18px;font-weight:650;cursor:pointer}
+#rcHealth .rhCards{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+#rcHealth .rhCards div{flex:1 1 140px;padding:10px 14px;background:var(--p2);border-radius:8px}
+#rcHealth strong{font-size:24px;color:var(--blue);margin-right:8px}
+#rcHealth table{font:14px/1.5 ui-monospace,monospace;border-collapse:collapse;width:100%;white-space:nowrap}
+#rcHealth th,#rcHealth td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--ln)}
+#rcHealth th:first-child{text-align:left}
+#rcHealth thead,#rcHealth small{color:var(--mu)}
+#rcHealth .rhWarn{color:var(--cue);font-weight:600}
+#rcHealth .rhOk{color:var(--ok)}
+#rcHealth button{margin:12px 0 0}

@@ -1,0 +1,28 @@
+const assert=require('node:assert/strict'), cal=require('../app/calmath'), inspect=require('../app/health');
+const ir=new Float32Array(4800);ir[960]=1;
+const channels=[0,1,2,3,4,5,8];
+const pos=i=>({mic:'private-mic',date:'private-date',tref:{ok:true,ms:.03},rep:i?null:{ok:true,n:3,ms:.05},
+  ch:Object.fromEntries(channels.map(k=>[k,{snr:43,ir:cal.irEnc(ir),arr:.005+i*.0001}]))});
+const m={positions:Array.from({length:5},(_,i)=>pos(i)),fs:48000}, before=JSON.stringify(m);
+const a=inspect(m,channels);
+assert.equal(a.rows.length,5);
+assert.equal(a.rows[3].shiftMs,.3);
+assert.ok(a.rows.every(r=>!r.problems.length&&!r.unknown.length));
+assert.equal(JSON.stringify(m),before);
+assert.doesNotMatch(JSON.stringify(a),/private|AAAAAAA/);
+m.positions[0].rep.ok=false;
+m.positions[1].tref.ok=false;
+delete m.positions[1].ch[8];
+m.positions[2].ch[4].snr=18;
+for(const x of Object.values(m.positions[3].ch))x.arr+=.01;
+delete m.positions[4].tref;
+const b=inspect(m,channels);
+assert.deepEqual(b.rows.map(r=>r.problems),[['repeat'],['missing','clock'],['weak'],['offset'],[]]);
+assert.deepEqual(b.rows[4].unknown,['clock']);
+assert.deepEqual(b.rows[1].missing,['Sub 2']);
+m.positions[2].ch[4].snr=9;
+assert.deepEqual(inspect(m,channels).rows[2].below,['Ls']);
+m.positions[0]=null;
+assert.equal(inspect(m,channels).rows[0].shiftMs,null);
+assert.equal(inspect({positions:[{ch:{}}]},channels).rows[0].minSnr,null);
+console.log('Calibration health PASS');
