@@ -208,7 +208,18 @@ function setPreset(id,why,keepLevel=false){const level=D.vol,muted=D.mute;if(!D.
  if(keepLevel){D.vol=Math.min(level,vmax());D.mute=muted;syncListen()}
  restoreCalChoice(curPreset());profSeen=D.profile||'film';if(D.profSlotOn){D.profSlot=D.profSlot||{};D.profSlot[before]=id}save();applyDSP();applyVol();ev('dsp','preset '+curPreset().name+(why?' ('+why+')':''))}
 // volume massimo di sicurezza (Opzioni): vale per tutti i comandi, telefono e tastiera compresi
-const vmax=()=>Math.max(-40,Math.min(12,D&&D.volMax!=null?+D.volMax:12));
+const globalCap=()=>Number.isFinite(+D?.volMax)&&D?.volMax!=null?clamp(+D.volMax,-40,12):12;
+function vmax(){
+ const i=D?.calib?.slots?.findIndex(s=>s&&s.id===D.dsp.cur)??-1;
+ const cap=i>=0?D?.slotCaps?.[i]:null;
+ return Number.isFinite(cap)?Math.min(globalCap(),clamp(cap,-40,12)):globalCap();
+}
+function startupVolume(){
+ if(D.startMuted===true)D.mute=true;
+ const limit=Number.isFinite(D.startCap)?clamp(D.startCap,-60,0):12;
+ D.vol=Math.min(D.vol,vmax(),limit);
+}
+const volumeStep=()=>[.5,1,1.5,2].includes(D.volumeStep)?D.volumeStep:1;
 // The overlay observes the existing master controls. Never alter measurement gain.
 let slotKeysActive=false;
 function syncSlotKeys(){
@@ -230,22 +241,25 @@ X.on('slot-key', async action=>{
   await selectSlotTarget(curPreset(),action);
  }
 });
-let volumeKeysActive=false;
+let volumeKeysActive=false, volumeFnActive=false;
 function syncVolumeKeys(){
  const active=D.volumeOsd===true && !!E.running && !E.measuring;
- if(active!==volumeKeysActive){volumeKeysActive=active;X.volumeKeys?.(active)}
+ const fn=D.volumeFn===true;
+ if(active!==volumeKeysActive||fn!==volumeFnActive){
+  volumeKeysActive=active;volumeFnActive=fn;X.volumeKeys?.(active,fn);
+ }
 }
 function volumeText(it,en,de){return window.RC_LANG==='it'?it:window.RC_LANG==='de'?de:en}
 X.on('volume-unavailable',()=>{
  if(!D||!volumeKeysActive)return;
  D.volumeOsd=false;syncVolumeKeys();save();
- $('#sVolumeOsd').checked=false;
+ $('#sVolumeOsd').checked=false;$('#volumeKeysOptions').hidden=true;
  toast(volumeText('Tasti volume non disponibili','Volume keys unavailable','Lautstärketasten nicht verfügbar'));
 });
 X.on('volume-key',key=>{
  if(!D||!D.volumeOsd||!E.running||E.measuring)return;
  if(key==='VolumeMute')D.mute=!D.mute;
- else if(key==='VolumeUp'||key==='VolumeDown')D.vol=clamp(Math.round((D.vol+(key==='VolumeUp'?1:-1))*10)/10,-60,vmax());
+ else if(key==='VolumeUp'||key==='VolumeDown')D.vol=clamp(Math.round((D.vol+(key==='VolumeUp'?1:-1)*volumeStep())*10)/10,-60,vmax());
  else return;
  applyVol();showVolume();save();
 });
@@ -893,13 +907,31 @@ async function renderSettings(){
   // con AltGr questi tasti scrivono @ su tastiere spagnole, portoghesi, svizzere, belghe e nordiche e € su quella inglese (provato su Windows); su quella italiana niente
   volumeText('. Con tastiere straniere possono togliere caratteri scritti con AltGr, per esempio @; con quella italiana no','. On some keyboards (Spanish, Portuguese, Swiss, Belgian, Nordic, UK) they take over characters typed with AltGr, such as @ or €','. Auf manchen Tastaturen (z. B. Schweiz: @, deutsche: ², ³, µ) belegen sie Zeichen, die mit AltGr geschrieben werden');
  $('#sVolumeOsd').checked=D.volumeOsd===true;
+ $('#volumeKeysOptions').hidden=!D.volumeOsd;
+ $('#sVolumeFn').checked=D.volumeFn===true;
+ $('#volumeFnLabel').textContent=volumeText('Usa F1/F2 al posto dei tasti volume (anche nelle altre app)','Use F1/F2 instead of volume down/up (overrides other apps)','F1/F2 statt Lautstärketasten (auch in anderen Apps)');
+ $('#volumeStepLabel').textContent=volumeText('Passo dei tasti (dB)','Key step (dB)','Schrittweite (dB)');
+ $('#sVolumeStep').value=volumeStep();
+ $('#sStartMuted').checked=D.startMuted===true;
+ $('#startMutedLabel').textContent=volumeText('Avvia in muto','Start muted','Stumm starten');
+ $('#startCapLabel').textContent=volumeText('Limite all’avvio (dB, vuoto = spento)','Startup ceiling (dB, blank = off)','Startgrenze (dB, leer = aus)');
+ $('#sStartCap').value=D.startCap??'';
+ const caps=$('#slotCaps');
+ caps.replaceChildren();
+ for(const {i} of savedSlots()){
+  const label=document.createElement('label'),input=document.createElement('input');
+  label.className='lbl';
+  label.textContent='Slot '+(i+1)+' · '+volumeText('limite aggiuntivo','additional ceiling','zusätzliche Grenze')+' (dB) ';
+  Object.assign(input,{type:'number',min:'-40',max:'12',step:'0.5',placeholder:'—',value:D.slotCaps?.[i]??''});
+  input.dataset.slotCap=i;label.append(input);caps.append(label);
+ }
  $('#volumeOsdLabel').textContent=volumeText('Mostra il volume sullo schermo','Show volume on screen','Lautstärke auf dem Bildschirm anzeigen');
  $('#volumeOsdHint').textContent=volumeText('Durante la riproduzione i tasti volume e muto controllano RoomCurve anche in background.','While the engine runs, volume and mute keys control RoomCurve even in the tray.','Bei laufender Audio-Engine steuern die Lautstärketasten RoomCurve auch im Hintergrund.');
  $('#previewRow').hidden=!X.targetPreview;
  $('#sPreview').checked=D.targetPreview===true;
  $('#previewLabel').textContent=volumeText('Mostra la curva sul desktop','Show playback target on desktop','Zielkurve auf dem Desktop anzeigen')+' · Ctrl+Alt+G';
  {const fa=$('#ftA'),fs=$('#ftS');if(fa&&window.RC_FIT){fa.closest('.fitrow').hidden=!(X.zoomSet&&X.zoomGet);fa.classList.toggle('act',window.RC_FIT()!=='std');fs.classList.toggle('act',window.RC_FIT()==='std')}}
- {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=vmax();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+ {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=globalCap();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · dati in '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -1016,7 +1048,18 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='eIn'||t.id==='eOut'){const d=E.devs.find(x=>x.id===t.value);if(t.id==='eIn'){D.eng.in=t.value;D.eng.inName=d?d.name:''}else{D.eng.out=t.value;D.eng.outName=d?d.name:'';delete D.eng.outGuess}save();renderDevs();if(E.running)startEngine();else tryAuto()}
  else if(t.id==='eAuto'){D.auto=t.checked;save()}
  else if(t.id==='sSlotKeys'){D.slotKeys=t.checked;syncSlotKeys();save()}
- else if(t.id==='sVolumeOsd'){D.volumeOsd=t.checked;syncVolumeKeys();save()}
+ else if(t.id==='sVolumeOsd'){D.volumeOsd=t.checked;$('#volumeKeysOptions').hidden=!t.checked;syncVolumeKeys();save()}
+ else if(t.id==='sVolumeFn'){D.volumeFn=t.checked;syncVolumeKeys();save()}
+ else if(t.id==='sVolumeStep'){D.volumeStep=+t.value;save()}
+ else if(t.id==='sStartMuted'){D.startMuted=t.checked;save()}
+ else if(t.id==='sStartCap'){
+  D.startCap=t.value===''?null:clamp(+t.value,-60,0);t.value=D.startCap??'';save()
+ }
+ else if(t.dataset.slotCap!=null){
+  const i=+t.dataset.slotCap;if(!Number.isInteger(i)||i<0||i>3)return;
+  D.slotCaps??=[];D.slotCaps[i]=t.value===''?null:clamp(+t.value,-40,12);
+  t.value=D.slotCaps[i]??'';applyVol();save()
+ }
  else if(t.id==='sAutoUpd'){D.autoUpd=t.checked;save();if(t.checked)checkUpdate()}
  else if(t.id==='sGuide'){D.why=t.checked;save();renderStatus();window.RCSchede&&window.RCSchede.apply()}
  else if(t.id==='sLogin'){X.setLogin(t.checked)}});
@@ -1066,7 +1109,7 @@ window.__app={calNm,guideTxt,setTrial,get trial(){return TRIAL},plainPreset,load
  stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 {const tp=$('.top'),vm=$('#v-sinottico');if(tp&&vm){tp.classList.add('listen');vm.prepend(tp)}}
-(async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);
+(async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);startupVolume();
  await firFsFix();await slotFirFix();await loadSpk();
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash||!window.__keepHash)location.hash=window.__startView||(savedSlots().length?'sinottico':home());

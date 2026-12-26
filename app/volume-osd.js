@@ -2,7 +2,7 @@
 const path = require('node:path');
 const { BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 
-// One controller per main window. Only claim the standard media keys on opt-in.
+// One controller per main window. Only claim one predefined key set, on opt-in.
 module.exports = function attachVolumeOsd(win, log) {
   const owner = win.webContents;
   const registered = [];
@@ -17,11 +17,14 @@ module.exports = function attachVolumeOsd(win, log) {
     lastMute = 0;
   }
 
-  function enable(event, active) {
+  function enable(event, active, fnKeys) {
     if (event.sender !== owner) return;
     if (active !== true) return reset();
-    if (registered.length) return;
-    for (const key of ['VolumeDown', 'VolumeUp', 'VolumeMute']) {
+    const actions = ['VolumeDown', 'VolumeUp', 'VolumeMute'];
+    const keys = fnKeys === true ? ['F1', 'F2', 'VolumeMute'] : actions;
+    if (registered.length && registered[0] === keys[0]) return;
+    if (registered.length) reset();
+    for (const [i, key] of keys.entries()) {
       const handle = () => {
         if (owner.isDestroyed() || owner.isLoadingMainFrame()) return;
         if (key === 'VolumeMute') {
@@ -29,7 +32,7 @@ module.exports = function attachVolumeOsd(win, log) {
           lastMute = now;
           if (repeat) return;
         }
-        owner.send('volume-key', key);
+        owner.send('volume-key', actions[i]);
       };
       try {
         if (globalShortcut.register(key, handle)) {

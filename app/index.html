@@ -163,6 +163,15 @@
     <label class="chk" id="slotKeysRow" hidden><input type="checkbox" id="sSlotKeys"><span id="slotKeysLabel"></span></label>
     <label class="chk"><input type="checkbox" id="sVolumeOsd"><span id="volumeOsdLabel">Show volume on screen</span></label>
     <p class="note" id="volumeOsdHint"></p>
+    <div id="volumeKeysOptions" hidden>
+      <label class="chk"><input type="checkbox" id="sVolumeFn"><span id="volumeFnLabel"></span></label>
+      <label class="lbl" for="sVolumeStep" id="volumeStepLabel"></label>
+      <select id="sVolumeStep"><option>0.5</option><option>1</option><option>1.5</option><option>2</option></select>
+    </div>
+    <label class="chk"><input type="checkbox" id="sStartMuted"><span id="startMutedLabel"></span></label>
+    <label class="lbl" for="sStartCap" id="startCapLabel"></label>
+    <input type="number" id="sStartCap" min="-60" max="0" step="0.5" placeholder="—">
+    <div id="slotCaps"></div>
     <label class="lbl" for="sVolMax">Volume massimo (dB sopra il livello della calibrazione)</label><input type="number" id="sVolMax" min="-40" max="12" step="1" style="max-width:120px">
     <p class="note">0 dB = volume della calibrazione. Di serie +6 dB.</p>
     <label class="chk" id="previewRow" hidden><input type="checkbox" id="sPreview"><span id="previewLabel"></span></label>
