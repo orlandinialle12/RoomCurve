@@ -2384,7 +2384,31 @@ const lvTxt=l=>{const T=window.RC_tr||(x=>x);return l.rms<-150?T('nessun segnale
 function paintNoise(l){const e=$('#noiseL');if(!e)return;if(levelTest||autoVol){e.textContent='';return}const T=window.RC_tr||(x=>x);
  const v=l.rms,cls=v<-150?'':v>-50?'bad':v>-60?'warn':'ok';e.className='noisel '+cls;
  e.textContent=v<-150?'':T('Rumore di fondo (senza suono)')+': '+v.toFixed(1)+' dBFS · '+T(v>-50?'alto: spegni ventilatori e condizionatori, chiudi le finestre':v>-60?'un po\' alto: i bassi possono sporcarsi':'ok')}
-function paintMeters(){for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);if(m.i===0&&C().step==='vol')paintNoise(l);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=lvCls(l)});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>{e.textContent=lvTxt(l);e.classList.toggle('bad',lvCls(l)==='r')});
+// A gain sum is not a measured peak or SPL. Only show a port if the
+// native renderer supplied both a current map and post-map PCM samples.
+function levelDiagnostic(k,db,vol,mute,map,peaks){
+ const fmt=x=>x.toFixed(1)+' dB';
+ const gain='Test '+fmt(db)+' · Master '+fmt(vol)+' · Σ '+(mute?'MUTE':fmt(db+vol));
+ const i=map?.indexOf(k)??-1, peak=peaks?.[i];
+ if(i<0||!Number.isFinite(peak))return gain;
+ return gain+' · OUT '+(i+1)+' PCM peak '+(peak>0?(20*Math.log10(peak)).toFixed(1):'−∞')+' dBFS';
+}
+function paintLevelDiagnostic(){
+ const msg=$('#cMsg');if(!msg)return;
+ let el=$('#levelDiagnostic');
+ const live=levelTest&&A.E.running&&A.E.measuring&&A.viaVirt()&&!A.camMode();
+ if(!live){if(el)el.hidden=true;return}
+ if(!el){
+  el=document.createElement('div');el.id='levelDiagnostic';el.className='note';
+  msg.after(el);
+ }
+ el.hidden=false;
+ const {vol,mute}=A.engineVolume(),k=levelTest.ch;
+ el.textContent=levelDiagnostic(k,outDb(k),vol,mute,A.E.st?.outputMap,A.E.m?.portPeaks);
+}
+function paintMeters(){
+ if(C().step==='vol')paintLevelDiagnostic();
+ for(const m of mics){const l=micLevel(m),p=clamp((l.rms+70)/70,0,1);if(m.i===0&&C().step==='vol')paintNoise(l);document.querySelectorAll(`[data-mm="${m.i}"]`).forEach(b=>{b.style.width=(p*100)+'%';b.className=lvCls(l)});document.querySelectorAll(`[data-ml="${m.i}"]`).forEach(e=>{e.textContent=lvTxt(l);e.classList.toggle('bad',lvCls(l)==='r')});
   document.querySelectorAll(`[data-mmv="${m.i}"]`).forEach(b=>{b.style.height=(p*100)+'%';b.className=lvCls(l)});if(levelTest&&m.i===0){const v=$(`[data-vm="${levelTest.ch}"]`);if(v){v.style.height=(p*100)+'%';v.className=lvCls(l)}}
   if(levelTest&&m.i===0&&!autoVol){const r=$(`[data-r="${levelTest.ch}"]`);if(r){r.textContent=lvTxt(l);r.classList.toggle('bad',lvCls(l)==='r')}}
   // durante le misure: livello in parole (troppo forte, buono, troppo basso); da fermo il rumore della stanza
