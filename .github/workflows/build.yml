@@ -1,0 +1,157 @@
+# Programmi per Windows e Linux (macOS: vedi mac-retry.yml): si costruiscono da soli quando esce una nuova versione e si aggiungono alla release
+name: Windows, Linux e macOS
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versione (es. v2.1.0)'
+        required: true
+      source_ref:
+        description: 'Codice da compilare (es. main; predefinito: tag indicato sopra)'
+        required: false
+permissions:
+  contents: write
+jobs:
+  # FFmpeg ridotto (LGPL) per l'uscita codificata AC3 / E-AC-3 di Windows: si compila da Linux e si mette accanto al motore.
+  # Se non riesce, il programma esce lo stesso (l'opzione dirà che manca il codificatore).
+  ffmpeg:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.source_ref || inputs.tag }}
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ffmpeg-out
+          key: ffmpeg-ac3-win64-${{ hashFiles('build/ffmpeg-ac3.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq mingw-w64
+          bash build/ffmpeg-ac3.sh ffmpeg-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-ac3-win64
+          path: ffmpeg-out
+  build:
+    needs: ffmpeg
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win nsis
+          - os: ubuntu-latest
+            args: --linux AppImage deb rpm --x64
+          # macOS: si costruisce nel workflow «Mac (nuovo tentativo)», che prova più tipi di Mac insieme e riprova ogni ora
+          # (qui un Mac che non arriva faceva risultare fallita tutta la compilazione e saltare la prova d'installazione)
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.source_ref || inputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node test/run.js
+      - name: Dipendenze per i pacchetti RPM
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true
+          sudo apt-get install -y -qq rpm libarchive-tools ruby ruby-dev build-essential libffi-dev
+          sudo gem install fpm -v 1.16.0 --no-document
+          fpm --version
+      - name: Motore audio (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - if: runner.os == 'Windows'
+        run: dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o engine/bin/publish
+      - name: Autoverifica del motore (upmix, bassi per canale, ricampionatore)
+        if: runner.os == 'Windows'
+        run: engine/bin/publish/RoomCurveEngine.exe --test-upmix
+      - name: Codificatore AC3 / E-AC-3 accanto al motore
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-ac3-win64
+          path: engine/bin/publish
+      - name: Autoverifica dell'uscita codificata (pacchetti IEC 61937, senza scheda audio)
+        if: runner.os == 'Windows' && hashFiles('engine/bin/publish/ffmpeg.exe') != ''
+        run: engine/bin/publish/RoomCurveEngine.exe --test-bitstream engine/bin/publish/ffmpeg.exe
+      - run: npm install --no-audit --no-fund
+      - name: Costruisci
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          USE_SYSTEM_FPM: 'true'
+        run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Controlla la firma del Mac (ad-hoc, senza firma la Apple Silicon dice "danneggiata")
+        if: runner.os == 'macOS'
+        run: |
+          for a in installer/*/mac*/RoomCurve.app; do codesign -dv "$a" 2>&1 | head -5; codesign --verify --deep "$a" && echo "firma OK: $a"; done
+      - name: Aggiungi alla release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob
+          # solo file con nome fisso: niente doppioni con il numero di versione (gli aggiornamenti automatici e i link diretti usano questi nomi)
+          mkdir -p fisso
+          found=0
+          for f in installer/*/*Setup*.exe; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Windows.exe && found=1; done
+          for f in installer/*/*.AppImage; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.AppImage && found=1; done
+          for f in installer/*/*.deb; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.deb && found=1; done
+          for f in installer/*/*.rpm; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Linux.rpm && found=1; done
+          for f in installer/*/*-mac-arm64.dmg; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Mac-AppleSilicon.dmg && found=1; done
+          for f in installer/*/*-mac-x64.dmg; do [ -f "$f" ] && cp "$f" fisso/RoomCurve-Mac-Intel.dmg && found=1; done
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            [ -f "docs/Manuale RoomCurve.pdf" ] && cp "docs/Manuale RoomCurve.pdf" fisso/Manuale-RoomCurve.pdf
+            [ -f "docs/RoomCurve Manual.pdf" ] && cp "docs/RoomCurve Manual.pdf" fisso/RoomCurve-Manual.pdf
+          fi
+          if [ "$found" -eq 0 ]; then echo "ERRORE: nessun artefatto di installazione trovato in installer/" >&2; exit 1; fi
+          # checksum per l'auto-update e per verificare l'integrità dei download (prima si creavano ma non si caricavano)
+          (cd fisso && for f in *; do sha256sum "$f" > "$f.sha256"; done)
+          files=(fisso/*)
+          ls -la "${files[@]}"
+          gh release upload "$TAG" "${files[@]}" --clobber
+  # RoomCurve OS (sperimentale): immagini per PC e Raspberry Pi a 64 bit. Si caricano solo se partono nella macchina virtuale; sono a parte,
+  # così un problema qui non ferma i programmi per Windows e Linux
+  os-immagini:
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ k: amd64, on: ubuntu-24.04, nome: PC }, { k: rpi, on: ubuntu-24.04-arm, nome: RaspberryPi }] }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.source_ref || inputs.tag }}
+      - run: sudo apt-get update -q >/dev/null; sudo apt-get install -y -q systemd-container cloud-guest-utils gdisk zerofree xz-utils >/dev/null
+      - run: sudo bash ansible/image/build.sh ${{ matrix.k }} "$PWD/out"
+      - name: Accensione in una macchina virtuale
+        run: |
+          if [ "${{ matrix.k }}" = amd64 ]; then
+            sudo apt-get install -y -q qemu-system-x86 ovmf >/dev/null; sudo bash ansible/image/test-boot.sh "$PWD/out/RoomCurve-OS-amd64.img"
+          else
+            sudo apt-get install -y -q qemu-system-arm qemu-utils mtools file linux-image-generic linux-modules-extra-$(apt-cache depends linux-image-generic | grep -o 'linux-image-[0-9.-]*-generic' | sed 's/linux-image-//') >/dev/null
+            sudo bash ansible/image/test-boot-rpi.sh "$PWD/out/RoomCurve-OS-rpi.img"
+          fi
+      - name: Aggiungi alla release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -e
+          mkdir fisso; sudo mv "out/RoomCurve-OS-${{ matrix.k }}.img.xz" "fisso/RoomCurve-OS-${{ matrix.nome }}.img.xz"; sudo chown -R "$USER" fisso
+          cd fisso; sha256sum "RoomCurve-OS-${{ matrix.nome }}.img.xz" > "RoomCurve-OS-${{ matrix.nome }}.img.xz.sha256"; ls -l; cat ./*.sha256
+          gh release upload "$TAG" ./* --clobber
