@@ -10,14 +10,20 @@ jobs:
       matrix:
         m: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund; mkdir engine\bin\publish; npx electron-builder --win nsis --publish never
+        shell: pwsh
       - shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $d = "$env:LOCALAPPDATA\Programs\RoomCurve"
-          gh release download -R $env:GITHUB_REPOSITORY -p RoomCurve-Windows.exe -D vecchia
+          New-Item -ItemType Directory vecchia | Out-Null; Copy-Item (Get-ChildItem installer -Recurse -Filter 'RoomCurve Setup*.exe' | Select-Object -First 1).FullName vecchia\RoomCurve-Windows.exe
           (Get-FileHash vecchia\RoomCurve-Windows.exe).Hash
-          for ($n = 1; $n -le 8; $n++) {
+          for ($n = 1; $n -le 12; $n++) {
             $t = Get-Date
             $p = Start-Process .\vecchia\RoomCurve-Windows.exe -ArgumentList '/S','/currentuser' -PassThru; $null = $p.Handle
             $visti = @{}
