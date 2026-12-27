@@ -167,20 +167,21 @@ const RCXover = (() => {
           output.append(note,rows.length+' / '+candidates.length);
         }
         const lang=typeof window!=='undefined'&&window.RC_LANG;
-        const num=v=>v.toFixed(1).replace('.',it&&lang!=='en'?',':'.');
+        const num=(v,n=1)=>v.toFixed(n).replace('.',it&&lang!=='en'?',':'.');
         const signed=v=>(v>=.05?'+':v<=-.05?'−':'')+num(Math.abs(v));
-        const hz=r=>r.plan.groups.map(g=>r.plan.values[g]).join(' / ');
+        const hz=r=>{const v=r.plan.groups.map(g=>r.plan.values[g]);return v.every(x=>x===v[0])?''+v[0]:v.join(' / ')};
         const order=rows[0].plan.groups.map(g=>groupNames[g]).join(' / ');
         const sorted=[rows[0],...rows.slice(1).sort((a,b)=>a.cost-b.cost)];
-        result.innerHTML='<div style="overflow:auto"><table><thead><tr><th>'+order+' (Hz)</th><th>'+
+        const table='<div style="overflow:auto"><table><thead><tr><th>'+order+' (Hz)</th><th>'+
           text('Cost','Punteggio (più basso = meglio)')+'</th><th>'+text('Reserve','Volume che si perde')+' (dB)</th><th>'+text('Sub load vs now','Lavoro dei sub rispetto a ora')+' (dB)</th><th>'+text('Sub delay','Ritardo del sub')+' (ms)</th></tr></thead><tbody>'+
           sorted.map(r=>'<tr><td>'+(r.plan.baseline?text('Current ','Adesso '):r===best?'★ ':r===held?'☆ ':'')+hz(r)+
-            '</td><td>'+r.cost.toFixed(3)+'</td><td>'+num(r.reserve)+'</td><td>'+(r.plan.baseline?'–':remarks(rows[0],r).load.map(x=>signed(x.db)).join(' / ')||'–')+'</td><td>'+r.delay.toFixed(2)+(r.inverted?' '+text('inverted','invertito'):'')+'</td></tr>').join('')+
+            '</td><td>'+num(r.cost,2)+'</td><td>'+num(r.reserve)+'</td><td>'+(r.plan.baseline?'–':remarks(rows[0],r).load.map(x=>signed(x.db)).join(' / ')||'–')+'</td><td>'+num(r.delay,2)+(r.inverted?' '+text('inverted','invertito'):'')+'</td></tr>').join('')+
           '</tbody></table></div>';
-        if(!offer)return;
+        // advice and Apply first, the full table below: the side panel is narrow
+        if(!offer){result.innerHTML=table;return}
+        result.innerHTML='';
         // Numbers of mixed groups stay in their own element, so each sentence translates whole.
-        const say=remarks(rows[0],offer), v=offer.plan.groups.map(g=>offer.plan.values[g]);
-        const name=(v.every(x=>x===v[0])?v[0]:hz(offer))+' Hz', notes=[];
+        const say=remarks(rows[0],offer), name=hz(offer)+' Hz', notes=[];
         const line=(before,after)=>notes.push('<li>'+(before?'<b data-no-i18n>'+before+'</b> ':'')+after+'</li>');
         if(held)line(name,text('scores better, but loses another ','ha un punteggio migliore, ma si perdono altri ')+num(say.lost)+text(' dB of volume.',' dB di volume.'));
         if(say.small)line('',text('Small difference: you may not hear it.','Differenza piccola: all\'ascolto potresti non sentirla.'));
@@ -202,6 +203,7 @@ const RCXover = (() => {
           if(apply(c,[offer.plan]))context.applied();
         };
         result.append(b);
+        result.insertAdjacentHTML('beforeend',table);
       }
       worker.postMessage({M,c,p,plans:candidates});
     }catch{fail()}

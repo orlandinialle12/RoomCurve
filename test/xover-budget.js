@@ -28,7 +28,7 @@ while(pending.length){
 assert.deepEqual(rows.slice(0,4).map(r=>r.plan.hz),[80,100,60,120]);
 assert.equal(rows[4].plan.hz,90);
 const output={append(node,n){this.count=n;this.note=node.textContent}};
-const result={replaceChildren(){this.button=null;this.notes=''},insertAdjacentHTML(_,h){this.notes=h},append(b){this.button=b;b.textContent=b.innerHTML.replace(/<[^>]+>/g,'')},contains(b){return this.button===b}};
+const result={replaceChildren(){this.button=null;this.notes=''},insertAdjacentHTML(_,h){this.notes+=h},append(b){this.button=b;b.textContent=b.innerHTML.replace(/<[^>]+>/g,'')},contains(b){return this.button===b}};
 const box={isConnected:true,querySelector:q=>q==='output'?output:q==='[data-results]'?result:{value:120}};
 let valid=true;
 const run=()=>api.run(box,{c,R,valid:()=>valid,applied:()=>assert.fail('auto-apply')},false);
