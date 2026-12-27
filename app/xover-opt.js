@@ -89,18 +89,18 @@ const RCXover = (() => {
       cancel.hidden=true;
       output.textContent=message;
     };
-    if(candidates.length<2)return finish(text('No alternative within the limits.','Nessuna alternativa entro i limiti.'));
+    if(candidates.length<2)return finish(text('No alternative within the limits.','Non c\'è un altro incrocio adatto a queste casse.'));
     select.disabled=start.disabled=true;
     cancel.hidden=false;
     const rows=[];
-    const fail=()=>finish(text('Cannot compare. Check phase, active channels and measurement data.','Confronto non disponibile. Controlla fase, canali attivi e misure.'));
-    const progress=()=>{output.textContent=text('Recalculating ','Ricalcolo ')+rows.length+' / '+candidates.length};
+    const fail=()=>finish(text('Cannot compare. Check phase, active channels and measurement data.','Confronto non riuscito: serve una misura completa di tutte le casse e del subwoofer.'));
+    const progress=()=>{output.textContent=text('Recalculating ','Prova ')+rows.length+' / '+candidates.length};
     progress();
     try{
       const worker=new Worker('xover-worker.js');
       const active=()=>sessions.get(box)?.worker===worker;
       const timer=setInterval(()=>{
-        if(!box.isConnected||!valid())finish(text('Settings changed. Run again.','Impostazioni cambiate. Ripeti.'));
+        if(!box.isConnected||!valid())finish(text('Settings changed. Run again.','Hai cambiato un\'impostazione: premi di nuovo Confronta.'));
       },500);
       sessions.set(box,{worker,timer});
       worker.onerror=()=>{if(active())fail()};
@@ -110,15 +110,15 @@ const RCXover = (() => {
         if(data.row){rows.push(data.row);progress();return}
         if(!data.done||rows.length!==candidates.length)return fail();
         const best=decision(rows);
-        finish(best?text('Preview only. Lower scores are better.','Solo anteprima. Meglio i valori più bassi.'):
-          text('Keep current settings. No clear improvement.','Mantieni gli incroci attuali. Nessun miglioramento netto.'));
+        finish(best?text('Preview only. Lower scores are better.','Ho trovato un incrocio migliore. Non cambia niente finché non premi Applica.'):
+          text('Keep current settings. No clear improvement.','Tieni gli incroci che hai: nessun altro è migliore in modo chiaro.'));
         const hz=r=>r.plan.groups.map(g=>r.plan.values[g]).join(' / ');
         const order=rows[0].plan.groups.map(g=>groupNames[g]).join(' / ');
         const sorted=[rows[0],...rows.slice(1).sort((a,b)=>a.cost-b.cost)];
         result.innerHTML='<div style="overflow:auto"><table><thead><tr><th>'+order+' (Hz)</th><th>'+
-          text('Cost','Costo')+'</th><th>'+text('Reserve','Margine')+' (dB)</th><th>Sub (ms)</th></tr></thead><tbody>'+
-          sorted.map(r=>'<tr><td>'+(r.plan.baseline?text('Current ','Attuale '):r===best?'★ ':'')+hz(r)+
-            '</td><td>'+r.cost.toFixed(3)+'</td><td>'+r.reserve.toFixed(1)+'</td><td>'+r.delay.toFixed(2)+(r.inverted?' −':' +')+'</td></tr>').join('')+
+          text('Cost','Punteggio (più basso = meglio)')+'</th><th>'+text('Reserve','Volume che si perde')+' (dB)</th><th>'+text('Sub delay','Ritardo del sub')+' (ms)</th></tr></thead><tbody>'+
+          sorted.map(r=>'<tr><td>'+(r.plan.baseline?text('Current ','Adesso '):r===best?'★ ':'')+hz(r)+
+            '</td><td>'+r.cost.toFixed(3)+'</td><td>'+r.reserve.toFixed(1)+'</td><td>'+r.delay.toFixed(2)+(r.inverted?' '+text('inverted','invertito'):'')+'</td></tr>').join('')+
           '</tbody></table></div>';
         if(!best)return;
         const b=document.createElement('button');
@@ -126,7 +126,7 @@ const RCXover = (() => {
         b.textContent=text('Apply ','Applica ')+hz(best)+' Hz';
         b.onclick=()=>{
           if(!valid()||+select.value!==cap||!result.contains(b)||!box.isConnected){
-            output.textContent=text('Settings changed. Run again.','Impostazioni cambiate. Ripeti.');
+            output.textContent=text('Settings changed. Run again.','Hai cambiato un\'impostazione: premi di nuovo Confronta.');
             b.disabled=true;
             return;
           }
@@ -140,12 +140,12 @@ const RCXover = (() => {
   function panelFor(c,R,it){
     if(!R?.xoScores||c.art?.mode==='perch'||!R.ch[3])return '';
     const text=(en,italian)=>it?italian:en;
-    return `<details data-xo><summary>${text('Compare crossovers','Confronta incroci')}</summary>
+    return `<details data-xo><summary>${text('Compare crossovers','Trova l\'incrocio migliore tra casse e subwoofer')}</summary>
       <p class="note">${text('Rebuilds the current calibration for shared and shortlisted group settings. May take several minutes. No playback or automatic changes.',
-      'Ricalcola la calibrazione per incroci comuni e una selezione per gruppi. Può richiedere diversi minuti. Nessun suono o modifica automatica.')}</p>
+      'L\'incrocio è il punto dove le casse passano i bassi al subwoofer: di solito 80 Hz. Qui RoomCurve rifà il calcolo con altri valori e li confronta. Servono da uno a molti minuti, di più con più subwoofer; non suona niente e non cambia niente da solo.')}</p>
       <p class="note">${text('Estimates response, seat spread, dips, cancellation and reserve. High crossovers may reveal subwoofer location. Distortion and output limits are not measured.',
-      'Stima risposta, uniformità, buchi, cancellazione e margine. Incroci alti possono rendere localizzabile il sub. Distorsione e capacità non misurate.')}</p>
-      <div class="row"><label>${text('Maximum','Massimo')} (Hz)
+      'È una stima dalle tue misure: conta quanto i bassi sono lisci e uguali tra i posti. Con valori alti si può sentire da dove arriva il subwoofer.')}</p>
+      <div class="row"><label>${text('Maximum','Non oltre')} (Hz)
       <select data-xo-limit>${frequencies.map(h=>'<option'+(h===120?' selected':'')+'>'+h+'</option>').join('')}</select></label>
       <button type="button" class="sm" data-c="xoRun">${text('Compare','Confronta')}</button>
       <button type="button" class="sm" data-c="xoCancel" hidden>${text('Cancel','Annulla')}</button></div>
@@ -198,10 +198,10 @@ const RCXover = (() => {
       missing.length && (it?'punteggio assente ':'no score ')+missing.map(name).join(', ')
     ].filter(Boolean).join(' · '));
     const info='<p class="note" style="overflow-wrap:anywhere">'+[list.join(' · '),...notes].join('<br>')+'</p>';
-    if (!rows.length) return '<details><summary>'+(it?'Nessun incrocio comune':'No shared crossover')+'</summary>'+info+'</details>';
-    return `<details><summary>${it?'Stime iniziali prima del ricalcolo':'Initial estimates before recalculation'}</summary>
+    if (!rows.length) return '<details><summary>'+(it?'Un incrocio uguale per tutti: nessuno va bene':'No shared crossover')+'</summary>'+info+'</details>';
+    return `<details><summary>${it?'Prima stima, senza rifare il calcolo':'Initial estimates before recalculation'}</summary>
       <p class="note">${it?
-      'Media e massimo dei punteggi dei gruppi. Più basso è meglio. Usa solo l’allineamento attuale.':
+      'Più basso è il punteggio, più i bassi sono uguali e lisci. È una stima veloce: per scegliere usa il confronto qui sopra.':
       'Average and worst group score, lower is better. Uses the current alignment only.'}</p>
       ${graph(rows,it)}${info}
       <table class="peqt"><thead><tr><th>Hz</th><th>${it?'Media':'Avg'}</th><th>Max</th><th>½ (${it?'Media':'Avg'} + Max)</th></tr></thead>

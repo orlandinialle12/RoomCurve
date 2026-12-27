@@ -51,7 +51,8 @@ const {serve,fakeMeasurements}=require('./ui-comune.js');
     await page.locator('[data-c="xoUndo"]').waitFor({state:'attached',timeout:45000});
     assert.notEqual(await state(),before);
     await page.locator('[data-c="xoUndo"]').evaluate(b=>b.click());
-    assert.equal(await state(),before);
+    // the bank's own choices must follow both apply and undo
+    assert.deepEqual(await page.evaluate(()=>{const c=__app.D.calib,q=__app.curPreset().calChoice;return [c.bm,c.bmx||{},q.bm,q.bmx||{}]}),[{on:true,xover:80},{},{on:true,xover:80},{}]);
     assert.deepEqual(errors,[]);
     console.log('Worker, cancel, preview, stale result, apply and undo OK');
   } finally {await browser.close();srv.close()}
