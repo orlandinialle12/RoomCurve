@@ -1078,6 +1078,8 @@ Object.assign(window.RC_I18N_EN_EXTRA,{
 "A {} Hz sale poco: lì comincia la zona corretta.": "At {} Hz it rises little: the corrected range starts there.",
 "A {} Hz fermato a {} dB: calo stretto, alzare non lo riempie.": "At {} Hz stopped at {} dB: narrow dip, raising does not fill it.",
 "A {} Hz fermato a {} dB: il calo è in parte stretto.": "At {} Hz stopped at {} dB: the dip is partly narrow.",
+"Protezioni sempre attive, ma nei bassi più larghe:": "Protections always on, but wider in the bass:",
+"6 dB a 40 Hz, 8 a 50, 10 a 60 e 12 da 80 Hz; 3 dB sotto i 30 Hz e negli alti. Gli altoparlanti si muovono molto di più: solo se ascolti da vicino e hanno riserva.": "6 dB at 40 Hz, 8 at 50, 10 at 60 and 12 from 80 Hz; 3 dB below 30 Hz and in the treble. The drivers move much more: only if you listen from close up and they have headroom.",
 "Dalla calibrazione: {} m più vicina della cassa più lontana (ritardo × 343 m/s). Scrivi la distanza vera per calcolare i ritardi da qui.": "From the calibration: {} m closer than the farthest speaker (delay × 343 m/s). Type the real distance to calculate the delays from here.",
 "Punto {}: {} suona di nuovo, controllo del tempo (è normale)…": "Point {}: {} plays again, timing check (this is normal)…",
 "Il computer ha perso un pezzo di audio durante la misura: chiudi i programmi che lo tengono occupato e riprova. Questa misura non è stata salvata.": "The computer lost a piece of audio during the measurement: close the programs that keep it busy and try again. This measurement was not saved."
@@ -1427,6 +1429,8 @@ Object.assign(window.RC_I18N_DE,{
 "A {} Hz sale poco: lì comincia la zona corretta.": "Bei {} Hz steigt es wenig: Dort beginnt der korrigierte Bereich.",
 "A {} Hz fermato a {} dB: calo stretto, alzare non lo riempie.": "Bei {} Hz bei {} dB gestoppt: schmales Loch, Anheben füllt es nicht.",
 "A {} Hz fermato a {} dB: il calo è in parte stretto.": "Bei {} Hz bei {} dB gestoppt: Das Loch ist teilweise schmal.",
+"Protezioni sempre attive, ma nei bassi più larghe:": "Schutz immer aktiv, im Bass aber weiter:",
+"6 dB a 40 Hz, 8 a 50, 10 a 60 e 12 da 80 Hz; 3 dB sotto i 30 Hz e negli alti. Gli altoparlanti si muovono molto di più: solo se ascolti da vicino e hanno riserva.": "6 dB bei 40 Hz, 8 bei 50, 10 bei 60 und 12 ab 80 Hz; 3 dB unter 30 Hz und in den Höhen. Die Lautsprecher bewegen sich viel stärker: nur aus der Nähe und mit Reserve.",
 "Dalla calibrazione: {} m più vicina della cassa più lontana (ritardo × 343 m/s). Scrivi la distanza vera per calcolare i ritardi da qui.": "Aus der Kalibrierung: {} m näher als der am weitesten entfernte Lautsprecher (Verzögerung × 343 m/s). Gib den echten Abstand ein, um die Verzögerungen hier zu berechnen.",
 "Punto {}: {} suona di nuovo, controllo del tempo (è normale)…": "Punkt {}: {} spielt noch einmal, Zeitprüfung (das ist normal)…",
 "Il computer ha perso un pezzo di audio durante la misura: chiudi i programmi che lo tengono occupato e riprova. Questa misura non è stata salvata.": "Der Computer hat während der Messung ein Stück Audio verloren: Schließe Programme, die ihn auslasten, und versuche es erneut. Diese Messung wurde nicht gespeichert."
