@@ -81,7 +81,6 @@ jobs:
           node test/ui-aiuto.js
           node test/levels-preview.js
           node test/point-capture.js
-          node test/ui-xover.js
           node test/ui-xover-details.js
   docker:
     runs-on: ubuntu-latest

@@ -2,7 +2,7 @@
 # In ogni riga le domande sono separate da ; e la prima è quella mostrata. I pezzi in inglese e tedesco sono gli stessi, nello stesso ordine.
 > Non sento niente ★
 it: Non sento niente: cosa controllo?; non esce nessun suono dalle casse; non si sente nulla; manca l'audio; le casse sono mute
-en: I hear nothing: what do I check?; no sound comes out of the speakers; there is no audio; speakers are silent
+en: I hear nothing: what do I check?; I do not hear anything; I can't hear anything; no sound comes out of the speakers; there is no audio; speakers are silent
 de: Ich höre nichts: Was prüfe ich?; kein Ton aus den Lautsprechern; es kommt kein Ton; Lautsprecher sind stumm
 > Microfono USB ★
 it: Come metto il microfono e il suo file?; microfono; come collego il microfono; quale microfono collego; carico il file di calibrazione del microfono; microfono a 90 gradi o 0 gradi; verso dove punta il microfono; verso il soffitto o verso le casse; il microfono deve guardare il soffitto; dove prendo il file del microfono
@@ -57,9 +57,9 @@ it: Quale versione di CamillaDSP serve?; CamillaDSP 5 funziona; CamillaDSP non p
 en: Which CamillaDSP version do I need?; does CamillaDSP 5 work; CamillaDSP does not start
 de: Welche CamillaDSP-Version brauche ich?; geht CamillaDSP 5; CamillaDSP startet nicht
 > Prima volta su Windows: VB-CABLE
-it: Come installo VB-CABLE?; che cos'è VB-CABLE; manca la scheda virtuale; devo riavviare il PC dopo l'installazione
-en: How do I install VB-CABLE?; what is VB-CABLE; the virtual card is missing; do I have to restart the PC after installing
-de: Wie installiere ich VB-CABLE?; was ist VB-CABLE; die virtuelle Soundkarte fehlt; muss ich den PC nach der Installation neu starten
+it: Come installo VB-CABLE?; che cos'è VB-CABLE; manca la scheda virtuale; VB-CABLE non funziona; devo riavviare il PC dopo l'installazione
+en: How do I install VB-CABLE?; what is VB-CABLE; the virtual card is missing; VB-CABLE does not work; do I have to restart the PC after installing
+de: Wie installiere ich VB-CABLE?; was ist VB-CABLE; die virtuelle Soundkarte fehlt; VB-CABLE funktioniert nicht; muss ich den PC nach der Installation neu starten
 > Windows: la scheda virtuale è VB-CABLE
 it: Come metto CABLE Input in 5.1?; dispositivo predefinito di Windows; impostare la scheda virtuale a 6 o 8 canali; arrivano solo due canali; Windows vede solo lo stereo
 en: How do I set CABLE Input to 5.1?; Windows default device; set the virtual card to 6 or 8 channels; only two channels arrive; Windows only shows stereo
@@ -77,9 +77,9 @@ it: A cosa serve ASIO diretto?; la mia scheda in Windows ha tante uscite stereo;
 en: What is Direct ASIO for?; my card shows many stereo outputs in Windows; asio without a windows output
 de: Wozu dient ASIO direkt?; meine Karte zeigt viele Stereo-Ausgänge in Windows; asio ohne windows ausgang
 > Ordine delle uscite
-it: Quale cassa va su quale uscita?; una cassa non suona; ordine dei canali; mappa delle uscite; i surround escono dalla cassa sbagliata; il subwoofer non suona; dal sub non esce niente
-en: Which speaker goes to which output?; one speaker does not play; channel order; output map; surrounds play from the wrong speaker; the subwoofer does not play; nothing comes out of the sub
-de: Welcher Lautsprecher gehört an welchen Ausgang?; ein Lautsprecher spielt nicht; Reihenfolge der Kanäle; Ausgangsbelegung; Surround kommt aus dem falschen Lautsprecher; der Subwoofer spielt nicht; aus dem Sub kommt nichts
+it: Quale cassa va su quale uscita?; una cassa non suona; ordine dei canali; mappa delle uscite; i surround escono dalla cassa sbagliata; il subwoofer non suona; dal sub non esce niente; il subwoofer non funziona
+en: Which speaker goes to which output?; one speaker does not play; channel order; output map; surrounds play from the wrong speaker; the subwoofer does not play; nothing comes out of the sub; no sound from the subwoofer
+de: Welcher Lautsprecher gehört an welchen Ausgang?; ein Lautsprecher spielt nicht; Reihenfolge der Kanäle; Ausgangsbelegung; Surround kommt aus dem falschen Lautsprecher; der Subwoofer spielt nicht; aus dem Sub kommt nichts; der Subwoofer funktioniert nicht
 > Regola d'oro
 it: Devo spegnere la correzione dell'amplificatore?; tenere Audyssey acceso insieme a RoomCurve; equalizzatore dell'ampli; togliere Audyssey dall'amplificatore
 en: Do I have to turn off the amplifier's correction?; keep Audyssey on together with RoomCurve; equalizer of the receiver; remove Audyssey from the receiver
@@ -93,9 +93,9 @@ it: Dove sono finiti Semplice ed Esperto?; non trovo la modalità Esperto; passa
 en: Where did Simple and Expert go?; I cannot find Expert mode; switch to Expert; back to Simple; which interface should I choose
 de: Wo sind Einfach und Experte geblieben?; ich finde den Expertenmodus nicht; zu Experte wechseln; zurück zu Einfach; welche Oberfläche soll ich wählen
 > Menu in alto
-it: Dove sono le pagine?; dove trovo l'analizzatore e le opzioni; menu File e Configura; scorciatoie da tastiera; non trovo la pagina DSP; se chiudo la finestra la correzione resta
-en: Where are the pages?; where are the analyser and the options; File and Set up menus; keyboard shortcuts; I cannot find the DSP page; does the correction stay on if I close the window
-de: Wo sind die Seiten?; wo sind Analysator und Optionen; Menüs Datei und Einrichten; Tastenkürzel; ich finde die DSP-Seite nicht; bleibt die Korrektur an, wenn ich das Fenster schließe
+it: Dove sono le pagine?; dove trovo l'analizzatore e le opzioni; menu File e Configura; scorciatoie da tastiera; non trovo la pagina DSP; se chiudo la finestra la correzione resta; colori di sfondo delle pagine; perché ogni pagina ha un colore; cosa vuol dire il colore; riga Dopo aver salvato
+en: Where are the pages?; where are the analyser and the options; File and Set up menus; keyboard shortcuts; I cannot find the DSP page; does the correction stay on if I close the window; background colours of the pages; why does each page have a colour; what does the colour mean; After saving row
+de: Wo sind die Seiten?; wo sind Analysator und Optionen; Menüs Datei und Einrichten; Tastenkürzel; ich finde die DSP-Seite nicht; bleibt die Korrektur an, wenn ich das Fenster schließe; Hintergrundfarben der Seiten; warum hat jede Seite eine Farbe; was bedeutet die Farbe; Zeile Nach dem Speichern
 > RoomCurve propone la scheda collegata
 it: Come scelgo la scheda delle casse?; dire quante casse ho; cambiare impianto da 2.0 a 5.1; la mia scheda o il mio DAC non è nell'elenco
 en: How do I choose the speakers' sound card?; tell it how many speakers I have; change the system from 2.0 to 5.1; my card or DAC is not in the list
@@ -105,9 +105,9 @@ it: Devo inserire le misure della stanza?; dimensioni della stanza obbligatorie
 en: Do I have to enter the room size?; are the room dimensions required
 de: Muss ich die Raummaße eingeben?; sind die Maße des Raums Pflicht
 > Schede con due ingressi
-it: Il microfono non si sente nella scheda con due ingressi; la barra del microfono non si muove; il microfono è collegato alla Scarlett; ingresso 1 o 2; il microfono non funziona
-en: The microphone is not heard on a card with two inputs; the microphone bar does not move; microphone connected to a Scarlett; input 1 or 2; the microphone does not work
-de: Das Mikrofon wird an einer Karte mit zwei Eingängen nicht gehört; der Mikrofonbalken bewegt sich nicht; Mikrofon an der Scarlett; Eingang 1 oder 2; das Mikrofon funktioniert nicht
+it: Il microfono non si sente nella scheda con due ingressi; la barra del microfono non si muove; il microfono è collegato alla Scarlett; ingresso 1 o 2
+en: The microphone is not heard on a card with two inputs; the microphone bar does not move; microphone connected to a Scarlett; input 1 or 2
+de: Das Mikrofon wird an einer Karte mit zwei Eingängen nicht gehört; der Mikrofonbalken bewegt sich nicht; Mikrofon an der Scarlett; Eingang 1 oder 2
 > Non hai il microfono?
 it: Posso usarlo senza microfono?; non ho il microfono; calibrare dalle misure della stanza; nessun microfono; senza microfono
 en: Can I use it without a microphone?; I have no microphone; calibrate from the room size; no microphone; without a microphone
@@ -121,9 +121,9 @@ it: Come regolo il livello di ogni subwoofer?; abbassare solo il secondo sub; li
 en: How do I set the level of each subwoofer?; lower only the second sub; level of sub 2
 de: Wie stelle ich den Pegel jedes Subwoofers ein?; nur den zweiten Sub absenken; Pegel von Sub 2
 > Scegli dove ti siedi
-it: Dove metto il microfono?; a che altezza va il microfono; divano o poltrona; posso tenere il microfono in mano; serve un'asta; altezza dell'asta o del treppiede
-en: Where do I put the microphone?; how high should the microphone be; sofa or armchair; can I hold the microphone in my hand; do I need a stand; height of the stand or tripod
-de: Wohin stelle ich das Mikrofon?; auf welcher Höhe muss das Mikrofon sein; Sofa oder Sessel; darf ich das Mikrofon in der Hand halten; brauche ich ein Stativ; Höhe des Stativs
+it: Dove metto il microfono?; dove va il microfono; dove metto microfono; posizione del microfono; a che altezza va il microfono; divano o poltrona; posso tenere il microfono in mano; serve un'asta; altezza dell'asta o del treppiede
+en: Where do I put the microphone?; where to put microphone; where does the microphone go; position of the microphone; how high should the microphone be; sofa or armchair; can I hold the microphone in my hand; do I need a stand; height of the stand or tripod
+de: Wohin stelle ich das Mikrofon?; wohin mit dem Mikrofon; Position des Mikrofons; auf welcher Höhe muss das Mikrofon sein; Sofa oder Sessel; darf ich das Mikrofon in der Hand halten; brauche ich ein Stativ; Höhe des Stativs
 > Metti il microfono sul punto giallo
 it: Come misuro un punto?; rifare o cancellare un punto; sweep o rumore rosa; quanto dura la misura; ho spostato il divano o le casse: devo rimisurare
 en: How do I measure a point?; redo or delete a point; sweep or pink noise; how long does a measurement take; I moved the sofa or the speakers: do I measure again
@@ -185,9 +185,9 @@ it: Le vecchie calibrazioni cambiano suono?; calibrazione fatta con una versione
 en: Do old calibrations sound different?; calibration made with an older version; do my saved calibrations sound the same
 de: Klingen alte Kalibrierungen anders?; Kalibrierung mit einer älteren Version; klingen meine gespeicherten Kalibrierungen gleich
 > Esportare e importare
-it: Come esporto i filtri per altri programmi?; esportare per Equalizer APO; file FIR in wav; miniDSP o Roon
-en: How do I export the filters for other programs?; export for Equalizer APO; FIR wav files; miniDSP or Roon
-de: Wie exportiere ich die Filter für andere Programme?; für Equalizer APO exportieren; FIR als WAV; miniDSP oder Roon
+it: Come esporto i filtri per altri programmi?; esportare per Equalizer APO; file FIR in wav; miniDSP o Roon; dove esporto; esportare i banchi; importare un banco; esportare le impostazioni
+en: How do I export the filters for other programs?; export for Equalizer APO; FIR wav files; miniDSP or Roon; where do I export; export the banks; import a bank; export the settings
+de: Wie exportiere ich die Filter für andere Programme?; für Equalizer APO exportieren; FIR als WAV; miniDSP oder Roon; wo exportiere ich; Speicherplätze exportieren; einen Platz importieren; Einstellungen exportieren
 > Misura di verifica
 it: Come controllo se la correzione funziona davvero?; rimisurare con la correzione accesa; verifica con il microfono; come so se ha funzionato
 en: How do I check that the correction really works?; measure again with the correction on; verify with the microphone; how do I know it worked
@@ -209,9 +209,9 @@ it: Come installo RoomCurve OS sulla scheda SD?; scrivere l'immagine; chiavetta 
 en: How do I install RoomCurve OS on the SD card?; write the image; boot stick
 de: Wie installiere ich RoomCurve OS auf der SD-Karte?; Image schreiben; Startstick
 > Gestione dei bassi: bassi dei diffusori
-it: Come mando i bassi al subwoofer?; frequenza di incrocio; livello LFE; crossover del sub; i bassi sono troppo bassi; a che frequenza tagliare il sub
-en: How do I send the bass to the subwoofer?; crossover frequency; LFE level; sub crossover; the bass is too weak; at which frequency to cut the sub
-de: Wie leite ich den Bass zum Subwoofer?; Trennfrequenz; LFE-Pegel; Übergang zum Sub; der Bass ist zu schwach; bei welcher Frequenz den Sub trennen
+it: Come mando i bassi al subwoofer?; frequenza di incrocio; livello LFE; crossover del sub; a che frequenza tagliare il sub
+en: How do I send the bass to the subwoofer?; crossover frequency; LFE level; sub crossover; at which frequency to cut the sub
+de: Wie leite ich den Bass zum Subwoofer?; Trennfrequenz; LFE-Pegel; Übergang zum Sub; bei welcher Frequenz den Sub trennen
 > Bassi coordinati
 it: I bassi rimbombano: cosa posso fare?; bassi diversi da un posto all'altro; che cosa sono i bassi coordinati; troppo rimbombo; la stanza rimbomba
 en: The bass booms: what can I do?; bass differs from seat to seat; what is coordinated bass; too boomy; the room is boomy
@@ -221,9 +221,9 @@ it: Come collego due subwoofer?; ho più di un sub; usare due sub
 en: How do I connect two subwoofers?; I have more than one sub; use two subs
 de: Wie schließe ich zwei Subwoofer an?; ich habe mehr als einen Sub; zwei Subs nutzen
 > Dalla 3.21.0 una calibrazione nuova alza
-it: Come sblocco l'aumento fino a 12 dB?; alzare di più i buchi; aumento massimo; quanto alza i bassi la correzione
-en: How do I unlock the boost up to 12 dB?; fill the dips more; maximum boost; how much does the correction raise the bass
-de: Wie schalte ich die Anhebung bis 12 dB frei?; Löcher stärker auffüllen; maximale Anhebung; wie viel hebt die Korrektur den Bass an
+it: Come sblocco l'aumento fino a 12 dB?; alzare di più i buchi; aumento massimo; quanto alza i bassi la correzione; 6, 9 o 12 dB: quale scelgo; avviso sopra i 6 dB; perché compare l'avviso; aumento oltre 6 dB; limite di 12 dB
+en: How do I unlock the boost up to 12 dB?; fill the dips more; maximum boost; how much does the correction raise the bass; 6, 9 or 12 dB: which one; warning above 6 dB; why does the warning appear; boost above 6 dB; 12 dB limit
+de: Wie schalte ich die Anhebung bis 12 dB frei?; Löcher stärker auffüllen; maximale Anhebung; wie viel hebt die Korrektur den Bass an; 6, 9 oder 12 dB: was wähle ich; Hinweis über 6 dB; warum erscheint der Hinweis; Anhebung über 6 dB; Grenze 12 dB
 > Quando ha senso: 6 dB chiedono
 it: Il suono distorce: cosa faccio?; sento colpi secchi o fruscii; le casse gracchiano
 en: The sound distorts: what do I do?; I hear pops or rustling; the speakers crackle
@@ -285,9 +285,9 @@ it: Come lo faccio partire con Windows?; non voglio che parta da solo con Window
 en: How do I start it with Windows?; I do not want it to start with Windows; start automatically with the PC; it opens by itself when the PC starts
 de: Wie starte ich es mit Windows?; es soll nicht mit Windows starten; automatisch mit dem PC starten; es öffnet sich beim Einschalten des PCs
 > Volume massimo di sicurezza
-it: Come metto un volume massimo?; limite di volume; stesso volume tra prima e dopo; non superare un certo volume; i film si sentono troppo piano; quanto posso alzare il volume
-en: How do I set a maximum volume?; volume limit; same volume before and after; never go above a volume; films are too quiet; how far can I turn up the volume
-de: Wie stelle ich eine maximale Lautstärke ein?; Lautstärkegrenze; gleiche Lautstärke vorher und nachher; nie lauter als ein Wert; Filme sind zu leise; wie weit kann ich lauter stellen
+it: Come metto un volume massimo?; limite di volume; stesso volume tra prima e dopo; non superare un certo volume; i film si sentono troppo piano; quanto posso alzare il volume; banchi con lo stesso volume a 0 dB; pareggiare i banchi; due banchi suonano diversi a volume pieno
+en: How do I set a maximum volume?; volume limit; same volume before and after; never go above a volume; films are too quiet; how far can I turn up the volume; banks at the same volume at 0 dB; match the banks; two banks differ at full volume
+de: Wie stelle ich eine maximale Lautstärke ein?; Lautstärkegrenze; gleiche Lautstärke vorher und nachher; nie lauter als ein Wert; Filme sind zu leise; wie weit kann ich lauter stellen; Plätze bei 0 dB gleich laut; Plätze angleichen; zwei Plätze klingen bei voller Lautstärke verschieden
 > Tasti rapidi
 it: Quali sono i tasti rapidi?; comandi da tastiera; tasto per il muto
 en: What are the keyboard shortcuts?; keyboard commands; mute key
@@ -333,13 +333,13 @@ it: Come lo installo su Windows?; scaricare per Windows; quale Windows serve
 en: How do I install it on Windows?; download for Windows; which Windows is needed
 de: Wie installiere ich es unter Windows?; für Windows herunterladen; welches Windows ist nötig
 > Segnalare un problema dall'Aiuto
-it: Come segnalo un problema?; aprire un ticket; a chi segnalo un problema; ho trovato un errore nel programma; mandare un messaggio vocale; scrivere agli sviluppatori; come allego il messaggio vocale al ticket; il ticket vocale come lo allego; dove metto il file audio
-en: How do I report a problem?; open a ticket; where do I report a problem; I found a bug; send a voice message; contact the developers; how do I attach the voice message to the ticket; where do I put the audio file
-de: Wie melde ich ein Problem?; ein Ticket öffnen; wo melde ich ein Problem; ich habe einen Fehler gefunden; Sprachnachricht schicken; die Entwickler kontaktieren; wie hänge ich die Sprachnachricht an das Ticket
+it: Come segnalo un problema?; aprire un ticket; a chi segnalo un problema; ho trovato un errore nel programma; mandare un messaggio vocale; scrivere agli sviluppatori; come allego il messaggio vocale al ticket; il ticket vocale come lo allego; dove metto il file audio; GitHub; aprire una segnalazione su GitHub
+en: How do I report a problem?; open a ticket; where do I report a problem; I found a bug; send a voice message; contact the developers; how do I attach the voice message to the ticket; where do I put the audio file; GitHub; open a report on GitHub
+de: Wie melde ich ein Problem?; ein Ticket öffnen; wo melde ich ein Problem; ich habe einen Fehler gefunden; Sprachnachricht schicken; die Entwickler kontaktieren; wie hänge ich die Sprachnachricht an das Ticket; GitHub; Meldung auf GitHub öffnen
 > Banchi di memoria
-it: Come uso i banchi di memoria?; cambiare banco; che cos'è lo scarto dalla curva; dove vedo le calibrazioni salvate; cruscotto
-en: How do I use the memory banks?; change bank; what is the distance from the curve; where do I see the saved calibrations; dashboard
-de: Wie benutze ich die Speicherplätze?; Platz wechseln; was ist die Abweichung von der Kurve; wo sehe ich die gespeicherten Kalibrierungen; Übersicht
+it: Come uso i banchi di memoria?; cambiare banco; che cos'è lo scarto dalla curva; dove vedo le calibrazioni salvate; cruscotto; dove sono i banchi; non trovo i banchi; quattro banchi
+en: How do I use the memory banks?; change bank; what is the distance from the curve; where do I see the saved calibrations; dashboard; where are the banks; I cannot find the banks; four banks
+de: Wie benutze ich die Speicherplätze?; Platz wechseln; was ist die Abweichung von der Kurve; wo sehe ich die gespeicherten Kalibrierungen; Übersicht; wo sind die Speicherplätze; ich finde die Plätze nicht; vier Plätze
 > Ingresso e uscita
 it: Come leggo il grafico di ingresso e uscita?; confrontare due calibrazioni sul grafico; quanto alza e quanto abbassa la correzione
 en: How do I read the input and output graph?; compare two calibrations on the graph; how much does the correction raise and lower
@@ -349,26 +349,50 @@ it: Come regolo spazialità, bassi e voce?; regolazioni StanzaEQ; allargare la s
 en: How do I adjust width, bass and voice?; StanzaEQ settings; widen the sound stage; clearer voice; centre the voice
 de: Wie stelle ich Räumlichkeit, Bass und Stimme ein?; StanzaEQ-Einstellungen; Klangbühne breiter machen; klarere Stimme; Stimme zentrieren
 > Bassi: da dove correggere
-it: La correzione non alza i bassi: cosa faccio?; bassi deboli dopo la calibrazione; non sento differenza nei bassi; la cassa arriva più in basso
-en: The correction does not raise the bass: what do I do?; weak bass after the calibration; I hear no difference in the bass; the speaker goes lower
-de: Die Korrektur hebt den Bass nicht an: Was tue ich?; schwacher Bass nach der Kalibrierung; ich höre keinen Unterschied im Bass; der Lautsprecher reicht tiefer
+it: La correzione non alza i bassi: cosa faccio?; bassi leggeri dopo la calibrazione; non sento differenza nei bassi; la cassa arriva più in basso; Automatico alza poco; in automatico alza solo 2 dB; cosa vuol dire Da 40 Hz; quando scelgo Da 40 Hz; da 60, 40 o 30 Hz
+en: The correction does not raise the bass: what do I do?; light bass after the calibration; I hear no difference in the bass; the speaker goes lower; Automatic boosts little; on automatic it boosts only 2 dB; what does From 40 Hz mean; when do I choose From 40 Hz; from 60, 40 or 30 Hz
+de: Die Korrektur hebt den Bass nicht an: Was tue ich?; dünner Bass nach der Kalibrierung; ich höre keinen Unterschied im Bass; der Lautsprecher reicht tiefer; Automatisch hebt wenig an; automatisch nur 2 dB Anhebung; was bedeutet Ab 40 Hz; wann wähle ich Ab 40 Hz; ab 60, 40 oder 30 Hz
 > Due segnali di misura
 it: Sweep o rumore rosa: quale scelgo?; dove è lo sweep; quale misura è più precisa; perché le casse suonano tutte insieme; suono di misura
 en: Sweep or pink noise: which one?; where is the sweep; which measurement is more accurate; why do the speakers all play together; measuring sound
 de: Sweep oder rosa Rauschen: was wähle ich?; wo ist der Sweep; welche Messung ist genauer; warum spielen alle Lautsprecher gleichzeitig; Messton
 > Corregge poco ★
-it: Corregge poco: cosa faccio?; ho messo 6 dB ma non alza; ho scelto 12 dB ma alza poco; perché alza meno del numero scelto; la correzione è troppo poca; non alza i bassi; vorrei che correggesse di più; corregge troppo poco; aumento massimo 6 dB ma alza 2; rimbombo a 40 Hz e buco a 60; non riempie il buco nei bassi
-en: It corrects too little: what do I do?; I set 6 dB but it does not boost; I chose 12 dB but it boosts little; why does it boost less than the number I chose; the correction is too small; it does not raise the bass; I would like it to correct more; boom at 40 Hz and dip at 60; it does not fill the dip in the bass
-de: Es korrigiert zu wenig: Was tun?; ich habe 6 dB eingestellt, aber es hebt nicht an; ich habe 12 dB gewählt, aber es hebt wenig an; warum hebt es weniger an als gewählt; die Korrektur ist zu klein; es hebt den Bass nicht an; es soll mehr korrigieren; Dröhnen bei 40 Hz und Loch bei 60
+it: Corregge poco: cosa faccio?; ho messo 6 dB ma non alza; ho scelto 12 dB ma alza poco; perché alza meno del numero scelto; la correzione è troppo poca; la correzione è debole; non alza i bassi; vorrei che correggesse di più; corregge troppo poco; aumento massimo 6 dB ma alza 2; rimbombo a 40 Hz e buco a 60; non riempie il buco nei bassi; il mio banco vecchio è a 9 dB; banco della 3.21.0 a 9 dB; 9 dB nei banchi vecchi
+en: It corrects too little: what do I do?; I set 6 dB but it does not boost; I chose 12 dB but it boosts little; why does it boost less than the number I chose; the correction is too small; the correction is too weak; it does not raise the bass; I would like it to correct more; boom at 40 Hz and dip at 60; it does not fill the dip in the bass; my old bank is at 9 dB; 3.21.0 bank at 9 dB; 9 dB in old banks
+de: Es korrigiert zu wenig: Was tun?; ich habe 6 dB eingestellt, aber es hebt nicht an; ich habe 12 dB gewählt, aber es hebt wenig an; warum hebt es weniger an als gewählt; die Korrektur ist zu klein; die Korrektur ist zu schwach; es hebt den Bass nicht an; es soll mehr korrigieren; Dröhnen bei 40 Hz und Loch bei 60; mein alter Platz steht auf 9 dB; Platz aus 3.21.0 mit 9 dB; 9 dB in alten Plätzen
 > Si sente poco ★
-it: Si sente poco: come alzo?; il suono è basso; si sente piano; con la correzione si sente meno forte; il volume è troppo basso anche al massimo; perché il volume massimo è sceso; suona piano
-en: The sound is too quiet: how do I raise it?; too quiet; I can hardly hear it; the volume is too low even at maximum; with the correction it is less loud; why did the maximum volume drop; it plays quietly
-de: Es ist zu leise: Wie mache ich es lauter?; die Lautstärke ist auch am Maximum zu niedrig; mit Korrektur ist es leiser; warum ist die maximale Lautstärke gesunken; es spielt leise
+it: Si sente poco: come alzo?; il suono è basso; si sente piano; con la correzione si sente meno forte; il volume è troppo basso anche al massimo; suona piano
+en: The sound is too quiet: how do I raise it?; too quiet; I can hardly hear it; the volume is too low even at maximum; with the correction it is less loud; it plays quietly
+de: Es ist zu leise: Wie mache ich es lauter?; die Lautstärke ist auch am Maximum zu niedrig; mit Korrektur ist es leiser; es spielt leise
 > Hai misurato con la 3.21.0 e la scheda a 96
-it: Devo rifare le misure a 96 kHz o 192 kHz?; ho misurato a 96 kHz; ho misurato a 192 kHz con la 3.21.0
-en: Do I have to redo measurements made at 96 or 192 kHz?; I measured at 96 kHz; I measured at 192 kHz with 3.21.0
-de: Muss ich Messungen mit 96 oder 192 kHz wiederholen?; ich habe mit 96 kHz gemessen; ich habe mit 3.21.0 bei 192 kHz gemessen
+it: Devo rifare le misure a 96 kHz o 192 kHz?; ho misurato a 96 kHz; ho misurato a 192 kHz con la 3.21.0; rifare la misura a 96 kHz; la misura a 96 kHz è sbagliata
+en: Do I have to redo measurements made at 96 or 192 kHz?; I measured at 96 kHz; I measured at 192 kHz with 3.21.0; redo the measurement at 96 kHz; the 96 kHz measurement is wrong
+de: Muss ich Messungen mit 96 oder 192 kHz wiederholen?; ich habe mit 96 kHz gemessen; ich habe mit 3.21.0 bei 192 kHz gemessen; Messung mit 96 kHz neu machen; die Messung mit 96 kHz ist falsch
 > Linux, l'audio si ferma subito
-it: Su Linux CamillaDSP si ferma subito: perché?; Message channel error; receiving on an empty and disconnected channel; Loopback non funziona su Ubuntu; ALSA Loopback o PipeWire quale scelgo; EasyEffects e RoomCurve insieme
-en: On Linux CamillaDSP stops at once: why?; Message channel error on Linux; Loopback does not work on Ubuntu; ALSA Loopback or PipeWire, which do I choose; EasyEffects and RoomCurve together
-de: Unter Linux stoppt CamillaDSP sofort: Warum?; Message channel error unter Linux; Loopback funktioniert unter Ubuntu nicht; ALSA Loopback oder PipeWire, was wähle ich; EasyEffects und RoomCurve zusammen
+it: Su Linux CamillaDSP si ferma subito: perché?; Message channel error; receiving on an empty and disconnected channel; Loopback non funziona su Ubuntu; ALSA Loopback o PipeWire quale scelgo; EasyEffects e RoomCurve insieme; PipeWire; Loopback; PulseAudio
+en: On Linux CamillaDSP stops at once: why?; Message channel error on Linux; Loopback does not work on Ubuntu; ALSA Loopback or PipeWire, which do I choose; EasyEffects and RoomCurve together; PipeWire; Loopback; PulseAudio
+de: Unter Linux stoppt CamillaDSP sofort: Warum?; Message channel error unter Linux; Loopback funktioniert unter Ubuntu nicht; ALSA Loopback oder PipeWire, was wähle ich; EasyEffects und RoomCurve zusammen; PipeWire; Loopback; PulseAudio
+> Il microfono non va ★
+it: Il microfono non va: cosa controllo?; il microfono non funziona; il microfono non si sente; il microfono non è nell'elenco; il microfono USB non è riconosciuto; non rileva il microfono
+en: The microphone does not work: what do I check?; the microphone is not working; the microphone is not heard; the microphone is not in the list; the USB microphone is not recognised; it does not detect the microphone
+de: Das Mikrofon geht nicht: Was prüfe ich?; das Mikrofon funktioniert nicht; das Mikrofon wird nicht gehört; das Mikrofon steht nicht in der Liste; das USB-Mikrofon wird nicht erkannt
+> Bassi deboli ★
+it: Bassi deboli: cosa faccio?; i bassi sono deboli; pochi bassi; mancano i bassi; si sentono poco i bassi; il subwoofer si sente poco
+en: Weak bass: what do I do?; the bass is weak; not enough bass; the bass is missing; the subwoofer is too quiet
+de: Schwacher Bass: Was tun?; der Bass ist schwach; zu wenig Bass; der Bass fehlt; der Subwoofer ist zu leise
+> Il sub sembra in ritardo
+it: Il sub è in ritardo: cosa faccio?; il subwoofer arriva tardi; ritardo del subwoofer; il sub non è insieme alle casse; bassi in ritardo
+en: The sub is late: what do I do?; the subwoofer arrives late; subwoofer delay; the sub is not together with the speakers; late bass
+de: Der Sub kommt zu spät: Was tun?; der Subwoofer kommt zu spät; Verzögerung des Subwoofers; der Sub ist nicht mit den Lautsprechern zusammen; später Bass
+> Il volume si abbassa
+it: Il volume si abbassa da solo: perché?; il volume scende con la correzione; il volume cala; il volume cambia da solo
+en: The volume drops by itself: why?; the volume goes down with the correction; the volume gets lower; the volume changes by itself
+de: Die Lautstärke sinkt von selbst: Warum?; die Lautstärke sinkt mit der Korrektur; es wird von selbst leiser; die Lautstärke ändert sich von selbst
+> Il riquadro del volume non compare
+it: Il riquadro del volume non compare: cosa faccio?; non vedo il volume sullo schermo; finestrella del volume; mostrare il volume sullo schermo
+en: The volume box does not appear: what do I do?; I do not see the volume on screen; volume popup; show the volume on screen
+de: Das Lautstärkefeld erscheint nicht: Was tun?; ich sehe die Lautstärke nicht auf dem Bildschirm; Lautstärkefenster; Lautstärke auf dem Bildschirm zeigen
+> Dove sono le funzioni ★
+it: Dove trovo le funzioni spostate?; nuovi posti delle funzioni; dov'è la prova delle casse; dov'è il flusso del segnale; non trovo più una funzione; dov'è finita la prova canali
+en: Where are the functions that moved?; new places of the functions; where is the speaker test; where is the signal flow; I cannot find a function any more; where did the channel test go
+de: Wo sind die verschobenen Funktionen?; neue Plätze der Funktionen; wo ist der Lautsprechertest; wo ist der Signalfluss; ich finde eine Funktion nicht mehr; wo ist der Kanaltest
