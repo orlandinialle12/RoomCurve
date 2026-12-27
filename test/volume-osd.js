@@ -10,11 +10,32 @@ const owner = Object.assign(new EventEmitter(), {
   isDestroyed: () => false, isLoadingMainFrame: () => false,
   send: (...args) => messages.push(args)
 });
-let busy, visible = false;
+let busy, visible = false, current, stall;
+const timers = new Map();
+function expire(ms) {
+  assert.equal(timers.size, 1);
+  const [[callback, delay]] = timers;
+  assert.equal(delay, ms);
+  timers.delete(callback);
+  callback();
+}
 class BrowserWindow {
   constructor(options) {
     assert.equal(options.focusable, false);
-    this.webContents = { executeJavaScript: async code => paints.push(code) };
+    current = this;
+    this.webContents = new EventEmitter();
+    this.webContents.executeJavaScript = async code => {
+      paints.push(code);
+      if (stall) await stall;
+    };
+    this.webContents.invalidate = () => {};
+  }
+  isVisible() { return visible; }
+  hide() { visible = false; }
+  moveTop() { assert(visible); }
+  setAlwaysOnTop(on, level) {
+    assert(on);
+    assert.equal(level, 'screen-saver');
   }
   setIgnoreMouseEvents(value) { assert(value); }
   async loadFile() {}
@@ -32,7 +53,9 @@ const electron = {
   }
 };
 const file = path.resolve(__dirname, '../app/volume-osd.js');
-const ctx = { module: {}, __dirname: path.dirname(file), setTimeout, clearTimeout,
+const ctx = { module: {}, __dirname: path.dirname(file), process: { platform: 'win32' },
+  setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+  clearTimeout(fn) { timers.delete(fn); },
   require: id => id === 'electron' ? electron : require(id) };
 vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx);
 ctx.module.exports({ webContents: owner }, assert.fail);
@@ -69,7 +92,38 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   await flush();
   assert.deepEqual(paints, ['paint(-25,true,0)']);
   assert(visible);
+  const first = current;
+  expire(3050);
+  assert(first.isDestroyed(), 'discard the old transparent window after fade-out');
+  for (let i = 1; i <= 50; i++) emit('volume-osd', -i, false, 0);
+  await flush();
+  assert.notEqual(current, first);
+  assert(visible);
+  assert.deepEqual(paints.slice(1), ['paint(-50,false,0)']);
+  const second = current;
+  emit('volume-osd', -51, false, 0);
+  await flush();
+  assert.equal(current, second, 'reuse within a burst');
+  second.webContents.emit('render-process-gone');
+  assert(second.isDestroyed());
+  assert.equal(timers.size, 0);
+  let release;
+  stall = new Promise(resolve => { release = resolve; });
+  emit('volume-osd', -30, true, 0);
+  await flush();
+  const stalled = current;
+  expire(4000);
+  assert(stalled.isDestroyed());
+  stall = null;
+  emit('volume-osd', -31, true, 0);
+  await flush();
+  release();
+  await flush();
+  assert(visible);
+  assert.equal(paints.at(-1), 'paint(-31,true,0)');
+  assert.equal(keys.size, 3);
   emit('volume-keys', false);
+  assert.equal(timers.size, 0);
   assert(!visible);
   assert.equal(keys.size, 0);
   emit('volume-keys', true);

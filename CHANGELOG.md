@@ -3,6 +3,30 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.22.1 — 2026-12-27
+
+**Italiano**
+
+- **Banchi pareggiati davvero anche a volume pieno** (trovato e corretto da **Stefano Barucchi**): se un banco aveva un ritocco di livello in più, vicino al volume massimo il ritocco si perdeva e i banchi restavano diversi anche di 2–3 dB. Ora la differenza resta quella misurata a ogni volume. Con il pareggio acceso e un ritocco in più il volume massimo scende di quanto serve; a volume basso non cambia niente.
+- **Il pareggio si aggiorna subito**: accendendolo, spegnendolo o cambiando i ritocchi il volume si ricalcola senza cambiare banco. Rifacendo il pareggio a volume pieno i ritocchi non crescono più a ogni giro (Stefano Barucchi).
+- **Misure**: contano solo i filtri del banco in uso. Prima, a volume alto, un altro banco salvato poteva abbassare il segnale di prova, in un caso calcolato di 8 dB (Stefano Barucchi).
+- **«9 dB» si sblocca davvero anche nei banchi della 3.21.0**: quei banchi mostravano 9 dB già scelto, ma correggevano meno, e premerlo non faceva niente. Ora «9 dB» risulta scelto solo se è sbloccato: premendolo compare l'avviso, la prima volta, e poi vale. Chi non tocca niente tiene il suono di prima (Stefano Barucchi).
+- **Progetti salvati con più di 6 dB**: aprendoli compare l'avviso. Con «Torna indietro» il massimo torna a 6 dB, con «Ho capito, continua» resta il valore del progetto (Stefano Barucchi).
+- **Volume sullo schermo in Windows** (**cheekit56**): con RoomCurve ridotto vicino all'orologio il riquadro a volte non compariva, anche se il volume cambiava. Ora si ricrea ogni volta che serve. Da confermare su PC veri.
+- **Calibrazioni salvate**: filtri, livelli e ritardi restano identici a chi non tocca niente. Chi ha misurato con la 3.21.0, il rumore rosa e la scheda a 96 o 192 kHz deve ancora rifare la misura, come scritto nella 3.22.0.
+- **Provato al computer, non ancora all'ascolto**: dicci come va. Su Mac serve macOS 13 o successivo; con macOS 11 o 12 resta sulla 3.16.21.
+
+**English**
+
+- **Banks really matched at full volume too** (found and fixed by **Stefano Barucchi**): if a bank had a positive level trim, the trim was lost near the maximum volume and the banks stayed up to 2–3 dB apart. The measured difference now holds at every volume. With matching on and a positive trim, the maximum volume drops by as much as needed; at low volume nothing changes.
+- **Matching updates at once**: turning it on or off, or changing the trims, recalculates the volume without changing bank. Repeating the matching at full volume no longer makes the trims grow each time (Stefano Barucchi).
+- **Measurements**: only the filters of the bank in use count. Before, at high volume, another saved bank could lower the test signal, by 8 dB in one calculated case (Stefano Barucchi).
+- **“9 dB” now really unlocks in banks from 3.21.0 too**: those banks showed 9 dB as already chosen but corrected less, and pressing it did nothing. “9 dB” is now shown as chosen only when it is unlocked: pressing it shows the warning, the first time, and then it applies. If you touch nothing, the sound stays as it was (Stefano Barucchi).
+- **Projects saved with more than 6 dB**: opening them shows the warning. “Go back” sets the maximum to 6 dB, “I understand, continue” keeps the value of the project (Stefano Barucchi).
+- **On-screen volume in Windows** (**cheekit56**): with RoomCurve in the tray the box sometimes did not appear, even though the volume changed. It is now created again each time it is needed. To be confirmed on real PCs.
+- **Saved calibrations**: filters, levels and delays stay identical if you do not touch anything. If you measured with 3.21.0 using pink noise and a card at 96 or 192 kHz, you still need to measure again, as written in 3.22.0.
+- **Tested on the computer, not yet by listening**: tell us how it goes. Mac needs macOS 13 or later; with macOS 11 or 12 stay on 3.16.21.
+
 ## 3.22.0 — 2026-12-27
 
 **Italiano**

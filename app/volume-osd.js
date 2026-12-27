@@ -8,12 +8,18 @@ module.exports = function attachVolumeOsd(win, log) {
   const registered = [];
   let overlay, ready, timer, generation = 0, lastMute = 0;
 
-  function reset() {
+  // Discard the transparent surface after each burst. Leave key bindings intact.
+  function closeOverlay() {
     generation++;
     clearTimeout(timer);
-    for (const key of registered.splice(0)) globalShortcut.unregister(key);
-    if (overlay && !overlay.isDestroyed()) overlay.destroy();
+    const old = overlay;
     overlay = ready = null;
+    if (old && !old.isDestroyed()) old.destroy();
+  }
+
+  function reset() {
+    closeOverlay();
+    for (const key of registered.splice(0)) globalShortcut.unregister(key);
     lastMute = 0;
   }
 
@@ -59,22 +65,32 @@ module.exports = function attachVolumeOsd(win, log) {
           webPreferences: { partition: 'riquadro-volume', sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false }
         });
         overlay.setIgnoreMouseEvents(true);
+        if (process.platform === 'win32') overlay.setAlwaysOnTop(true, 'screen-saver');
+        const created = overlay;
+        created.webContents.once('render-process-gone', () => {
+          if (created === overlay) closeOverlay();
+        });
         ready = overlay.loadFile(path.join(__dirname, 'volume-osd.html'));
       }
+      // A stalled load or paint must not leave an invisible window around forever.
+      timer = setTimeout(() => { if (id === generation) closeOverlay(); }, 4000);
       await ready;
       if (id !== generation || overlay.isDestroyed()) return;
       const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
       overlay.setPosition(Math.round(area.x + (area.width - 384) / 2), area.y + area.height - 144);
+      if (!overlay.isVisible()) {
+        overlay.showInactive();
+        if (process.platform === 'win32') overlay.moveTop();
+      }
       await overlay.webContents.executeJavaScript(`paint(${db},${muted},${cap})`);
       if (id !== generation || overlay.isDestroyed()) return;
-      overlay.showInactive();
-      timer = setTimeout(() => {
-        if (id === generation && !overlay.isDestroyed()) overlay.hide();
-      }, 3050);
+      overlay.webContents.invalidate();
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (id === generation) closeOverlay(); }, 3050);
     } catch (err) {
       if (id !== generation) return;
       log('[volume] ' + err.message);
-      if (overlay && !overlay.isDestroyed()) overlay.destroy();
+      closeOverlay();
     }
   }
 
