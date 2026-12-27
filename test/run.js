@@ -13,6 +13,7 @@ require('./loudness-ab.js');
 require('./art-matrix.js');
 require('./xover-opt.js');
 require('./xover-budget.js');
+require('./xover-details.js');
 require('./xover-worker.js');
 require('./headroom.js');
 require('./macros.js');

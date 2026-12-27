@@ -34,24 +34,36 @@ const RCResponse=(()=>{
     const avg=a=>a.reduce((v,x,i)=>v+x*wt[i],0)/sum;
     const channels=plan.groups.flatMap(g=>keys[g].filter(k=>R.ch[k]).map(k=>({g,k,errors:[],spread:[],cancel:[]})));
     if(!channels.length||!cfg.Ch[3].Gain)throw Error('Missing subwoofer or speaker');
-    // Redirected bass sent to each sub: equal, uncorrelated main channels, mean power over 25-250 Hz.
-    // A digital estimate only. Not SPL, cone travel or compression, and without the film LFE channel.
-    const drive=[0,...cfg.Sup.filter(s=>s.Ch>=8).map(()=>0)];
-    let bins=0;
+    // Independent digital output load, not acoustic output or headroom. Use
+    // equal-power, uncorrelated main inputs after channel mapping (no discrete
+    // LFE). The engine sums LR4 lowpasses BEFORE the sub gain/PEQ/FIR, then
+    // sends that corrected signal to each extra sub through its own support
+    // gain/delay/HP/FIR (including MIMO and any independent sub trim).
+    // Support sends to main speakers do not feed back into the sub signal.
+    const mains=(D.LAYOUTS[M.layout]||[]).filter(k=>k!==3);
+    const redirected=mains.filter(k=>!cfg.Ch[k].Large);
+    const extraCount=Math.max(0,Math.min(D.CH-8,Math.max(p.subs?.n||1,c.subs?.n||1)-1));
+    const load=new Map([[3,0],...Array.from({length:extraCount},(_,i)=>[8+i,null])]);
+    for(const [out,k] of cfg.SubOut){
+      if(load.has(k)&&k!==3&&Number.isInteger(out)&&out>=0&&cfg.SubOut.filter(x=>x[0]===out||x[1]===k).length===1&&cfg.Sup.some(x=>x.Ch===k&&x.Gain))load.set(k,0);
+    }
+    let loadSamples=0;
     for(let i=0;i<grid.length;i+=2){
       const f=grid[i];if(f<25||f>250)continue;
       const filter=coefs=>coefs.reduce((h,b)=>mul(h,D.biquadH(b,f,fs)),[1,0]);
       const chain=x=>mul(mul([x.Gain,0],phase(x.DelayMs,f,fs)),mul(filter(x.Peq||x.Hp||[]),taps(x.Fir,f,fs)));
       const extras=cfg.Sup.map(s=>[s.Ch,chain(s)]);
       const sub=mul(chain(cfg.Ch[3]),[cfg.BmSubGain,0]);
+      const inputPower=redirected.reduce((s,k)=>s+amp(filter(cfg.Ch[k].BmLp||cfg.BmLp))**2,0)/mains.length;
+      const subPower=inputPower*amp(sub)**2;
+      load.set(3,load.get(3)+subPower);
+      for(const [k,h] of extras)if(load.has(k)&&load.get(k)!==null)load.set(k,load.get(k)+subPower*amp(h)**2);
+      loadSamples++;
       const bass=seats.map(({ch})=>{
         let v=mul(mic(ch[3],i),phase(cfg.SubOwnDelayMs,f,fs));
         for(const [k,h] of extras)v=add(v,mul(mic(ch[k],i),h));
         return mul(v,sub);
       });
-      const power=channels.reduce((t,a)=>t+amp(filter(cfg.Ch[a.k].BmLp||cfg.BmLp))**2,0)*amp(sub)**2;
-      drive[0]+=power;bins++;
-      extras.filter(([k])=>k>=8).forEach(([,h],n)=>{drive[n+1]+=power*amp(h)**2});
       for(const a of channels){
         const x=cfg.Ch[a.k],xo=plan.values[a.g];
         if(!x.Gain||x.Large)throw Error('Muted or incompatible channel');
@@ -81,8 +93,8 @@ const RCResponse=(()=>{
     const costs=plan.groups.map(g=>mean(metrics.filter(x=>x.group===g).map(x=>x.cost)));
     const worst=Math.max(...costs),cost=(mean(costs)+worst)/2+.10*reserve;
     if(!Number.isFinite(cost))throw Error('Invalid response');
-    const load=drive.map(v=>v>0?10*Math.log10(v/bins):NaN);
-    return {plan,cost,worst,reserve,load,metrics,delay:cfg.Ch[3].DelayMs,inverted:cfg.Ch[3].Gain<0};
+    const subLoad=[...load].map(([channel,power])=>({channel,power:loadSamples&&Number.isFinite(power)&&power>0?power/loadSamples:null}));
+    return {plan,cost,worst,reserve,metrics,delay:cfg.Ch[3].DelayMs,inverted:cfg.Ch[3].Gain<0,subLoad};
   }
   return {evaluate,taps,phase,mic};
 })();
