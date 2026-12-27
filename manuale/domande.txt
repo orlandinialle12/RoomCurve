@@ -1,11 +1,11 @@
 # Domande comuni collegate al pezzo giusto del manuale. «>» = come comincia il pezzo italiano (senza grassetti); ★ = compare all'apertura.
 # In ogni riga le domande sono separate da ; e la prima è quella mostrata. I pezzi in inglese e tedesco sono gli stessi, nello stesso ordine.
 > Non sento niente ★
-it: Non sento niente: cosa controllo?; non esce nessun suono dalle casse; non si sente nulla; manca l'audio; le casse sono mute
-en: I hear nothing: what do I check?; I do not hear anything; I can't hear anything; no sound comes out of the speakers; there is no audio; speakers are silent
-de: Ich höre nichts: Was prüfe ich?; kein Ton aus den Lautsprechern; es kommt kein Ton; Lautsprecher sind stumm
+it: Non sento niente: cosa controllo?; non esce nessun suono dalle casse; non si sente nulla; manca l'audio; le casse sono mute; non va; non funziona; le casse non suonano più; nessuna cassa suona
+en: I hear nothing: what do I check?; I do not hear anything; I can't hear anything; no sound comes out of the speakers; there is no audio; speakers are silent; it does not work; not working; the speakers no longer play; no speaker plays
+de: Ich höre nichts: Was prüfe ich?; kein Ton aus den Lautsprechern; es kommt kein Ton; Lautsprecher sind stumm; geht nicht; funktioniert nicht; die Lautsprecher spielen nicht mehr; kein Lautsprecher spielt
 > Microfono USB ★
-it: Come metto il microfono e il suo file?; microfono; come collego il microfono; quale microfono collego; carico il file di calibrazione del microfono; microfono a 90 gradi o 0 gradi; verso dove punta il microfono; verso il soffitto o verso le casse; il microfono deve guardare il soffitto; dove prendo il file del microfono
+it: Come metto il microfono e il suo file?; microfono; come collego il microfono; quale microfono collego; dove trovo il file del microfono; carico il file di calibrazione del microfono; microfono a 90 gradi o 0 gradi; verso dove punta il microfono; verso il soffitto o verso le casse; il microfono deve guardare il soffitto; dove prendo il file del microfono
 en: How do I set up the microphone and its file?; microphone; how do I connect the microphone; load the microphone calibration file; microphone at 90 or 0 degrees; where does the microphone point; towards the ceiling or the speakers; should the microphone point at the ceiling; where do I get the microphone file
 de: Wie richte ich das Mikrofon und seine Datei ein?; Mikrofon; wie schließe ich das Mikrofon an; Kalibrierdatei des Mikrofons laden; Mikrofon mit 90 oder 0 Grad; wohin zeigt das Mikrofon; zur Decke oder zu den Lautsprechern; muss das Mikrofon zur Decke zeigen; woher bekomme ich die Mikrofondatei
 > Quanti punti servono ★
@@ -13,15 +13,15 @@ it: Quanti punti devo misurare?; quante misure servono; bastano tre punti; posso
 en: How many points do I have to measure?; how many measurements are needed; are three points enough; can I skip a point
 de: Wie viele Punkte muss ich messen?; wie viele Messungen sind nötig; reichen drei Punkte; kann ich einen Punkt überspringen
 > RoomCurve propone il primo banco libero ★
-it: Come salvo la correzione?; dove salvo la calibrazione; riaprire una calibrazione salvata; modificare una calibrazione senza rimisurare; quante calibrazioni posso tenere; posso avere più calibrazioni; passare da una calibrazione all'altra
-en: How do I save the correction?; where do I save the calibration; reopen a saved calibration; change a calibration without measuring again; how many calibrations can I keep; can I store several calibrations; switch between calibrations
-de: Wie speichere ich die Korrektur?; wo speichere ich die Kalibrierung; gespeicherte Kalibrierung wieder öffnen; Kalibrierung ändern ohne neu zu messen; wie viele Kalibrierungen kann ich behalten; mehrere Kalibrierungen speichern; zwischen Kalibrierungen wechseln
+it: Come salvo la correzione?; dove salvo la calibrazione; riaprire una calibrazione salvata; modificare una calibrazione senza rimisurare; quante calibrazioni posso tenere; posso avere più calibrazioni; passare da una calibrazione all'altra; dare un nome al banco; rinominare un banco
+en: How do I save the correction?; where do I save the calibration; reopen a saved calibration; change a calibration without measuring again; how many calibrations can I keep; can I store several calibrations; switch between calibrations; give the bank a name; rename a bank
+de: Wie speichere ich die Korrektur?; wo speichere ich die Kalibrierung; gespeicherte Kalibrierung wieder öffnen; Kalibrierung ändern ohne neu zu messen; wie viele Kalibrierungen kann ich behalten; mehrere Kalibrierungen speichern; zwischen Kalibrierungen wechseln; dem Platz einen Namen geben; Platz umbenennen
 > Curva di ascolto (barra in alto ★
 it: Come cambio la curva di ascolto?; passare da Musica a Cinema; cambiare curva senza rimisurare; vorrei un suono più caldo
 en: How do I change the playback target?; switch from Music to Cinema; change the curve without measuring again; I would like a warmer sound
 de: Wie ändere ich die Zielkurve?; von Musik auf Kino wechseln; Kurve ändern ohne neu zu messen; ich möchte einen wärmeren Klang
 > Ritardo aggiunto: ★
-it: Il video e l'audio non sono insieme; il labiale è in ritardo; audio in ritardo sul film; che ritardo metto in VLC; quanti ms di latenza aggiunge; le voci non corrispondono alle labbra; millisecondi da mettere nel lettore video; nel film le parole escono dopo l'immagine
+it: Il video e l'audio non sono insieme; il labiale è in ritardo; il labiale non è a tempo; audio in ritardo sul film; che ritardo metto in VLC; quanti ms di latenza aggiunge; le voci non corrispondono alle labbra; millisecondi da mettere nel lettore video; nel film le parole escono dopo l'immagine
 en: Video and audio are not in sync; lip sync is off; sound is late in films; which delay do I set in VLC; how much latency does it add; voices do not match the lips; milliseconds to set in the video player; in films the words come after the picture
 de: Bild und Ton sind nicht synchron; Lippen passen nicht zum Ton; Ton kommt im Film zu spät; welche Verzögerung stelle ich in VLC ein; wie viel Latenz kommt dazu; Stimmen passen nicht zu den Lippen; Millisekunden für den Videoplayer; im Film kommen die Worte nach dem Bild
 > Chiedere aiuto ★
@@ -29,13 +29,13 @@ it: Come chiedo aiuto?; mandare i file per l'assistenza; pacchetto per l'aiuto; 
 en: How do I ask for help?; send files to support; support package; send the error log
 de: Wie bekomme ich Hilfe?; Dateien an den Support schicken; Supportpaket; Fehlerprotokoll senden
 > Servono una scheda audio
-it: Cosa mi serve per usarlo?; che microfono devo comprare; quale scheda audio serve; quale microfono va bene
-en: What do I need to use it?; which microphone should I buy; which sound card do I need; which microphone is suitable
-de: Was brauche ich dafür?; welches Mikrofon soll ich kaufen; welche Soundkarte brauche ich; welches Mikrofon passt
+it: Cosa mi serve per usarlo?; che microfono devo comprare; quale scheda audio serve; quale microfono va bene; cosa mi serve per cominciare; di cosa ho bisogno
+en: What do I need to use it?; which microphone should I buy; which sound card do I need; which microphone is suitable; what do I need to begin; what equipment do I need
+de: Was brauche ich dafür?; welches Mikrofon soll ich kaufen; welche Soundkarte brauche ich; welches Mikrofon passt; was brauche ich zum Anfangen; welche Geräte brauche ich
 > RoomCurve corregge in tempo reale
-it: Che cosa fa RoomCurve?; a cosa serve il programma; con quali impianti funziona; funziona con YouTube e i giochi
-en: What does RoomCurve do?; what is the program for; which systems does it work with; does it work with YouTube and games
-de: Was macht RoomCurve?; wofür ist das Programm; mit welchen Anlagen funktioniert es; geht es mit YouTube und Spielen
+it: Che cosa fa RoomCurve?; a cosa serve il programma; con quali impianti funziona; funziona con YouTube e i giochi; cos'è RoomCurve
+en: What does RoomCurve do?; what is the program for; which systems does it work with; does it work with YouTube and games; what is RoomCurve
+de: Was macht RoomCurve?; wofür ist das Programm; mit welchen Anlagen funktioniert es; geht es mit YouTube und Spielen; was ist RoomCurve
 > I link scaricano sempre
 it: Come aggiorno il programma?; installare la versione nuova; scaricare l'ultima versione
 en: How do I update the program?; install the new version; download the latest version
@@ -45,13 +45,13 @@ it: Come spengo gli aggiornamenti automatici?; non voglio aggiornamenti da soli;
 en: How do I turn off automatic updates?; I do not want automatic updates; auto update; manual update
 de: Wie schalte ich automatische Updates aus?; ich will keine automatischen Updates; automatische Aktualisierung; Updates von Hand
 > macOS · Apple Silicon
-it: Come lo installo sul Mac?; quale macOS serve; il Mac non apre l'app; funziona su Apple Silicon; app non verificata
-en: How do I install it on a Mac?; which macOS is needed; the Mac does not open the app; does it work on Apple Silicon; app not verified
-de: Wie installiere ich es auf dem Mac?; welches macOS ist nötig; der Mac öffnet die App nicht; läuft es auf Apple Silicon; App nicht verifiziert
+it: Come lo installo sul Mac?; quale macOS serve; il Mac non apre l'app; funziona su Apple Silicon; app non verificata; Mac vecchio; macOS 11 Big Sur o 12 Monterey; funziona su un Mac vecchio
+en: How do I install it on a Mac?; which macOS is needed; the Mac does not open the app; does it work on Apple Silicon; app not verified; old Mac; macOS 11 Big Sur or 12 Monterey; does it work on an old Mac
+de: Wie installiere ich es auf dem Mac?; welches macOS ist nötig; der Mac öffnet die App nicht; läuft es auf Apple Silicon; App nicht verifiziert; alter Mac; macOS 11 Big Sur oder 12 Monterey; läuft es auf einem alten Mac
 > Linux · AppImage
-it: Come lo installo su Linux?; quale file per Ubuntu o Fedora; deb rpm AppImage; installazione su Ubuntu
-en: How do I install it on Linux?; which file for Ubuntu or Fedora; deb rpm AppImage; install on Ubuntu
-de: Wie installiere ich es unter Linux?; welche Datei für Ubuntu oder Fedora; deb rpm AppImage; Installation unter Ubuntu
+it: Come lo installo su Linux?; quale file per Ubuntu o Fedora; deb rpm AppImage; installazione su Ubuntu; quale Linux va bene; Ubuntu; Fedora; Debian
+en: How do I install it on Linux?; which file for Ubuntu or Fedora; deb rpm AppImage; install on Ubuntu; which Linux works; Ubuntu; Fedora; Debian
+de: Wie installiere ich es unter Linux?; welche Datei für Ubuntu oder Fedora; deb rpm AppImage; Installation unter Ubuntu; welches Linux passt; Ubuntu; Fedora; Debian
 > Quale CamillaDSP
 it: Quale versione di CamillaDSP serve?; CamillaDSP 5 funziona; CamillaDSP non parte
 en: Which CamillaDSP version do I need?; does CamillaDSP 5 work; CamillaDSP does not start
@@ -69,9 +69,9 @@ it: Come avvio o fermo l'audio?; l'audio non parte da solo; ascoltare senza corr
 en: How do I start or stop the audio?; the audio does not start by itself; listen without correction; what does audio stopped mean
 de: Wie starte oder stoppe ich den Ton?; der Ton startet nicht von selbst; ohne Korrektur hören; was heißt Audio gestoppt
 > Su Windows il collegamento alla scheda vera
-it: WASAPI o ASIO: quale scelgo?; usare il driver della scheda; esclusivo o condiviso
-en: WASAPI or ASIO: which one?; use the driver of the card; exclusive or shared
-de: WASAPI oder ASIO: was nehme ich?; Treiber der Karte nutzen; exklusiv oder gemeinsam
+it: WASAPI o ASIO: quale scelgo?; usare il driver della scheda; esclusivo o condiviso; ASIO; WASAPI; meglio ASIO o WASAPI
+en: WASAPI or ASIO: which one?; use the driver of the card; exclusive or shared; ASIO; WASAPI; is ASIO or WASAPI better
+de: WASAPI oder ASIO: was nehme ich?; Treiber der Karte nutzen; exklusiv oder gemeinsam; ASIO; WASAPI; ist ASIO oder WASAPI besser
 > ASIO diretto
 it: A cosa serve ASIO diretto?; la mia scheda in Windows ha tante uscite stereo; asio senza uscita windows
 en: What is Direct ASIO for?; my card shows many stereo outputs in Windows; asio without a windows output
@@ -117,9 +117,9 @@ it: Come regolo il volume per misurare?; il suono di prova è troppo forte; prov
 en: How do I set the volume for measuring?; the test sound is too loud; test one speaker at a time
 de: Wie stelle ich die Lautstärke zum Messen ein?; der Testton ist zu laut; einen Lautsprecher nach dem anderen testen
 > Sub in più (Windows)
-it: Come regolo il livello di ogni subwoofer?; abbassare solo il secondo sub; livello del sub 2
-en: How do I set the level of each subwoofer?; lower only the second sub; level of sub 2
-de: Wie stelle ich den Pegel jedes Subwoofers ein?; nur den zweiten Sub absenken; Pegel von Sub 2
+it: Come regolo il livello di ogni subwoofer?; abbassare solo il secondo sub; livello del sub 2; secondo sub più basso; sub 2 più piano
+en: How do I set the level of each subwoofer?; lower only the second sub; level of sub 2; second sub lower; sub 2 quieter
+de: Wie stelle ich den Pegel jedes Subwoofers ein?; nur den zweiten Sub absenken; Pegel von Sub 2; zweiter Sub leiser; Sub 2 leiser
 > Scegli dove ti siedi
 it: Dove metto il microfono?; dove va il microfono; dove metto microfono; posizione del microfono; a che altezza va il microfono; divano o poltrona; posso tenere il microfono in mano; serve un'asta; altezza dell'asta o del treppiede
 en: Where do I put the microphone?; where to put microphone; where does the microphone go; position of the microphone; how high should the microphone be; sofa or armchair; can I hold the microphone in my hand; do I need a stand; height of the stand or tripod
@@ -141,9 +141,9 @@ it: Come calcola livelli e ritardi?; perché la prima cassa suona due volte; per
 en: How are levels and delays calculated?; why does the first speaker play twice; why does point 1 take longer; speakers close on a desk; point 1 is slow; near studio monitors
 de: Wie werden Pegel und Verzögerungen berechnet?; warum spielt der erste Lautsprecher zweimal; warum dauert Punkt 1 länger; Lautsprecher nah am Schreibtisch; Punkt 1 ist langsam; nahe Studiomonitore
 > Fase a strati
-it: Funziona con Atmos?; canali in altezza; allineare la fase del centrale; supporto Dolby Atmos
-en: Does it work with Atmos?; height channels; align the phase of the center; Dolby Atmos support
-de: Funktioniert es mit Atmos?; Höhenkanäle; Phase des Centers ausrichten; Dolby Atmos
+it: Come allinea la fase di centrale e surround?; allineare la fase del centrale; controlli automatici dalle misure
+en: How does it align the phase of centre and surrounds?; align the phase of the center; automatic checks from the measurements
+de: Wie wird die Phase von Center und Surround ausgerichtet?; Phase des Centers ausrichten; automatische Prüfungen aus den Messungen
 > Al passo Microfono o Misura premi Caricale
 it: Come importo le misure di REW?; aprire un file mdat; caricare file wav di REW; usare le misure che ho già
 en: How do I import REW measurements?; open an mdat file; load REW wav files; use measurements I already have
@@ -185,9 +185,9 @@ it: Le vecchie calibrazioni cambiano suono?; calibrazione fatta con una versione
 en: Do old calibrations sound different?; calibration made with an older version; do my saved calibrations sound the same
 de: Klingen alte Kalibrierungen anders?; Kalibrierung mit einer älteren Version; klingen meine gespeicherten Kalibrierungen gleich
 > Esportare e importare
-it: Come esporto i filtri per altri programmi?; esportare per Equalizer APO; file FIR in wav; miniDSP o Roon; dove esporto; esportare i banchi; importare un banco; esportare le impostazioni
-en: How do I export the filters for other programs?; export for Equalizer APO; FIR wav files; miniDSP or Roon; where do I export; export the banks; import a bank; export the settings
-de: Wie exportiere ich die Filter für andere Programme?; für Equalizer APO exportieren; FIR als WAV; miniDSP oder Roon; wo exportiere ich; Speicherplätze exportieren; einen Platz importieren; Einstellungen exportieren
+it: Come esporto i filtri per altri programmi?; esportare per Equalizer APO; file FIR in wav; miniDSP o Roon; dove esporto; esportare i banchi; importare un banco; esportare le impostazioni; dove sta Esporta; esporta
+en: How do I export the filters for other programs?; export for Equalizer APO; FIR wav files; miniDSP or Roon; where do I export; export the banks; import a bank; export the settings; where is Export; export
+de: Wie exportiere ich die Filter für andere Programme?; für Equalizer APO exportieren; FIR als WAV; miniDSP oder Roon; wo exportiere ich; Speicherplätze exportieren; einen Platz importieren; Einstellungen exportieren; wo ist Exportieren; Export
 > Misura di verifica
 it: Come controllo se la correzione funziona davvero?; rimisurare con la correzione accesa; verifica con il microfono; come so se ha funzionato
 en: How do I check that the correction really works?; measure again with the correction on; verify with the microphone; how do I know it worked
@@ -197,9 +197,9 @@ it: Come vedo prima e dopo in REW?; esportare le misure per REW; mandare le misu
 en: How do I see before and after in REW?; export measurements for REW; send measurements to REW
 de: Wie sehe ich vorher und nachher in REW?; Messungen für REW exportieren; Messungen an REW senden
 > 📈 Tutte le misure
-it: Dove vedo tutte le misure?; grafico di tutti i punti; lisciatura; portare la calibrazione su un altro PC; file ady per Audyssey; calibrazione sul portatile
-en: Where do I see all the measurements?; graph of all points; smoothing; move the calibration to another PC; ady file for Audyssey; calibration on the laptop
-de: Wo sehe ich alle Messungen?; Grafik aller Punkte; Glättung; Kalibrierung auf einen anderen PC bringen; ady-Datei für Audyssey; Kalibrierung auf dem Laptop
+it: Dove vedo tutte le misure?; grafico di tutti i punti; lisciatura; portare la calibrazione su un altro PC; file ady per Audyssey; calibrazione sul portatile; passare a un altro computer; portare tutto su un computer nuovo
+en: Where do I see all the measurements?; graph of all points; smoothing; move the calibration to another PC; ady file for Audyssey; calibration on the laptop; move to another computer; take everything to a new computer
+de: Wo sehe ich alle Messungen?; Grafik aller Punkte; Glättung; Kalibrierung auf einen anderen PC bringen; ady-Datei für Audyssey; Kalibrierung auf dem Laptop; auf einen anderen Computer umziehen; alles auf einen neuen Computer bringen
 > Un piccolo computer che fa solo la correzione
 it: Che cos'è RoomCurve OS?; quale Raspberry va bene; usarlo su un Raspberry Pi
 en: What is RoomCurve OS?; which Raspberry is suitable; use it on a Raspberry Pi
@@ -209,33 +209,33 @@ it: Come installo RoomCurve OS sulla scheda SD?; scrivere l'immagine; chiavetta 
 en: How do I install RoomCurve OS on the SD card?; write the image; boot stick
 de: Wie installiere ich RoomCurve OS auf der SD-Karte?; Image schreiben; Startstick
 > Gestione dei bassi: bassi dei diffusori
-it: Come mando i bassi al subwoofer?; frequenza di incrocio; livello LFE; crossover del sub; a che frequenza tagliare il sub
-en: How do I send the bass to the subwoofer?; crossover frequency; LFE level; sub crossover; at which frequency to cut the sub
-de: Wie leite ich den Bass zum Subwoofer?; Trennfrequenz; LFE-Pegel; Übergang zum Sub; bei welcher Frequenz den Sub trennen
+it: Come mando i bassi al subwoofer?; frequenza di incrocio; livello LFE; crossover del sub; a che frequenza tagliare il sub; incrocio del sub a quanti Hz; incrocio; crossover a 80 Hz
+en: How do I send the bass to the subwoofer?; crossover frequency; LFE level; sub crossover; at which frequency to cut the sub; sub crossover at how many Hz; crossover; crossover at 80 Hz
+de: Wie leite ich den Bass zum Subwoofer?; Trennfrequenz; LFE-Pegel; Übergang zum Sub; bei welcher Frequenz den Sub trennen; Trennfrequenz Sub wie viel Hz; Übergang; Trennfrequenz 80 Hz
 > Bassi coordinati
-it: I bassi rimbombano: cosa posso fare?; bassi diversi da un posto all'altro; che cosa sono i bassi coordinati; troppo rimbombo; la stanza rimbomba
-en: The bass booms: what can I do?; bass differs from seat to seat; what is coordinated bass; too boomy; the room is boomy
-de: Der Bass dröhnt: Was kann ich tun?; Bass ist an jedem Platz anders; was ist koordinierter Bass; zu viel Dröhnen; der Raum dröhnt
+it: I bassi rimbombano: cosa posso fare?; bassi diversi da un posto all'altro; che cosa sono i bassi coordinati; troppo rimbombo; la stanza rimbomba; rombo nei bassi; rimbombo; troppi bassi; bassi troppo forti nella stanza
+en: The bass booms: what can I do?; bass differs from seat to seat; what is coordinated bass; too boomy; the room is boomy; boom in the bass; boominess; too much bass; the bass is too loud in the room
+de: Der Bass dröhnt: Was kann ich tun?; Bass ist an jedem Platz anders; was ist koordinierter Bass; zu viel Dröhnen; der Raum dröhnt; Dröhnen im Bass; Dröhnen; zu viel Bass; der Bass ist im Raum zu laut
 > Più subwoofer
-it: Come collego due subwoofer?; ho più di un sub; usare due sub
-en: How do I connect two subwoofers?; I have more than one sub; use two subs
-de: Wie schließe ich zwei Subwoofer an?; ich habe mehr als einen Sub; zwei Subs nutzen
+it: Come collego due subwoofer?; ho più di un sub; usare due sub; quanti subwoofer posso usare; massimo numero di sub
+en: How do I connect two subwoofers?; I have more than one sub; use two subs; how many subwoofers can I use; maximum number of subs
+de: Wie schließe ich zwei Subwoofer an?; ich habe mehr als einen Sub; zwei Subs nutzen; wie viele Subwoofer kann ich nutzen; höchste Zahl an Subs
 > Dalla 3.21.0 una calibrazione nuova alza
-it: Come sblocco l'aumento fino a 12 dB?; alzare di più i buchi; aumento massimo; quanto alza i bassi la correzione; 6, 9 o 12 dB: quale scelgo; avviso sopra i 6 dB; perché compare l'avviso; aumento oltre 6 dB; limite di 12 dB
-en: How do I unlock the boost up to 12 dB?; fill the dips more; maximum boost; how much does the correction raise the bass; 6, 9 or 12 dB: which one; warning above 6 dB; why does the warning appear; boost above 6 dB; 12 dB limit
-de: Wie schalte ich die Anhebung bis 12 dB frei?; Löcher stärker auffüllen; maximale Anhebung; wie viel hebt die Korrektur den Bass an; 6, 9 oder 12 dB: was wähle ich; Hinweis über 6 dB; warum erscheint der Hinweis; Anhebung über 6 dB; Grenze 12 dB
+it: Come sblocco l'aumento fino a 12 dB?; alzare di più i buchi; aumento massimo; quanto alza i bassi la correzione; 6, 9 o 12 dB: quale scelgo; avviso sopra i 6 dB; perché compare l'avviso; aumento oltre 6 dB; limite di 12 dB; 9 dB è pericoloso; 12 dB rovina le casse
+en: How do I unlock the boost up to 12 dB?; fill the dips more; maximum boost; how much does the correction raise the bass; 6, 9 or 12 dB: which one; warning above 6 dB; why does the warning appear; boost above 6 dB; 12 dB limit; is 9 dB dangerous; does 12 dB damage the speakers
+de: Wie schalte ich die Anhebung bis 12 dB frei?; Löcher stärker auffüllen; maximale Anhebung; wie viel hebt die Korrektur den Bass an; 6, 9 oder 12 dB: was wähle ich; Hinweis über 6 dB; warum erscheint der Hinweis; Anhebung über 6 dB; Grenze 12 dB; ist 9 dB gefährlich; schaden 12 dB den Lautsprechern
 > Quando ha senso: 6 dB chiedono
-it: Il suono distorce: cosa faccio?; sento colpi secchi o fruscii; le casse gracchiano
-en: The sound distorts: what do I do?; I hear pops or rustling; the speakers crackle
-de: Der Ton verzerrt: Was tue ich?; ich höre Schläge oder Rauschen; die Lautsprecher krächzen
+it: Il suono distorce: cosa faccio?; sento colpi secchi o fruscii; le casse gracchiano; il suono è distorto; distorsione forte
+en: The sound distorts: what do I do?; I hear pops or rustling; the speakers crackle; the sound is distorted; loud distortion
+de: Der Ton verzerrt: Was tue ich?; ich höre Schläge oder Rauschen; die Lautsprecher krächzen; der Klang ist verzerrt; starke Verzerrung
 > È tra le funzioni aggiuntive
 it: Che cos'è la correzione della cassa?; misurare la cassa a un metro; correggere solo il diffusore
 en: What is speaker correction?; measure the speaker at one metre; correct only the speaker
 de: Was ist die Lautsprecher-Korrektur?; Lautsprecher in einem Meter messen; nur den Lautsprecher korrigieren
 > Profilo d'ascolto
-it: A cosa servono i profili Film, Musica e Notte?; ascoltare di notte; esplosioni troppo forti; dialoghi bassi nei film; voci poco chiare; non disturbare i vicini
-en: What are the Film, Music and Night profiles for?; listen at night; explosions too loud; quiet dialogue in films; voices hard to understand; do not disturb the neighbours
-de: Wozu dienen die Profile Filme, Musik und Nacht?; nachts hören; Explosionen zu laut; leise Dialoge in Filmen; Stimmen schlecht verständlich; die Nachbarn nicht stören
+it: A cosa servono i profili Film, Musica e Notte?; ascoltare di notte; esplosioni troppo forti; dialoghi bassi nei film; voci poco chiare; non disturbare i vicini; ascoltare la notte senza disturbare; modalità notte; profilo Notte
+en: What are the Film, Music and Night profiles for?; listen at night; explosions too loud; quiet dialogue in films; voices hard to understand; do not disturb the neighbours; listen at night without disturbing; night mode; Night profile
+de: Wozu dienen die Profile Filme, Musik und Nacht?; nachts hören; Explosionen zu laut; leise Dialoge in Filmen; Stimmen schlecht verständlich; die Nachbarn nicht stören; nachts hören ohne zu stören; Nachtmodus; Profil Nacht
 > Contenuti stereo
 it: Come faccio suonare tutte le casse con lo stereo?; che cos'è All Channels; la musica esce solo da due casse; YouTube su tutte le casse
 en: How do I play stereo on all speakers?; what is All Channels; music plays from two speakers only; YouTube on all speakers
@@ -245,9 +245,9 @@ it: Come sposto il suono a destra o a sinistra?; bilanciare le casse; destra e s
 en: How do I move the sound right or left?; balance the speakers; balance left and right
 de: Wie verschiebe ich den Ton nach rechts oder links?; Balance der Lautsprecher; Balance links und rechts
 > Schede: a sinistra
-it: Come alzo i bassi e gli alti?; regolare i toni; più acuti; voglio più bassi; bassi più forti nella musica; volume di riferimento; dove trovo il flusso del segnale
-en: How do I raise bass and treble?; tone controls; more treble; I want more bass; stronger bass in music; reference volume; where do I find the signal flow
-de: Wie hebe ich Bass und Höhen an?; Klangregler; mehr Höhen; ich will mehr Bass; stärkerer Bass bei Musik; Referenzlautstärke; wo finde ich den Signalfluss
+it: Come alzo i bassi e gli alti?; regolare i toni; più acuti; voglio più bassi; bassi più forti nella musica; volume di riferimento; dove trovo il flusso del segnale; gli alti sono troppo forti; troppi alti
+en: How do I raise bass and treble?; tone controls; more treble; I want more bass; stronger bass in music; reference volume; where do I find the signal flow; the treble is too loud; too much treble
+de: Wie hebe ich Bass und Höhen an?; Klangregler; mehr Höhen; ich will mehr Bass; stärkerer Bass bei Musik; Referenzlautstärke; wo finde ich den Signalfluss; die Höhen sind zu laut; zu viele Höhen
 > Volume basso più pieno
 it: A volume basso si sentono poco i bassi; suono pieno a basso volume; suono sottile a basso volume
 en: At low volume the bass is weak; full sound at low volume; thin sound at low volume
@@ -265,9 +265,9 @@ it: Come uso l'equalizzatore a mano?; aggiungere un filtro; importare filtri PEQ
 en: How do I use the equalizer by hand?; add a filter; import PEQ filters; change the delay of a speaker; invert the polarity; go back to the calculated values; undo DSP changes; put the DSP back to the calculated values
 de: Wie nutze ich den Equalizer von Hand?; einen Filter hinzufügen; PEQ-Filter importieren; Verzögerung eines Lautsprechers ändern; Polarität umkehren; zurück zu den berechneten Werten; DSP-Änderungen rückgängig
 > Limitatore sull'uscita
-it: Devo accendere il limitatore?; margine automatico; la musica sembra schiacciata; attivare il limitatore
-en: Should I turn on the limiter?; automatic headroom; the music sounds squashed; enable the limiter
-de: Soll ich den Limiter einschalten?; automatischer Übersteuerungsschutz; die Musik klingt gedrückt; brauche ich den Limiter
+it: Devo accendere il limitatore?; margine automatico; la musica sembra schiacciata; attivare il limitatore; serve il limitatore; limitatore
+en: Should I turn on the limiter?; automatic headroom; the music sounds squashed; enable the limiter; do I need the limiter; limiter
+de: Soll ich den Limiter einschalten?; automatischer Übersteuerungsschutz; die Musik klingt gedrückt; brauche ich den Limiter; brauche ich einen Limiter; Limiter
 > RTA a terzi d'ottava
 it: Come uso l'analizzatore?; microfono non disponibile; nessun segnale dal microfono; barre in tempo reale; volume di riferimento dB SPL
 en: How do I use the analyser?; microphone not available; no signal from the microphone; real-time bars; SPL reference level
@@ -305,25 +305,25 @@ it: Lo comando dal telefono?; telecomando con iPhone o Android; usarlo dal table
 en: Can I control it from my phone?; remote control with iPhone or Android; use it from a tablet; secret code; change the volume from the phone; iPad
 de: Kann ich es vom Handy steuern?; Fernbedienung mit iPhone oder Android; vom Tablet nutzen; geheimer Code; Lautstärke vom Handy ändern; iPad
 > Configurazione: registro
-it: Come ripristino una copia di sicurezza?; tornare a una calibrazione vecchia; ricominciare da capo; salvare le impostazioni; recuperare le impostazioni da una copia; ho perso la calibrazione
-en: How do I restore a backup?; go back to an old calibration; start from scratch; save the settings; get my settings back from a backup; I lost my calibration
-de: Wie stelle ich eine Sicherung wieder her?; zu einer alten Kalibrierung zurück; neu beginnen; Einstellungen sichern; Einstellungen aus einer Sicherung holen; meine Kalibrierung ist weg
+it: Come ripristino una copia di sicurezza?; tornare a una calibrazione vecchia; ricominciare da capo; salvare le impostazioni; recuperare le impostazioni da una copia; ho perso la calibrazione; ho cancellato tutto per sbaglio
+en: How do I restore a backup?; go back to an old calibration; start from scratch; save the settings; get my settings back from a backup; I lost my calibration; I deleted everything by mistake
+de: Wie stelle ich eine Sicherung wieder her?; zu einer alten Kalibrierung zurück; neu beginnen; Einstellungen sichern; Einstellungen aus einer Sicherung holen; meine Kalibrierung ist weg; ich habe alles aus Versehen gelöscht
 > Misura debole o satura
-it: La misura è debole o satura: cosa faccio?; il microfono sente troppo piano; segnale troppo alto
-en: The measurement is weak or clipped: what do I do?; the microphone level is too low; signal too high
-de: Die Messung ist zu schwach oder übersteuert: Was tue ich?; Mikrofonpegel zu niedrig; Signal zu hoch
+it: La misura è debole o satura: cosa faccio?; il microfono sente troppo piano; segnale troppo alto; livello del microfono basso; livello del microfono alto
+en: The measurement is weak or clipped: what do I do?; the microphone level is too low; signal too high; microphone level low; microphone level high
+de: Die Messung ist zu schwach oder übersteuert: Was tue ich?; Mikrofonpegel zu niedrig; Signal zu hoch; Mikrofonpegel niedrig; Mikrofonpegel hoch
 > Avvisi sui collegamenti
-it: Le casse sono scambiate?; sinistra e destra invertite; avviso sui cavi; cassa in controfase
-en: Are the speakers swapped?; left and right reversed; warning about the cables; speaker out of phase
-de: Sind die Lautsprecher vertauscht?; links und rechts verkehrt; Hinweis zu den Kabeln; Lautsprecher verpolt
+it: Le casse sono scambiate?; sinistra e destra invertite; sinistra e destra al contrario; avviso sui cavi; cassa in controfase; polarità invertita; polarità sbagliata
+en: Are the speakers swapped?; left and right reversed; warning about the cables; speaker out of phase; polarity inverted; wrong polarity
+de: Sind die Lautsprecher vertauscht?; links und rechts verkehrt; Hinweis zu den Kabeln; Lautsprecher verpolt; Polarität verkehrt; falsche Polarität
 > Aiuto: il pulsante
 it: Come funziona l'Aiuto?; cercare nel manuale; serve internet
 en: How does Help work?; search the manual; do I need internet
 de: Wie funktioniert die Hilfe?; im Handbuch suchen; brauche ich Internet
 > Correggi fino a
-it: Fin dove corregge?; correggere solo i bassi; lasciare stare gli alti; limite di frequenza
-en: Up to where does it correct?; correct only the bass; leave the highs alone; frequency limit
-de: Bis wohin korrigiert es?; nur den Bass korrigieren; Höhen unverändert lassen; Frequenzgrenze
+it: Fin dove corregge?; correggere solo i bassi; lasciare stare gli alti; limite di frequenza; cos'è la zona corretta; zona corretta
+en: Up to where does it correct?; correct only the bass; leave the highs alone; frequency limit; what is the corrected range; corrected range
+de: Bis wohin korrigiert es?; nur den Bass korrigieren; Höhen unverändert lassen; Frequenzgrenze; was ist der korrigierte Bereich; korrigierter Bereich
 > Le misure restano salvate
 it: Posso continuare la correzione della cassa un altro giorno?; togliere il filtro di una cassa
 en: Can I continue the speaker correction another day?; remove the filter of one speaker
@@ -349,13 +349,13 @@ it: Come regolo spazialità, bassi e voce?; regolazioni StanzaEQ; allargare la s
 en: How do I adjust width, bass and voice?; StanzaEQ settings; widen the sound stage; clearer voice; centre the voice
 de: Wie stelle ich Räumlichkeit, Bass und Stimme ein?; StanzaEQ-Einstellungen; Klangbühne breiter machen; klarere Stimme; Stimme zentrieren
 > Bassi: da dove correggere
-it: La correzione non alza i bassi: cosa faccio?; bassi leggeri dopo la calibrazione; non sento differenza nei bassi; la cassa arriva più in basso; Automatico alza poco; in automatico alza solo 2 dB; cosa vuol dire Da 40 Hz; quando scelgo Da 40 Hz; da 60, 40 o 30 Hz
-en: The correction does not raise the bass: what do I do?; light bass after the calibration; I hear no difference in the bass; the speaker goes lower; Automatic boosts little; on automatic it boosts only 2 dB; what does From 40 Hz mean; when do I choose From 40 Hz; from 60, 40 or 30 Hz
-de: Die Korrektur hebt den Bass nicht an: Was tue ich?; dünner Bass nach der Kalibrierung; ich höre keinen Unterschied im Bass; der Lautsprecher reicht tiefer; Automatisch hebt wenig an; automatisch nur 2 dB Anhebung; was bedeutet Ab 40 Hz; wann wähle ich Ab 40 Hz; ab 60, 40 oder 30 Hz
+it: La correzione non alza i bassi: cosa faccio?; bassi leggeri dopo la calibrazione; non sento differenza nei bassi; la cassa arriva più in basso; Automatico alza poco; in automatico alza solo 2 dB; cosa vuol dire Da 40 Hz; quando scelgo Da 40 Hz; da 60, 40 o 30 Hz; cosa fa Automatico; Automatico
+en: The correction does not raise the bass: what do I do?; light bass after the calibration; I hear no difference in the bass; the speaker goes lower; Automatic boosts little; on automatic it boosts only 2 dB; what does From 40 Hz mean; when do I choose From 40 Hz; from 60, 40 or 30 Hz; what does Automatic do; Automatic
+de: Die Korrektur hebt den Bass nicht an: Was tue ich?; dünner Bass nach der Kalibrierung; ich höre keinen Unterschied im Bass; der Lautsprecher reicht tiefer; Automatisch hebt wenig an; automatisch nur 2 dB Anhebung; was bedeutet Ab 40 Hz; wann wähle ich Ab 40 Hz; ab 60, 40 oder 30 Hz; was macht Automatisch; Automatisch
 > Due segnali di misura
-it: Sweep o rumore rosa: quale scelgo?; dove è lo sweep; quale misura è più precisa; perché le casse suonano tutte insieme; suono di misura
-en: Sweep or pink noise: which one?; where is the sweep; which measurement is more accurate; why do the speakers all play together; measuring sound
-de: Sweep oder rosa Rauschen: was wähle ich?; wo ist der Sweep; welche Messung ist genauer; warum spielen alle Lautsprecher gleichzeitig; Messton
+it: Sweep o rumore rosa: quale scelgo?; dove è lo sweep; quale misura è più precisa; perché le casse suonano tutte insieme; suono di misura; cos'è il rumore rosa; rumore rosa; cos'è lo sweep; sweep
+en: Sweep or pink noise: which one?; where is the sweep; which measurement is more accurate; why do the speakers all play together; measuring sound; what is pink noise; pink noise; what is the sweep; sweep
+de: Sweep oder rosa Rauschen: was wähle ich?; wo ist der Sweep; welche Messung ist genauer; warum spielen alle Lautsprecher gleichzeitig; Messton; was ist rosa Rauschen; rosa Rauschen; was ist der Sweep; Sweep
 > Corregge poco ★
 it: Corregge poco: cosa faccio?; ho messo 6 dB ma non alza; ho scelto 12 dB ma alza poco; perché alza meno del numero scelto; la correzione è troppo poca; la correzione è debole; non alza i bassi; vorrei che correggesse di più; corregge troppo poco; aumento massimo 6 dB ma alza 2; rimbombo a 40 Hz e buco a 60; non riempie il buco nei bassi; il mio banco vecchio è a 9 dB; banco della 3.21.0 a 9 dB; 9 dB nei banchi vecchi
 en: It corrects too little: what do I do?; I set 6 dB but it does not boost; I chose 12 dB but it boosts little; why does it boost less than the number I chose; the correction is too small; the correction is too weak; it does not raise the bass; I would like it to correct more; boom at 40 Hz and dip at 60; it does not fill the dip in the bass; my old bank is at 9 dB; 3.21.0 bank at 9 dB; 9 dB in old banks
@@ -393,6 +393,115 @@ it: Il riquadro del volume non compare: cosa faccio?; non vedo il volume sullo s
 en: The volume box does not appear: what do I do?; I do not see the volume on screen; volume popup; show the volume on screen
 de: Das Lautstärkefeld erscheint nicht: Was tun?; ich sehe die Lautstärke nicht auf dem Bildschirm; Lautstärkefenster; Lautstärke auf dem Bildschirm zeigen
 > Dove sono le funzioni ★
-it: Dove trovo le funzioni spostate?; nuovi posti delle funzioni; dov'è la prova delle casse; dov'è il flusso del segnale; non trovo più una funzione; dov'è finita la prova canali
-en: Where are the functions that moved?; new places of the functions; where is the speaker test; where is the signal flow; I cannot find a function any more; where did the channel test go
-de: Wo sind die verschobenen Funktionen?; neue Plätze der Funktionen; wo ist der Lautsprechertest; wo ist der Signalfluss; ich finde eine Funktion nicht mehr; wo ist der Kanaltest
+it: Dove trovo le funzioni spostate?; nuovi posti delle funzioni; dov'è la prova delle casse; dov'è il flusso del segnale; non trovo più una funzione; dov'è finita la prova canali; dove sta la prova delle casse; dove sta una funzione
+en: Where are the functions that moved?; new places of the functions; where is the speaker test; where is the signal flow; I cannot find a function any more; where did the channel test go; where is the speaker test now; where is a function
+de: Wo sind die verschobenen Funktionen?; neue Plätze der Funktionen; wo ist der Lautsprechertest; wo ist der Signalfluss; ich finde eine Funktion nicht mehr; wo ist der Kanaltest; wo finde ich den Lautsprechertest; wo ist eine Funktion
+# Capitolo 11: domande comuni
+> Quanto costa
+it: Quanto costa RoomCurve?; è gratis; si paga; costa qualcosa; c'è una versione a pagamento; ci vuole un abbonamento; serve un account; come faccio una donazione; devo pagare qualcosa
+en: How much does RoomCurve cost?; is it free; do I have to pay; is there a paid version; is there a subscription; do I need an account; how do I donate; do I have to pay anything
+de: Was kostet RoomCurve?; ist es kostenlos; muss ich bezahlen; gibt es eine Bezahlversion; gibt es ein Abo; brauche ich ein Konto; wie spende ich; muss ich etwas bezahlen
+> Internet e dati
+it: Funziona senza internet?; i miei dati restano sul computer; manda le misure a qualcuno; privacy
+en: Does it work without the internet?; does my data stay on the computer; does it send my measurements to anyone; privacy
+de: Funktioniert es ohne Internet?; bleiben meine Daten auf dem Computer; schickt es meine Messungen an jemanden; Datenschutz
+> Amplificatore o casse amplificate
+it: Come collego l'amplificatore?; collegare il sintoamplificatore; collegare il ricevitore; casse attive o amplificate; quante uscite servono per il 5.1; collegare le casse al PC
+en: How do I connect the amplifier?; connect the receiver; connect an AVR; active or powered speakers; how many outputs for 5.1; connect the speakers to the PC
+de: Wie schließe ich den Verstärker an?; Receiver anschließen; AV-Receiver verbinden; Aktivlautsprecher; wie viele Ausgänge für 5.1; Lautsprecher an den PC anschließen
+> HDMI o cavo ottico
+it: Posso usare HDMI?; collegare il PC all'amplificatore in HDMI; HDMI o ottico; cavo ottico; uscita ottica in 5.1; toslink; HDMI multicanale
+en: Can I use HDMI?; connect the PC to the receiver with HDMI; HDMI or optical; optical cable; 5.1 over optical; toslink; multichannel HDMI
+de: Kann ich HDMI nutzen?; PC per HDMI mit dem Receiver verbinden; HDMI oder optisch; optisches Kabel; 5.1 über optisch; Toslink; Mehrkanal HDMI
+> Ho scelto la scheda sbagliata
+it: Ho sbagliato scheda audio: come la cambio?; cambiare scheda audio; scheda sbagliata; l'uscita è CABLE; quale scheda scelgo per prima
+en: I chose the wrong sound card: how do I change it?; change the sound card; wrong card; the output is CABLE; which card goes first
+de: Ich habe die falsche Soundkarte gewählt: Wie ändere ich sie?; Soundkarte wechseln; falsche Karte; der Ausgang ist CABLE; welche Karte zuerst
+> Quale frequenza scelgo
+it: Che frequenza metto: 44,1, 48, 96 o 192 kHz?; frequenza di campionamento; 48000 Hz; meglio 48 o 96 kHz; kHz della scheda
+en: Which sample rate: 44.1, 48, 96 or 192 kHz?; sample rate; 48000 Hz; is 48 or 96 kHz better; kHz of the card
+de: Welche Abtastrate: 44,1, 48, 96 oder 192 kHz?; Abtastrate; Samplerate; 48000 Hz; ist 48 oder 96 kHz besser; kHz der Karte
+> Microfono senza file di calibrazione
+it: Posso misurare senza il file del microfono?; non ho il file di calibrazione; microfono senza file; usare il microfono del telefono; usare il microfono del portatile
+en: Can I measure without the microphone file?; I have no calibration file; microphone without a file; use the phone microphone; use the laptop microphone
+de: Kann ich ohne Mikrofondatei messen?; ich habe keine Kalibrierdatei; Mikrofon ohne Datei; Handymikrofon nutzen; Mikrofon des Laptops nutzen
+> Audio a scatti
+it: L'audio va a scatti: cosa faccio?; suono a scatti; interruzioni nell'audio; l'audio si interrompe; salta l'audio
+en: The audio stutters: what do I do?; stuttering sound; dropouts; the audio cuts out; the audio skips
+de: Der Ton stottert: Was tun?; stotternder Ton; Aussetzer; der Ton setzt aus; der Ton springt
+> La misura non riesce
+it: La misura non riesce: cosa faccio?; misura fallita; il punto non si salva; errore durante la misura; il microfono ha perso un pezzo di suono; la misura si blocca
+en: The measurement fails: what do I do?; failed measurement; the point is not saved; error while measuring; the microphone lost a piece of sound; the measurement gets stuck
+de: Die Messung klappt nicht: Was tun?; Messung fehlgeschlagen; der Punkt wird nicht gespeichert; Fehler beim Messen; das Mikrofon hat ein Stück Ton verloren; die Messung hängt
+> Quando rifare la misura
+it: Quando devo rifare la misura?; la mia misura è vecchia; ho cambiato casse; ho cambiato amplificatore; ho cambiato i mobili; ogni quanto rimisurare
+en: When do I have to measure again?; my measurement is old; I changed speakers; I changed amplifier; I changed the furniture; how often to measure again
+de: Wann muss ich neu messen?; meine Messung ist alt; ich habe neue Lautsprecher; ich habe einen neuen Verstärker; ich habe Möbel umgestellt; wie oft neu messen
+> Riverbero ed eco
+it: Toglie il riverbero della stanza?; c'è eco nella stanza; troppo riverbero; stanza vuota che rimbomba; servono pannelli acustici
+en: Does it remove the reverberation of the room?; there is echo in the room; too much reverb; empty echoing room; do I need acoustic panels
+de: Entfernt es den Nachhall im Raum?; es hallt im Raum; zu viel Nachhall; Echo im Raum; brauche ich Akustikpaneele
+> Un buco nei bassi
+it: C'è un buco nei bassi: come lo riempio?; manca una frequenza nei bassi; buco a 60 Hz; cancellazione; bassi vuoti in un punto
+en: There is a hole in the bass: how do I fill it?; a bass frequency is missing; dip at 60 Hz; cancellation; no bass at one spot
+de: Im Bass ist ein Loch: Wie fülle ich es?; eine Bassfrequenz fehlt; Loch bei 60 Hz; Auslöschung; kein Bass an einer Stelle
+> PEQ o FIR
+it: PEQ o FIR: quale scelgo?; differenza tra PEQ e FIR; cosa sono i filtri FIR; cos'è un PEQ; meglio FIR o equalizzatore
+en: PEQ or FIR: which one?; difference between PEQ and FIR; what are FIR filters; what is a PEQ; is FIR better than an equalizer
+de: PEQ oder FIR: was nehme ich?; Unterschied zwischen PEQ und FIR; was sind FIR-Filter; was ist ein PEQ; ist FIR besser als ein Equalizer
+> Il suono sembra schiacciato
+it: Il suono è schiacciato: perché?; dinamica schiacciata; suono compresso; musica senza dinamica; suono piatto e spento
+en: The sound is squashed: why?; squashed dynamics; compressed sound; music without dynamics; dull lifeless sound
+de: Der Klang ist gedrückt: Warum?; Dynamik gedrückt; komprimierter Klang; Musik ohne Dynamik; lebloser Klang
+> Tornare indietro
+it: Come torno indietro?; annullare l'ultima modifica; ho sbagliato: come annullo; tornare al passo prima; rimettere come prima
+en: How do I go back?; undo the last change; I made a mistake: how do I undo; go to the previous step; put it back as before
+de: Wie gehe ich zurück?; letzte Änderung rückgängig; ich habe einen Fehler gemacht: rückgängig machen; zum vorherigen Schritt; wieder wie vorher
+> La calibrazione salvata suona diversa
+it: La calibrazione salvata suona diversa: perché?; il banco non suona come prima; dopo aver salvato il suono è cambiato; oggi suona diverso; dopo l'aggiornamento suona diverso
+en: The saved calibration sounds different: why?; the bank does not sound as before; the sound changed after saving; it sounds different today; it sounds different after the update
+de: Die gespeicherte Kalibrierung klingt anders: Warum?; der Platz klingt nicht wie vorher; nach dem Speichern klingt es anders; heute klingt es anders; nach dem Update klingt es anders
+> Salvare il progetto
+it: Che cos'è il progetto?; salvare il progetto; aprire un progetto; differenza tra progetto e banco; salvare le misure in un file
+en: What is the project?; save the project; open a project; difference between project and bank; save the measurements to a file
+de: Was ist das Projekt?; Projekt speichern; Projekt öffnen; Unterschied zwischen Projekt und Platz; Messungen in einer Datei speichern
+> RoomCurve vicino all'orologio
+it: Dove finisce RoomCurve quando chiudo la finestra?; ridotto vicino all'orologio; icona vicino all'orologio; come chiudo davvero il programma; uscire dal programma; la finestra è sparita
+en: Where does RoomCurve go when I close the window?; minimised next to the clock; tray icon; how do I really close the program; quit the program; the window disappeared
+de: Wohin geht RoomCurve, wenn ich das Fenster schließe?; neben der Uhr; Symbol neben der Uhr; wie beende ich das Programm wirklich; Programm beenden; das Fenster ist weg
+> Spotify, YouTube e altri programmi
+it: Funziona con Spotify e YouTube?; correggere Spotify; correggere YouTube; Netflix nel browser; un programma non passa dalla correzione; Tidal o Qobuz
+en: Does it work with Spotify and YouTube?; correct Spotify; correct YouTube; Netflix in the browser; one program is not corrected; Tidal or Qobuz
+de: Geht es mit Spotify und YouTube?; Spotify korrigieren; YouTube korrigieren; Netflix im Browser; ein Programm wird nicht korrigiert; Tidal oder Qobuz
+> AirPlay, Bluetooth e Spotify Connect
+it: Posso mandare la musica dal telefono con AirPlay o Bluetooth?; AirPlay; Bluetooth; Spotify Connect; ricevere musica dall'iPhone
+en: Can I send music from the phone with AirPlay or Bluetooth?; AirPlay; Bluetooth; Spotify Connect; receive music from the iPhone
+de: Kann ich Musik vom Handy mit AirPlay oder Bluetooth senden?; AirPlay; Bluetooth; Spotify Connect; Musik vom iPhone empfangen
+> Televisore, Shield e console
+it: Funziona con il televisore o la Shield?; correggere l'audio della TV; Nvidia Shield; PlayStation o Xbox; decoder o Fire TV; Apple TV; Xbox; console di gioco
+en: Does it work with the TV or the Shield?; correct the sound of the TV; Nvidia Shield; PlayStation or Xbox; set-top box or Fire TV; Apple TV; Xbox; game console
+de: Geht es mit dem Fernseher oder der Shield?; Ton vom Fernseher korrigieren; Nvidia Shield; PlayStation oder Xbox; Fire TV; Apple TV; Xbox; Spielkonsole
+> Atmos e casse a soffitto
+it: Funziona con Dolby Atmos?; casse a soffitto; canali in altezza; 5.1.2 o 7.1.4; DTS:X; supporto Atmos
+en: Does it work with Dolby Atmos?; ceiling speakers; height channels; 5.1.2 or 7.1.4; DTS:X; Atmos support
+de: Geht Dolby Atmos?; Deckenlautsprecher; Höhenkanäle; 5.1.2 oder 7.1.4; DTS:X; Atmos Unterstützung
+> Bitstream, Dolby e DTS
+it: I film in Dolby o DTS non vengono corretti: perché?; bitstream; passthrough; audio codificato; bitstream protetto; scegliere PCM nel lettore
+en: Dolby or DTS films are not corrected: why?; bitstream; passthrough; encoded audio; protected bitstream; choose PCM in the player
+de: Filme in Dolby oder DTS werden nicht korrigiert: Warum?; Bitstream; Passthrough; codierter Ton; geschützter Bitstream; PCM im Player wählen
+> Anthem ARC, Dirac, Trinnov e simili
+it: Posso usarlo con Anthem ARC, Dirac o Trinnov?; Dirac Live; Anthem ARC; Trinnov; YPAO o MCACC; esportare per Dirac
+en: Can I use it with Anthem ARC, Dirac or Trinnov?; Dirac Live; Anthem ARC; Trinnov; YPAO or MCACC; export for Dirac
+de: Kann ich es mit Anthem ARC, Dirac oder Trinnov nutzen?; Dirac Live; Anthem ARC; Trinnov; YPAO oder MCACC; für Dirac exportieren
+> Cuffie
+it: Funziona con le cuffie?; correggere le cuffie; AutoEq per cuffie; cuffie Bluetooth
+en: Does it work with headphones?; correct headphones; AutoEq for headphones; Bluetooth headphones
+de: Geht es mit Kopfhörern?; Kopfhörer korrigieren; AutoEq für Kopfhörer; Bluetooth-Kopfhörer
+> Un menu non si apre
+it: Un menu non si apre: perché?; i menu in alto non funzionano; voce di menu grigia; il pulsante non fa niente
+en: A menu does not open: why?; the top menus do not work; greyed-out menu item; the button does nothing
+de: Ein Menü öffnet sich nicht: Warum?; die Menüs oben gehen nicht; grauer Menüeintrag; der Knopf tut nichts
+> L'Aiuto non trova la risposta
+it: L'Aiuto non trova la risposta: cosa faccio?; il manuale non lo trova; non trovo la risposta; Discord; chiedere su Discord
+en: Help does not find the answer: what do I do?; the manual does not have it; I cannot find the answer; Discord; ask on Discord
+de: Die Hilfe findet die Antwort nicht: Was tun?; im Handbuch nicht gefunden; ich finde die Antwort nicht; Discord; auf Discord fragen
