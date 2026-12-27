@@ -107,7 +107,7 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\RoomCurve\RoomCurve.exe") { throw "non disinstallato" } else { "disinstallato" }
   mac:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - name: Scarica, controlla la firma, installa
