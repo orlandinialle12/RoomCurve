@@ -505,3 +505,7 @@ de: Ein Menü öffnet sich nicht: Warum?; die Menüs oben gehen nicht; grauer Me
 it: L'Aiuto non trova la risposta: cosa faccio?; il manuale non lo trova; non trovo la risposta; Discord; chiedere su Discord
 en: Help does not find the answer: what do I do?; the manual does not have it; I cannot find the answer; Discord; ask on Discord
 de: Die Hilfe findet die Antwort nicht: Was tun?; im Handbuch nicht gefunden; ich finde die Antwort nicht; Discord; auf Discord fragen
+> Confrontare due incroci o due banchi
+it: Come confronto due incroci all'ascolto?; confrontare due banchi alla stessa intensità; stesso volume per confrontare; quale incrocio suona meglio; il banco più forte sembra migliore
+en: How do I compare two crossovers by ear?; compare two banks at the same loudness; same volume to compare; which crossover sounds better; the louder bank seems better
+de: Wie vergleiche ich zwei Trennfrequenzen nach Gehör?; zwei Plätze gleich laut vergleichen; gleiche Lautstärke zum Vergleichen; welche Trennfrequenz klingt besser; der lautere Platz wirkt besser

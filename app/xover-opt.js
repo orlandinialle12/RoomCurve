@@ -252,7 +252,7 @@ const RCXover = (() => {
       worker.postMessage({M,c,p,plans:candidates});
     }catch{fail()}
   }
-  function panelFor(c,R,it){
+  function panelFor(c,R,it,banks=0){
     if(!R?.xoScores||c.art?.mode==='perch'||!R.ch[3])return '';
     const text=(en,italian)=>it?italian:en;
     return `<details data-xo><summary>${text('Compare crossovers','Trova l\'incrocio migliore tra casse e subwoofer')}</summary>
@@ -264,7 +264,9 @@ const RCXover = (() => {
       <select data-xo-limit>${frequencies.map(h=>'<option'+(h===120?' selected':'')+'>'+h+'</option>').join('')}</select></label>
       <button type="button" class="sm" data-c="xoRun">${text('Compare','Confronta')}</button>
       <button type="button" class="sm" data-c="xoCancel" hidden>${text('Cancel','Annulla')}</button></div>
-      <output aria-live="polite"></output><div data-results></div></details>`;
+      <output aria-live="polite"></output><div data-results></div>
+      <p class="note keep">${text('To compare by ear, save the two crossovers in two banks and listen to them at the same loudness: otherwise the louder one seems better.','Per confrontarli all\'ascolto salva i due incroci in due banchi e sentili alla stessa intensità: altrimenti quello più forte sembra migliore.')}</p>
+      ${banks>1?`<button type="button" class="sm" data-c="xoAB">${text('Compare two banks at the same loudness','Confronta due banchi alla stessa intensità')}</button>`:''}</details>`;
   }
 
   let saved;
