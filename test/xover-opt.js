@@ -58,9 +58,20 @@ assert.equal(api.plans(options,estimate,NaN).length,0);
 const baseline={plan:plans[0],cost:3,worst:3,reserve:2};
 const better={plan:mixed,cost:2.5,worst:2.5,reserve:2};
 assert.equal(api.decision([baseline,better]),better);
-for(const invalid of [{cost:2.99},{cost:NaN},{worst:4},{reserve:4}]){
+for(const invalid of [{cost:2.99},{cost:NaN},{worst:4},{reserve:5.1}]){
   assert.equal(api.decision([baseline,{...better,...invalid}]),null);
 }
+// volume guard: +3 dB. Beyond it the plan is not suggested, but it is reported with its price
+assert.equal(api.decision([baseline,{...better,reserve:5}]).cost,2.5);
+assert.equal(api.heldBack([baseline,{...better,reserve:5}]),null);
+assert.equal(api.heldBack([baseline,{...better,reserve:5.1}]).cost,2.5);
+for(const no of [{cost:2.99},{worst:4}])assert.equal(api.heldBack([baseline,{...better,reserve:9,...no}]),null);
+{ const b={...baseline,load:[-3,-4]}, q=o=>api.remarks(b,{...better,load:[-2,-4.5],reserve:4.5,...o});
+  assert.deepEqual([q().small,q().high,q().lost],[false,true,2.5]);   // gain .5, 100 Hz
+  assert.ok(q({cost:2.61}).small);                                    // gain .39 with two subs
+  assert.ok(!api.remarks({...baseline,load:[-3]},{...better,cost:2.61,load:[-2]}).small);   // one sub: not marked
+  assert.deepEqual(q().load,[{sub:1,db:1},{sub:2,db:-.5}]);
+  assert.ok(!q({plan:{groups:['fr'],values:{fr:80}}}).high); }
 const grid=cal.GRID, target=grid.map(()=>0);
 const flatMic=g=>({re:grid.map(()=>g),im:target,mag:grid.map(()=>20*Math.log10(g))});
 const p=dsp.defPreset('test');
@@ -70,6 +81,14 @@ const result={ch:{0:{target},1:{target}}};
 const plan={groups:['fr'],values:{fr:80}};
 const score=(fir=[])=>response.evaluate(measurement,{firstWeight:2},result,p,fir,plan,dsp,grid);
 assert(score().cost<1e-6);
+{ // sub load follows level and crossover, and stays apart from the speaker reserve
+  const one=score(); assert.equal(one.load.length,1);
+  p.ch[3].gain=-6; assert(Math.abs(score().load[0]-one.load[0]+6)<1e-6); p.ch[3].gain=0;
+  p.bm.xover=120; assert(score().load[0]>one.load[0]+1); p.bm.xover=80;
+  p.subs={n:2,list:[{out:6,delayMs:0,inv:false,gainDb:-3}]};
+  for(const seat of measurement.positions)seat.ch[8]=flatMic(1);
+  const two=score(); assert.equal(two.load.length,2); assert(Math.abs(two.load[0]-two.load[1]-3)<1e-6);
+  for(const seat of measurement.positions)delete seat.ch[8]; delete p.subs; }
 p.ch[3].inv=true;
 assert(score().cost>1);
 p.ch[3].inv=false;

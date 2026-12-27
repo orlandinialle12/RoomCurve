@@ -55,14 +55,31 @@ const RCXover = (() => {
     c.bmx={...c.bmx};
     for(const g of p.groups)c.bmx[g]=p.values[g]===p.hz?null:p.values[g];
   }
-  function decision(rows){
+  // How much extra speaker reserve (dB) a suggestion may cost. Beyond it the
+  // plan is not suggested, but it is shown with its price and can be applied.
+  const RESERVE=3, SMALL=.4, LOCAL=80;
+  function clear(rows){
     const [base,...rest]=rows;
     if(!base?.plan.baseline||!rest.length||rows.some(r=>!Number.isFinite(r.cost)))return null;
     const best=rest.sort((a,b)=>a.cost-b.cost)[0];
     // Conservative heuristic, not a statistical confidence interval.
-    if(base.cost-best.cost<Math.max(.15,.03*base.cost)||best.worst>base.worst+.15||
-       best.reserve>base.reserve+1)return null;
+    if(base.cost-best.cost<Math.max(.15,.03*base.cost)||best.worst>base.worst+.15)return null;
     return best;
+  }
+  function decision(rows){
+    const best=clear(rows);
+    return best&&best.reserve<=rows[0].reserve+RESERVE?best:null;
+  }
+  // The better plan that only the volume guard holds back, if any.
+  function heldBack(rows){
+    const best=clear(rows);
+    return best&&best.reserve>rows[0].reserve+RESERVE?best:null;
+  }
+  // What the user should know about the row on offer.
+  function remarks(base,row){
+    const gain=base.cost-row.cost, top=Math.max(...row.plan.groups.map(g=>row.plan.values[g]));
+    const load=(row.load||[]).map((v,i)=>({sub:i+1,db:v-(base.load?.[i]??NaN)})).filter(x=>Number.isFinite(x.db));
+    return {gain,small:(row.load||[]).length>1&&gain<SMALL,high:top>LOCAL,top,lost:row.reserve-base.reserve,load};
   }
 
   // Evaluate current first, then sample the shared range (middle and ends).
@@ -140,8 +157,8 @@ const RCXover = (() => {
         if(rows.length<2||!rows[0].plan.baseline)
           return finish(text('Time limit reached before a comparison was ready. No changes.',
             'Tempo scaduto prima del confronto. Nessuna modifica.'));
-        const best=decision(rows);
-        finish(best?text('Preview only. Lower scores are better.','Ho trovato un incrocio migliore. Non cambia niente finché non premi Applica.'):
+        const best=decision(rows), held=best?null:heldBack(rows), offer=best||held;
+        finish(held?text('A better score costs volume. No automatic changes.','C\'è un incrocio con un punteggio migliore, ma costa volume: decidi tu.'):best?text('Preview only. Lower scores are better.','Ho trovato un incrocio migliore. Non cambia niente finché non premi Applica.'):
           text('Keep current settings. No clear improvement.','Tieni gli incroci che hai: nessun altro è migliore in modo chiaro.'));
         if(timedOut){
           const note=document.createElement('p');
@@ -149,25 +166,40 @@ const RCXover = (() => {
             'Limite di 90 s. Sono mostrati solo i confronti completati.');
           output.append(note,rows.length+' / '+candidates.length);
         }
+        const lang=typeof window!=='undefined'&&window.RC_LANG;
+        const num=v=>v.toFixed(1).replace('.',it&&lang!=='en'?',':'.');
+        const signed=v=>(v>=.05?'+':v<=-.05?'−':'')+num(Math.abs(v));
         const hz=r=>r.plan.groups.map(g=>r.plan.values[g]).join(' / ');
         const order=rows[0].plan.groups.map(g=>groupNames[g]).join(' / ');
         const sorted=[rows[0],...rows.slice(1).sort((a,b)=>a.cost-b.cost)];
         result.innerHTML='<div style="overflow:auto"><table><thead><tr><th>'+order+' (Hz)</th><th>'+
-          text('Cost','Punteggio (più basso = meglio)')+'</th><th>'+text('Reserve','Volume che si perde')+' (dB)</th><th>'+text('Sub delay','Ritardo del sub')+' (ms)</th></tr></thead><tbody>'+
-          sorted.map(r=>'<tr><td>'+(r.plan.baseline?text('Current ','Adesso '):r===best?'★ ':'')+hz(r)+
-            '</td><td>'+r.cost.toFixed(3)+'</td><td>'+r.reserve.toFixed(1)+'</td><td>'+r.delay.toFixed(2)+(r.inverted?' '+text('inverted','invertito'):'')+'</td></tr>').join('')+
+          text('Cost','Punteggio (più basso = meglio)')+'</th><th>'+text('Reserve','Volume che si perde')+' (dB)</th><th>'+text('Sub load vs now','Lavoro dei sub rispetto a ora')+' (dB)</th><th>'+text('Sub delay','Ritardo del sub')+' (ms)</th></tr></thead><tbody>'+
+          sorted.map(r=>'<tr><td>'+(r.plan.baseline?text('Current ','Adesso '):r===best?'★ ':r===held?'☆ ':'')+hz(r)+
+            '</td><td>'+r.cost.toFixed(3)+'</td><td>'+num(r.reserve)+'</td><td>'+(r.plan.baseline?'–':remarks(rows[0],r).load.map(x=>signed(x.db)).join(' / ')||'–')+'</td><td>'+r.delay.toFixed(2)+(r.inverted?' '+text('inverted','invertito'):'')+'</td></tr>').join('')+
           '</tbody></table></div>';
-        if(!best)return;
+        if(!offer)return;
+        // Numbers of mixed groups stay in their own element, so each sentence translates whole.
+        const say=remarks(rows[0],offer), v=offer.plan.groups.map(g=>offer.plan.values[g]);
+        const name=(v.every(x=>x===v[0])?v[0]:hz(offer))+' Hz', notes=[];
+        const line=(before,after)=>notes.push('<li>'+(before?'<b data-no-i18n>'+before+'</b> ':'')+after+'</li>');
+        if(held)line(name,text('scores better, but loses another ','ha un punteggio migliore, ma si perdono altri ')+num(say.lost)+text(' dB of volume.',' dB di volume.'));
+        if(say.small)line('',text('Small difference: you may not hear it.','Differenza piccola: all\'ascolto potresti non sentirla.'));
+        if(say.high)line(name,text('is above 80 Hz: you may hear where the subwoofer is.','è sopra 80 Hz: potresti sentire da dove arriva il subwoofer.'));
+        const more=say.load.filter(x=>x.db>=.05);
+        if(more.length)line('',say.load.length>1?more.map(x=>text('Sub '+x.sub+' works harder: about +'+num(x.db)+' dB.','Il sub '+x.sub+' lavora di più: circa +'+num(x.db)+' dB.')).join('</li><li>'):
+          text('The subwoofer works harder: about +'+num(more[0].db)+' dB.','Il subwoofer lavora di più: circa +'+num(more[0].db)+' dB.'));
+        if(more.length)line('',text('Sub load is an estimate, separate from the speaker volume in the table.','Il lavoro dei sub è una stima, a parte dal volume che perdono le casse.'));
+        if(notes.length)result.insertAdjacentHTML('beforeend','<ul class="note xonote">'+notes.join('')+'</ul>');
         const b=document.createElement('button');
         b.type='button';b.className='sm';
-        b.textContent=text('Apply ','Applica ')+hz(best)+' Hz';
+        b.innerHTML='<span>'+text('Apply','Applica')+'</span> <span data-no-i18n>'+name+'</span>';
         b.onclick=()=>{
           if(!valid()||+select.value!==cap||!result.contains(b)||!box.isConnected){
             output.textContent=text('Settings changed. Run again.','Hai cambiato un\'impostazione: premi di nuovo Confronta.');
             b.disabled=true;
             return;
           }
-          if(apply(c,[best.plan]))context.applied();
+          if(apply(c,[offer.plan]))context.applied();
         };
         result.append(b);
       }
@@ -179,7 +211,7 @@ const RCXover = (() => {
     const text=(en,italian)=>it?italian:en;
     return `<details data-xo><summary>${text('Compare crossovers','Trova l\'incrocio migliore tra casse e subwoofer')}</summary>
       <p class="note">${text('Rebuilds the current calibration for shared and shortlisted group settings. May take several minutes. No playback or automatic changes.',
-      'L\'incrocio è il punto dove le casse passano i bassi al subwoofer: di solito 80 Hz. Qui RoomCurve rifà il calcolo con altri valori e li confronta. Servono da uno a molti minuti, di più con più subwoofer; non suona niente e non cambia niente da solo.')}</p>
+      'L\'incrocio è il punto dove le casse passano i bassi al subwoofer: di solito 80 Hz. Qui RoomCurve rifà il calcolo con altri valori e li confronta. Dura al massimo un minuto e mezzo; se il tempo finisce vedi solo i confronti completati. Non suona niente e non cambia niente da solo.')}</p>
       <p class="note">${text('Estimates response, seat spread, dips, cancellation and reserve. High crossovers may reveal subwoofer location. Distortion and output limits are not measured.',
       'È una stima dalle tue misure: conta quanto i bassi sono lisci e uguali tra i posti. Con valori alti si può sentire da dove arriva il subwoofer.')}</p>
       <div class="row"><label>${text('Maximum','Non oltre')} (Hz)
@@ -244,6 +276,6 @@ const RCXover = (() => {
       <table class="peqt"><thead><tr><th>Hz</th><th>${it?'Media':'Avg'}</th><th>Max</th><th>½ (${it?'Media':'Avg'} + Max)</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><th>${r.hz}</th><td>${r.mean.toFixed(2)}</td><td>${r.worst.toFixed(2)}</td><td>${r.cost.toFixed(2)}</td></tr>`).join('')}</tbody></table></details>`;
   }
-  return {nextPlan,plans,assign,decision,panelFor,run,stop,rank,inspect,apply,canUndo,undo,panel};
+  return {nextPlan,plans,assign,decision,heldBack,remarks,panelFor,run,stop,rank,inspect,apply,canUndo,undo,panel};
 })();
 if (typeof module!=='undefined') module.exports=RCXover;
