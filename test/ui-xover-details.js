@@ -31,7 +31,7 @@ const fs=require('node:fs'),path=require('node:path');
                 const alt=index===chosen,base=!index;
                 const groupCost=g=>base?1.85:!alt?1.95:window.__case==='worst'?(g==='c'?2.05:.15):1.2;
                 const metrics=plan.groups.flatMap(g=>({fr:[0,1],c:[2],sur:[4,5],rear:[6,7]}[g]).map(channel=>({channel,group:g,shape:alt?({fr:1.7,c:2.5,sur:2.4,rear:2}[g]):2,cost:groupCost(g)})));
-                const costs=plan.groups.map(groupCost),worst=Math.max(...costs),reserve=alt?5.5:2;
+                const costs=plan.groups.map(groupCost),worst=Math.max(...costs),reserve=alt?(window.__case==='costly'?4:5.5):2;
                 const row={plan,metrics,cost:(costs.reduce((a,b)=>a+b,0)/costs.length+worst)/2+.1*reserve,worst,reserve,delay:1.2,
                   subLoad:[{channel:3,power:alt?1.5:1},{channel:8,power:alt?.5:1}]};
                 this.onmessage({data:{index,row}});
@@ -77,6 +77,8 @@ const fs=require('node:fs'),path=require('node:path');
       // A candidate failing the worst-group guard cannot be manually applied.
       await page.evaluate(()=>{window.__case='worst'});await run();assert.equal(await apply.count(),0);
       assert.equal(await state(),before);
+      // recommended, but 2 dB quieter: said in words next to Apply
+      await page.evaluate(()=>{window.__case='costly'});await run();assert.equal(await apply.count(),1);assert.match(await output.textContent(),{en:/Another 2\.0 dB of volume is lost/,it:/Si perdono altri 2,0 dB di volume/,de:/Weitere 2,0 dB Lautstärke/}[lang]);
       await page.evaluate(()=>{window.__case='headroom'});await run();assert.equal(await apply.count(),1);
       // Existing stale comparison protection applies to the manual path too.
       await page.evaluate(()=>{__app.D.calib.bm.xover=90});await apply.evaluate(b=>b.click());assert(await apply.isDisabled());
