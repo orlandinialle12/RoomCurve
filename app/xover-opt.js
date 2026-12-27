@@ -22,6 +22,136 @@ const RCXover = (() => {
   }
   const rank=(...args)=>inspect(...args).rows;
 
+  const groupNames={fr:'L/R',c:'C',sur:'Ls/Rs',rear:'Lb/Rb'};
+  // The initial response only prunes the search. It never determines the winner.
+  function plans(c,result,cap){
+    const scores=result.xoScores, floors=result.xoFloors||{};
+    const groups=Object.keys(groupNames).filter(g=>scores[g]&&c.bmx?.[g]!=='large');
+    if(!groups.length||!frequencies.includes(cap)||!c.bm.on||c.art?.mode==='perch')return [];
+    const current=Object.fromEntries(groups.map(g=>[g,c.bmx?.[g]??c.bm.xover]));
+    const list=[{groups,hz:c.bm.xover,values:current,baseline:true}];
+    const eligible=(g,h)=>h<=cap&&Number.isFinite(floors[g])&&h>=floors[g]&&Number.isFinite(scores[g]?.[h]?.s);
+    const add=values=>{
+      if(!groups.every(g=>eligible(g,values[g])))return;
+      // The global crossover also sets the support solver bandwidth.
+      const hz=Math.max(...Object.values(values));
+      if(!list.some(p=>p.hz===hz&&groups.every(g=>p.values[g]===values[g])))list.push({groups,hz,values});
+    };
+    for(const h of frequencies)add(Object.fromEntries(groups.map(g=>[g,h])));
+    const seed={};
+    for(const g of groups){
+      const valid=frequencies.filter(h=>eligible(g,h));
+      if(!valid.length)return list;
+      seed[g]=valid.sort((a,b)=>scores[g][a].s-scores[g][b].s)[0];
+    }
+    add(seed);
+    for(const g of groups)add({...current,[g]:seed[g]});
+    return list;
+  }
+
+  function assign(c,p){
+    if(p.baseline)return;
+    c.bm.xover=p.hz;
+    c.bmx={...c.bmx};
+    for(const g of p.groups)c.bmx[g]=p.values[g]===p.hz?null:p.values[g];
+  }
+  function decision(rows){
+    const [base,...rest]=rows;
+    if(!base?.plan.baseline||!rest.length||rows.some(r=>!Number.isFinite(r.cost)))return null;
+    const best=rest.sort((a,b)=>a.cost-b.cost)[0];
+    // Conservative heuristic, not a statistical confidence interval.
+    if(base.cost-best.cost<Math.max(.15,.03*base.cost)||best.worst>base.worst+.15||
+       best.reserve>base.reserve+1)return null;
+    return best;
+  }
+
+  const sessions=new WeakMap();
+  function stop(box){
+    const job=sessions.get(box);
+    if(!job)return;
+    clearInterval(job.timer);
+    job.worker.terminate();
+    sessions.delete(box);
+  }
+
+  function run(box,context,it){
+    const text=(en,italian)=>it?italian:en;
+    const select=box.querySelector('select'),start=box.querySelector('[data-c="xoRun"]');
+    const cancel=box.querySelector('[data-c="xoCancel"]'),output=box.querySelector('output');
+    const result=box.querySelector('[data-results]');
+    stop(box);
+    const {c,M,R,p,valid}=context,cap=+select.value;
+    const candidates=plans(c,R,cap);
+    result.replaceChildren();
+    const finish=message=>{
+      stop(box);
+      select.disabled=start.disabled=false;
+      cancel.hidden=true;
+      output.textContent=message;
+    };
+    if(candidates.length<2)return finish(text('No alternative within the limits.','Nessuna alternativa entro i limiti.'));
+    select.disabled=start.disabled=true;
+    cancel.hidden=false;
+    const rows=[];
+    const fail=()=>finish(text('Cannot compare. Check phase, active channels and measurement data.','Confronto non disponibile. Controlla fase, canali attivi e misure.'));
+    const progress=()=>{output.textContent=text('Recalculating ','Ricalcolo ')+rows.length+' / '+candidates.length};
+    progress();
+    try{
+      const worker=new Worker('xover-worker.js');
+      const active=()=>sessions.get(box)?.worker===worker;
+      const timer=setInterval(()=>{
+        if(!box.isConnected||!valid())finish(text('Settings changed. Run again.','Impostazioni cambiate. Ripeti.'));
+      },500);
+      sessions.set(box,{worker,timer});
+      worker.onerror=()=>{if(active())fail()};
+      worker.onmessage=({data})=>{
+        if(!active())return;
+        if(!valid()||!box.isConnected||data.error)return fail();
+        if(data.row){rows.push(data.row);progress();return}
+        if(!data.done||rows.length!==candidates.length)return fail();
+        const best=decision(rows);
+        finish(best?text('Preview only. Lower scores are better.','Solo anteprima. Meglio i valori più bassi.'):
+          text('Keep current settings. No clear improvement.','Mantieni gli incroci attuali. Nessun miglioramento netto.'));
+        const hz=r=>r.plan.groups.map(g=>r.plan.values[g]).join(' / ');
+        const order=rows[0].plan.groups.map(g=>groupNames[g]).join(' / ');
+        const sorted=[rows[0],...rows.slice(1).sort((a,b)=>a.cost-b.cost)];
+        result.innerHTML='<div style="overflow:auto"><table><thead><tr><th>'+order+' (Hz)</th><th>'+
+          text('Cost','Costo')+'</th><th>'+text('Reserve','Margine')+' (dB)</th><th>Sub (ms)</th></tr></thead><tbody>'+
+          sorted.map(r=>'<tr><td>'+(r.plan.baseline?text('Current ','Attuale '):r===best?'★ ':'')+hz(r)+
+            '</td><td>'+r.cost.toFixed(3)+'</td><td>'+r.reserve.toFixed(1)+'</td><td>'+r.delay.toFixed(2)+(r.inverted?' −':' +')+'</td></tr>').join('')+
+          '</tbody></table></div>';
+        if(!best)return;
+        const b=document.createElement('button');
+        b.type='button';b.className='sm';
+        b.textContent=text('Apply ','Applica ')+hz(best)+' Hz';
+        b.onclick=()=>{
+          if(!valid()||+select.value!==cap||!result.contains(b)||!box.isConnected){
+            output.textContent=text('Settings changed. Run again.','Impostazioni cambiate. Ripeti.');
+            b.disabled=true;
+            return;
+          }
+          if(apply(c,[best.plan]))context.applied();
+        };
+        result.append(b);
+      };
+      worker.postMessage({M,c,p,plans:candidates});
+    }catch{fail()}
+  }
+  function panelFor(c,R,it){
+    if(!R?.xoScores||c.art?.mode==='perch'||!R.ch[3])return '';
+    const text=(en,italian)=>it?italian:en;
+    return `<details data-xo><summary>${text('Compare crossovers','Confronta incroci')}</summary>
+      <p class="note">${text('Rebuilds the current calibration for shared and shortlisted group settings. May take several minutes. No playback or automatic changes.',
+      'Ricalcola la calibrazione per incroci comuni e una selezione per gruppi. Può richiedere diversi minuti. Nessun suono o modifica automatica.')}</p>
+      <p class="note">${text('Estimates response, seat spread, dips, cancellation and reserve. High crossovers may reveal subwoofer location. Distortion and output limits are not measured.',
+      'Stima risposta, uniformità, buchi, cancellazione e margine. Incroci alti possono rendere localizzabile il sub. Distorsione e capacità non misurate.')}</p>
+      <div class="row"><label>${text('Maximum','Massimo')} (Hz)
+      <select data-xo-limit>${frequencies.map(h=>'<option'+(h===120?' selected':'')+'>'+h+'</option>').join('')}</select></label>
+      <button type="button" class="sm" data-c="xoRun">${text('Compare','Confronta')}</button>
+      <button type="button" class="sm" data-c="xoCancel" hidden>${text('Cancel','Annulla')}</button></div>
+      <output aria-live="polite"></output><div data-results></div></details>`;
+  }
+
   let saved;
   function canUndo(c) {
     return !!saved && c.bm?.on && c.bm===saved.bm && c.bmx===saved.applied &&
@@ -39,9 +169,8 @@ const RCXover = (() => {
     const best=rows[0];
     if (!best || !c.bm?.on || best.groups.some(g=>c.bmx?.[g]==='large')) return false;
     const xover=c.bm.xover, groups=c.bmx && {...c.bmx};
-    c.bm.xover=best.hz;
-    c.bmx={...c.bmx};
-    for (const g of best.groups) c.bmx[g]=null;
+    if(best.baseline)return false;
+    assign(c,best.values?best:{...best,values:Object.fromEntries(best.groups.map(g=>[g,best.hz]))});
     saved={bm:c.bm,xover,groups,hz:best.hz,applied:c.bmx,key:JSON.stringify(c.bmx)};
     return true;
   }
@@ -69,16 +198,15 @@ const RCXover = (() => {
       missing.length && (it?'punteggio assente ':'no score ')+missing.map(name).join(', ')
     ].filter(Boolean).join(' · '));
     const info='<p class="note" style="overflow-wrap:anywhere">'+[list.join(' · '),...notes].join('<br>')+'</p>';
-    if (!rows.length) return '<details><summary>'+(it?'Un incrocio uguale per tutti: nessuno va bene':'No shared crossover')+'</summary>'+info+'</details>';
-    return `<details><summary>${it?'Un incrocio uguale per tutti':'Optimize shared crossover'} · ${rows[0].hz} Hz</summary>
+    if (!rows.length) return '<details><summary>'+(it?'Nessun incrocio comune':'No shared crossover')+'</summary>'+info+'</details>';
+    return `<details><summary>${it?'Stime iniziali prima del ricalcolo':'Initial estimates before recalculation'}</summary>
       <p class="note">${it?
-      'Più basso è il punteggio, più i bassi sono uguali e lisci. Sostituisce gli incroci dei gruppi; le casse grandi restano senza taglio.':
-      'Average and worst group score, lower is better. Replaces group crossovers and keeps full-range groups.'}</p>
+      'Media e massimo dei punteggi dei gruppi. Più basso è meglio. Usa solo l’allineamento attuale.':
+      'Average and worst group score, lower is better. Uses the current alignment only.'}</p>
       ${graph(rows,it)}${info}
       <table class="peqt"><thead><tr><th>Hz</th><th>${it?'Media':'Avg'}</th><th>Max</th><th>½ (${it?'Media':'Avg'} + Max)</th></tr></thead>
-      <tbody>${rows.map(r=>`<tr><th>${r.hz}</th><td>${r.mean.toFixed(2)}</td><td>${r.worst.toFixed(2)}</td><td>${r.cost.toFixed(2)}</td></tr>`).join('')}</tbody></table>
-      <button class="sm" data-c="xoShared">${it?'Applica':'Apply'} ${rows[0].hz} Hz</button></details>`;
+      <tbody>${rows.map(r=>`<tr><th>${r.hz}</th><td>${r.mean.toFixed(2)}</td><td>${r.worst.toFixed(2)}</td><td>${r.cost.toFixed(2)}</td></tr>`).join('')}</tbody></table></details>`;
   }
-  return {rank,inspect,apply,canUndo,undo,panel};
+  return {plans,assign,decision,panelFor,run,stop,rank,inspect,apply,canUndo,undo,panel};
 })();
 if (typeof module!=='undefined') module.exports=RCXover;
