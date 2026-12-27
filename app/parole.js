@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const W = [
-    ['#calView select[data-v="mode"]', 'FIR ed EQ sono due modi di fare i filtri che correggono il suono. Se non sai quale, lascia «fase mista»: è quella consigliata.'],
+    ['#calView select[data-v="mode"]', 'FIR ed EQ sono due modi di fare i filtri che correggono il suono. Se non sai quale, lascia «fase minima»: è quella consigliata.'],
     ['#calView input[data-v="mb"]', 'Quanto la correzione può alzare il suono dove manca. Di serie 6: le protezioni lo riducono dove serve. Più alto affatica casse e amplificatore.', 1],
     ['#calView input[data-v="fmix"]', 'La fase dice se bassi e medi partono insieme. Si corregge solo in basso, dove la stanza la rovina di più.', 1],
     ['#calView input[data-v="bmon"]', 'Le casse piccole fanno fatica con i bassi: qui li suona il subwoofer al posto loro.', 2],

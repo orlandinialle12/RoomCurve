@@ -680,6 +680,32 @@ console.log('8) Assistente IA: modifiche convalidate prima dell’applicazione')
 }
 
 {
+  console.log('3.22.2: cassa spenta, fin dove scende la cassa, regola che ferma l\'aumento, fase mista solo se serve');
+  const CA = require('../app/calmath.js'), DS = require('../app/dsp.js'), G = CA.GRID, fs = 48000, flat = [{ f: 20, db: 0 }, { f: 20000, db: 0 }];
+  const run = (c, x) => { let a = 0, b = 0; return x.map(v => { const y = c[0] * v + a; a = c[1] * v - c[4] * y + b; b = c[2] * v - c[5] * y; return y; }); };
+  const cassa = L => { let h = new Float32Array(19200); h[960] = 1; for (const [f, g, q] of L) h = run(DS.biquadCoefs('peaking', f, q, g, fs), h); return h; };
+  const o = { custom: flat, target: null, fmin: 30, fmax: 20000, fixedRange: true, maxBoost: 6, maxCut: 12, safe: true, fs, intero: true, low0: true };
+  { const m = l => JSON.stringify(CA.muti(l)); ok(m({ 0: 0, 1: -3 }) === '{"muta":[],"debole":[]}', 'cassa spenta: differenze normali, nessun avviso'); ok(CA.muti({ 0: -40, 1: 0 }).muta[0].k === 0 && CA.muti({ 0: 0, 1: -33 }).muta[0].k === 1, 'cassa spenta: riconosciuta a sinistra e a destra'); ok(CA.muti({ 0: -14, 1: 0 }).debole[0].db === 14 && !CA.muti({ 0: -14, 1: 0 }).muta.length, 'cassa debole: solo avviso');
+    ok(CA.muti({ 0: 0, 1: 0, 2: -8, 3: -12, 4: -9, 5: -9 }).muta.length === 0 && CA.muti({ 0: 0, 1: 0, 3: -40 }).muta[0].k === 3, 'cassa spenta: impianto 5.1 e sub'); }
+  { const giu = (fc, buco) => G.map(f => -10 * Math.log10(1 + (fc / f) ** 8) - (buco ? 14 * Math.exp(-3 * (Math.log2(f / 60) / .55) ** 2) : 0)), a = CA.autoLo(giu(35, false), flat), b = CA.autoLo(giu(35, true), flat), c = CA.autoLo(giu(85, false), flat);
+    ok(a < 40 && Math.abs(a - b) < 3, `cassa che arriva a 35 Hz con un vuoto a 60 Hz: il vuoto non è la fine della cassa (${a} e ${b} Hz)`); ok(c > 60, `cassa piccola: sotto ${c} Hz non si forza`); }
+  { const x = { ...o, maxBoost: 12, sblocco: true }, m = G.map(f => -14 * Math.exp(-2 * (Math.log2(f / 52) / .8) ** 2)), at = f => Math.round(48 * Math.log2(f / G[0])), p = CA.designFIR(m, x).correction, q = CA.designFIR(m, { ...x, vicino: true }).correction, n = CA.designFIR(m, { ...o, vicino: true }).correction;
+    ok(q[at(50)] > p[at(50)] + 3 && G.every((f, i) => q[i] <= CA.tettoAlto(f) + 1e-6), `sbloccato, misura nuova: a 50 Hz +${q[at(50)].toFixed(1)} dB (prima ${p[at(50)].toFixed(1)}), mai oltre il tetto`); ok(G.every((f, i) => n[i] <= CA.safeCap(f) + 1e-6), 'senza sblocco valgono i limiti di sempre'); }
+  { // un calo sottile (una cancellazione) accanto a uno largo: non si riempie e non fa gradini. Stanze a caso, aumento sbloccato
+    let z = 4711, su = 0; const r = () => (z = z * 16807 % 2147483647) / 2147483647, u = (p, q) => p + (q - p) * r(), gob = (f0, g, w) => f => g * Math.exp(-4 * Math.log(2) * (Math.log2(f / f0) / w) ** 2);
+    for (let k = 0; k < 40; k++) { const P = Array.from({ length: 14 }, () => gob(25 * 2 ** u(0, 4.5), r() < .5 ? u(2, 12) : -u(2, 18), u(.08, 1))), m = G.map(f => P.reduce((a, g) => a + g(f), 0)), s6 = CA.smooth(m, 6), c = CA.designFIR(m, { ...o, maxBoost: 12, sblocco: true, vicino: true }).correction;
+      for (let j = 1; G[j] < 500; j++) if (c[j] > 0 && c[j - 1] > 0) su = Math.max(su, Math.abs(c[j] - c[j - 1]) - 2 * Math.abs(s6[j] - s6[j - 1])); }
+    ok(su < 2, `aumenti senza gradini anche a 12 dB: al massimo ${su.toFixed(2)} dB tra due punti vicini`);
+    const c = CA.designFIR(G.map(f => gob(60, -10, .9)(f) + gob(78, -14, .1)(f)), { ...o, maxBoost: 12, sblocco: true, vicino: true }).correction, a = f => c[Math.round(48 * Math.log2(f / G[0]))]; ok(a(78) < 10.5 && Math.abs(a(78) - a(74)) < 3, `calo sottile a 78 Hz dentro uno largo: +${a(78).toFixed(1)} dB invece dei 17 che mancano`); }
+  const F = (m, x) => CA.fermo(m, { ...o, ...x }), st = (f0, g, w) => G.map(f => -g * Math.exp(-4 * Math.log(2) * (Math.log2(f / f0) / w) ** 2));
+  const z = F(st(50, 14, 1.4), { maxBoost: 12, sblocco: true }); ok(z.why === 'protezione' && z.cap < 5 && z.f < 70, `regola: a ${Math.round(z.f)} Hz ferma la protezione a ${z.cap.toFixed(1)} dB anche con 12`);
+  ok(F(st(120, 14, 1.4), { maxBoost: 6 }).why === 'scelta', 'regola: a 120 Hz ferma il massimo scelto'); ok(F(st(120, 14, 0.2), { maxBoost: 12, sblocco: true }).why === 'stretto', 'regola: il calo stretto è detto'); ok(F(G.map(() => 0), {}) === null, 'regola: niente da dire se arriva alla curva');
+  { const I = [cassa([])], h = CA.designFIR(G.map(() => 0), { custom: flat, fs }).fir, d = CA.delayFir(h, 1024, 16384); ok(!CA.phaseGain(I, [1], d, d, 1024, fs).ok, 'fase mista: se non migliora non si usa');
+    const ap = f => { let x = new Float32Array(19200); x[960] = 1; for (let i = 0; i < 6; i++) { const w = 2 * Math.PI * f / fs, c = Math.cos(w), al = Math.sin(w) / 1.4, a0 = 1 + al; x = run([(1 - al) / a0, -2 * c / a0, 1, 1, -2 * c / a0, (1 - al) / a0], x); } return x; }, X = ap(70), inv = new Float32Array(16384); for (let i = 0; i <= 1024; i++) inv[1024 - i] = X[960 + i] || 0;
+    const g = CA.phaseGain([X], [1], d, inv, 1024, fs); ok(g.ms < -1, `fase mista: riconosce quando raccoglie i bassi (${g.ms} ms)`); }
+}
+
+{
   console.log('Fase mista: coerenza tra i punti e controllo del pre-ringing');
   const CALm = require('../app/calmath.js'), fs = 48000; let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
   const room = (p, amp) => { const n = fs * 0.5, h = new Float32Array(n), d = 200; h[d] = 1; for (let r = 0; r < 12; r++) { const t = d + Math.round((1 + rnd() * 25) * fs / 1000); h[t] += (rnd() - 0.5) * 0.8; }
@@ -1167,7 +1193,7 @@ require('./stanza.js')(ok);
   ok(['wall', 'bar', 'screen'].every(k => C3.roomTarget({ spk: k }, C3.targetPts('music'), 1).pts.every(p => isFinite(p.db))) && ['lib', 'open'].every(k => C3.roomTarget({ furn: k }, C3.targetPts('music'), 1).pts.every(p => isFinite(p.db))), 'curva per la stanza con i nuovi tipi: sempre valida');
   const UI3 = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8'), REW3 = require('fs').readFileSync(require('path').join(__dirname, '../app/rew.js'), 'utf8');
   ok(/\['fil','Curva'\],\['esp','Salva'\]/.test(UI3) && !/\['fir','FIR'\]/.test(UI3), 'niente passo FIR nella procedura: fase mista di serie, altre scelte solo in Esperto');
-  ok(/if\(!c\.firStep\)\{c\.firStep=1;c\.mode='mix'\}/.test(UI3), 'FIR a fase mista già scelta (consigliata)');
+  ok(/if\(!c\.firStep\)\{c\.firStep=1;c\.mode='fir'\}/.test(UI3) && /\['fir','FIR a fase minima','Consigliata'/.test(UI3), 'FIR a fase minima già scelta (consigliata dalla 3.22.2)');
   ok(/D\.dsp\.on=true;D\.dsp\.firOff=false/.test(UI3), 'dopo Salva e attiva la correzione si accende da sola');
   ok(/FIR_RATES = \[44100, 48000, 88200, 96000, 176400, 192000\]/.test(REW3), 'export FIR pronti a 44,1/48/88,2/96/176,4/192 kHz');
 }
@@ -1253,7 +1279,7 @@ require('./stanza.js')(ok);
   ok(RW.pickCh('BL SL Oct 16', C6) === 4 && RW.pickCh('BR SR Oct 16', C6) === 5 && RW.pickCh('BL SL Oct 16', C8) === 4 && RW.pickCh('BL', C8) === 6, 'nomi del CP750: «BL SL» è il surround sinistro in 5.1 (prima finiva su L)');
   ok(RW.pickCh('L+R L R Oct 16', C6) === -1 && RW.guessPt('L L Oct 16') === 0 && RW.guessPt('Misura 16/10/2026') === 0 && RW.guessPt('SW2_P07') === 6, 'L+R non si importa; le date («Oct 16») non diventano il punto 16');
   const CU = require('fs').readFileSync(require('path').join(__dirname, '../app/calui.js'), 'utf8');
-  ok(/if\(!isSub\)\{   \/\/ regola fissa/.test(CU) && !/data-c="noworse"/.test(CU) && /af>b\*0\.95\|\|b<1\.0/.test(CU) && /o\.kept=true/.test(CU), 'non peggiorare: un canale già a posto resta com\'è (solo livello e ritardo)');
+  ok(/if\(!isSub\|\|muta\.has\(k\)\)\{   \/\/ regola fissa/.test(CU) && !/data-c="noworse"/.test(CU) && /af>b\*0\.95\|\|b<1\.0/.test(CU) && /o\.kept=true/.test(CU), 'non peggiorare: un canale già a posto resta com\'è (solo livello e ritardo)');
   ok(/'cal-'\+p\.id\+'\.json'/.test(CU) && /case'reopen'/.test(CU), 'calibrazioni salvate: misure e scelte conservate, si riaprono senza misurare');
   ok(/function mzOpen/.test(CU) && /mode==='sub'/.test(CU) && /mzSubSum/.test(CU), 'tutte le misure: singole sovrapposte, medie prima/dopo/obiettivo, sub con zoom sui bassi');
   ok(/const avgOwn=\{\.\.\.avg\}/.test(CU) && /CAL\.smooth\(avgOwn\[k\]\|\|avg\[k\],12\)/.test(CU) && /data-c="lrsep"/.test(CU), 'L e R: nel grafico la misura vera di ognuna; scelta per correggerle separate');
@@ -1389,7 +1415,7 @@ const DU = require('fs').readFileSync(require('path').join(__dirname, '../app/ds
           const all = n => Array.from({ length: n }, (_, i) => i);
           ok(JSON.stringify(np('room', all(17))) === '[0,15]' && np('desk', all(9)) === null && np('room', [1, 2, 3]) === null, 'casse vicine: punti entro 35 cm dal punto 1; niente se sono tutti vicini o se manca il punto 1');
           ok(/gap>\(nearIx\.length>1\?3:5\)/.test(CU) && /const lvl=k=>lvlOf\(nearLvl&&smN\[k\]\?smN\[k\]:sm\[k\],k\)/.test(CU), 'casse vicine: scatta solo oltre 3 dB di differenza (5 con il solo punto 1)');
-          ok(/if\(isSub&&corr&&\(!soft\|\|\(c\.softFixBig&&Math\.abs\(trim0\)>1\)\)\)trim=clamp\(trim0-CAL\.bandMean\(corr,35,80\),-15,15\)/.test(CU), 'sub: livello calcolato dopo l\'EQ, «Delicata» resta com\'è'); }
+          ok(/if\(isSub&&corr&&!muta\.has\(k\)&&\(!soft\|\|\(c\.softFixBig&&Math\.abs\(trim0\)>1\)\)\)trim=clamp\(trim0-CAL\.bandMean\(corr,35,80\),-15,15\)/.test(CU), 'sub: livello calcolato dopo l\'EQ, «Delicata» resta com\'è'); }
         { const AJ4 = AJ3.slice(AJ3.indexOf("'3.16.17':{"), AJ3.indexOf("'3.16.16':{")); const nw = new Function('return {' + AJ4.trim().replace(/,$/, '') + '}')()['3.16.17'];
           ok(nw.it.length === 10 && nw.en.length === 10 && nw.de.length === 10 && !/risolt[ao].*centro|centro.*risolt/i.test(JSON.stringify(nw)), 'notizie 3.16.17 complete in italiano, inglese e tedesco');
           const AJ5 = AJ3.slice(AJ3.indexOf("'3.16.18':{"), AJ3.indexOf("'3.16.17':{")), n18 = new Function('return {' + AJ5.trim().replace(/,$/, '') + '}')()['3.16.18'];
@@ -1605,7 +1631,7 @@ const n20 = new Function('return {' + AJ3.slice(AJ3.indexOf("'3.16.20':{"), AJ3.
     ok(a1[0] && a1[1] === null && b1[0] === false && b1[1] === 9 && d1[0] && m1 === 12 && bb === true && c1.maxBoost === 6 && !c1.bigBoost && f2(8)[0] && c2.maxBoost === 8, 'aumento massimo: avviso solo sopra 6 dB e una volta sola, limite 12, tornando a 6 lo sblocco si toglie; un valore già salvato resta'); }
   { // un banco della 3.21.0 può avere 9 dB senza lo sblocco: «9 dB» non deve sembrare già scelto, e premendolo si sblocca davvero (prima non faceva niente)
     const src = CU.slice(CU.indexOf('function setMb('), CU.indexOf('\n', CU.indexOf("if(v<=MB0&&bigOn())"))), va = (c, D, ...a) => { let chiesto = null; const f = new Function('C', 'clamp', 'CAL', 'MB0', 'bigOn', 'A', 'bigAsk', src + ';return setMb')(() => c, (x, a, b) => Math.max(a, Math.min(b, x)), C, 6, () => c.bigBoost === true, { D }, v => { chiesto = v; }); return [f(...a), chiesto, c.maxBoost, !!c.bigBoost].join(); };
-    ok(va({ maxBoost: 9 }, {}, 9, true) === 'false,9,9,false' && va({ maxBoost: 9 }, { bigOk: 1 }, 9, true) === 'true,,9,true' && va({ maxBoost: 9 }, {}, 9) === 'true,,9,false' && va({ maxBoost: 9, bigBoost: true }, {}, 9, true) === 'true,,9,true' && /case'mbq':if\(!setMb\(\+t\.dataset\.v,true\)\)/.test(CU) && /opt\('mbq',k,\+c\.maxBoost===k&&\(k<=MB0\|\|bigOn\(\)\),l,d\)/.test(CU), '«9 dB» in un banco della 3.21.0 senza sblocco: premendolo chiede conferma e sblocca');
+    ok(va({ maxBoost: 9 }, {}, 9, true) === 'false,9,9,false' && va({ maxBoost: 9 }, { bigOk: 1 }, 9, true) === 'true,,9,true' && va({ maxBoost: 9 }, {}, 9) === 'true,,9,false' && va({ maxBoost: 9, bigBoost: true }, {}, 9, true) === 'true,,9,true' && /case'mbq':if\(!setMb\(\+t\.dataset\.v,true\)\)/.test(CU) && /on=\+c\.maxBoost===k&&\(k<=MB0\|\|bigOn\(\)\)/.test(CU), '«9 dB» in un banco della 3.21.0 senza sblocco: premendolo chiede conferma e sblocca');
     // progetto salvato con 12 dB: finché non si conferma restano 6 dB, confermando torna il suo valore
     const r = CU.slice(CU.indexOf('const big=!!(o.calib&&o.calib.bigBoost)'), CU.indexOf('M=o.misure;await saveM()')), apri = v => { const c = { maxBoost: v, bigBoost: true, mbPrev: 6 }; new Function('c', 'o', 'MB0', r)(c, { calib: { bigBoost: true } }, 6); return JSON.stringify(c); };
     ok(apri(12) === '{"maxBoost":6}' && apri(4) === '{"maxBoost":4}' && /if\(big\)setTimeout\(\(\)=>bigAsk\(mbp\),300\)/.test(CU), 'progetto con 12 dB: senza conferma si torna a 6, con la conferma al suo valore'); }

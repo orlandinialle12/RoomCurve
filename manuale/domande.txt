@@ -3,7 +3,7 @@
 > Non sento niente ★
 it: Non sento niente: cosa controllo?; non esce nessun suono dalle casse; non si sente nulla; manca l'audio; le casse sono mute; non va; non funziona; le casse non suonano più; nessuna cassa suona
 en: I hear nothing: what do I check?; I do not hear anything; I can't hear anything; no sound comes out of the speakers; there is no audio; speakers are silent; it does not work; not working; the speakers no longer play; no speaker plays
-de: Ich höre nichts: Was prüfe ich?; kein Ton aus den Lautsprechern; es kommt kein Ton; Lautsprecher sind stumm; geht nicht; funktioniert nicht; die Lautsprecher spielen nicht mehr; kein Lautsprecher spielt
+de: Ich höre nichts: Was prüfe ich?; kein Ton aus den Lautsprechern; es kommt kein Ton; Lautsprecher sind stumm; geht nicht; funktioniert nicht; die Lautsprecher spielen nicht mehr; kein Lautsprecher spielt; kein Ton
 > Microfono USB ★
 it: Come metto il microfono e il suo file?; microfono; come collego il microfono; quale microfono collego; dove trovo il file del microfono; carico il file di calibrazione del microfono; microfono a 90 gradi o 0 gradi; verso dove punta il microfono; verso il soffitto o verso le casse; il microfono deve guardare il soffitto; dove prendo il file del microfono
 en: How do I set up the microphone and its file?; microphone; how do I connect the microphone; load the microphone calibration file; microphone at 90 or 0 degrees; where does the microphone point; towards the ceiling or the speakers; should the microphone point at the ceiling; where do I get the microphone file
@@ -357,9 +357,9 @@ it: Sweep o rumore rosa: quale scelgo?; dove è lo sweep; quale misura è più p
 en: Sweep or pink noise: which one?; where is the sweep; which measurement is more accurate; why do the speakers all play together; measuring sound; what is pink noise; pink noise; what is the sweep; sweep
 de: Sweep oder rosa Rauschen: was wähle ich?; wo ist der Sweep; welche Messung ist genauer; warum spielen alle Lautsprecher gleichzeitig; Messton; was ist rosa Rauschen; rosa Rauschen; was ist der Sweep; Sweep
 > Corregge poco ★
-it: Corregge poco: cosa faccio?; ho messo 6 dB ma non alza; ho scelto 12 dB ma alza poco; perché alza meno del numero scelto; la correzione è troppo poca; la correzione è debole; non alza i bassi; vorrei che correggesse di più; corregge troppo poco; aumento massimo 6 dB ma alza 2; rimbombo a 40 Hz e buco a 60; non riempie il buco nei bassi; il mio banco vecchio è a 9 dB; banco della 3.21.0 a 9 dB; 9 dB nei banchi vecchi
-en: It corrects too little: what do I do?; I set 6 dB but it does not boost; I chose 12 dB but it boosts little; why does it boost less than the number I chose; the correction is too small; the correction is too weak; it does not raise the bass; I would like it to correct more; boom at 40 Hz and dip at 60; it does not fill the dip in the bass; my old bank is at 9 dB; 3.21.0 bank at 9 dB; 9 dB in old banks
-de: Es korrigiert zu wenig: Was tun?; ich habe 6 dB eingestellt, aber es hebt nicht an; ich habe 12 dB gewählt, aber es hebt wenig an; warum hebt es weniger an als gewählt; die Korrektur ist zu klein; die Korrektur ist zu schwach; es hebt den Bass nicht an; es soll mehr korrigieren; Dröhnen bei 40 Hz und Loch bei 60; mein alter Platz steht auf 9 dB; Platz aus 3.21.0 mit 9 dB; 9 dB in alten Plätzen
+it: Corregge poco: cosa faccio?; ho messo 6 dB ma non alza; perché alza meno del numero scelto; la correzione è troppo poca; la correzione è debole; non alza i bassi; vorrei che correggesse di più; corregge troppo poco; aumento massimo 6 dB ma alza 2; rimbombo a 40 Hz e buco a 60; non riempie il buco nei bassi; il mio banco vecchio è a 9 dB; banco della 3.21.0 a 9 dB; 9 dB nei banchi vecchi
+en: It corrects too little: what do I do?; I set 6 dB but it does not boost; why does it boost less than the number I chose; the correction is too small; the correction is too weak; it does not raise the bass; I would like it to correct more; boom at 40 Hz and dip at 60; it does not fill the dip in the bass; my old bank is at 9 dB; 3.21.0 bank at 9 dB; 9 dB in old banks
+de: Es korrigiert zu wenig: Was tun?; ich habe 6 dB eingestellt, aber es hebt nicht an; warum hebt es weniger an als gewählt; die Korrektur ist zu klein; die Korrektur ist zu schwach; es hebt den Bass nicht an; es soll mehr korrigieren; Dröhnen bei 40 Hz und Loch bei 60; mein alter Platz steht auf 9 dB; Platz aus 3.21.0 mit 9 dB; 9 dB in alten Plätzen
 > Si sente poco ★
 it: Si sente poco: come alzo?; il suono è basso; si sente piano; con la correzione si sente meno forte; il volume è troppo basso anche al massimo; suona piano
 en: The sound is too quiet: how do I raise it?; too quiet; I can hardly hear it; the volume is too low even at maximum; with the correction it is less loud; it plays quietly
@@ -374,8 +374,8 @@ en: On Linux CamillaDSP stops at once: why?; Message channel error on Linux; Loo
 de: Unter Linux stoppt CamillaDSP sofort: Warum?; Message channel error unter Linux; Loopback funktioniert unter Ubuntu nicht; ALSA Loopback oder PipeWire, was wähle ich; EasyEffects und RoomCurve zusammen; PipeWire; Loopback; PulseAudio
 > Il microfono non va ★
 it: Il microfono non va: cosa controllo?; il microfono non funziona; il microfono non si sente; il microfono non è nell'elenco; il microfono USB non è riconosciuto; non rileva il microfono
-en: The microphone does not work: what do I check?; the microphone is not working; the microphone is not heard; the microphone is not in the list; the USB microphone is not recognised; it does not detect the microphone
-de: Das Mikrofon geht nicht: Was prüfe ich?; das Mikrofon funktioniert nicht; das Mikrofon wird nicht gehört; das Mikrofon steht nicht in der Liste; das USB-Mikrofon wird nicht erkannt
+en: The microphone does not work: what do I check?; the microphone is not working; the microphone is not heard; the microphone is not in the list; the USB microphone is not recognised; it does not detect the microphone; mic not working
+de: Das Mikrofon geht nicht: Was prüfe ich?; das Mikrofon funktioniert nicht; das Mikrofon wird nicht gehört; das Mikrofon steht nicht in der Liste; das USB-Mikrofon wird nicht erkannt; Mikrofon geht nicht
 > Bassi deboli ★
 it: Bassi deboli: cosa faccio?; i bassi sono deboli; pochi bassi; mancano i bassi; si sentono poco i bassi; il subwoofer si sente poco
 en: Weak bass: what do I do?; the bass is weak; not enough bass; the bass is missing; the subwoofer is too quiet
@@ -399,7 +399,7 @@ de: Wo sind die verschobenen Funktionen?; neue Plätze der Funktionen; wo ist de
 # Capitolo 11: domande comuni
 > Quanto costa
 it: Quanto costa RoomCurve?; è gratis; si paga; costa qualcosa; c'è una versione a pagamento; ci vuole un abbonamento; serve un account; come faccio una donazione; devo pagare qualcosa
-en: How much does RoomCurve cost?; is it free; do I have to pay; is there a paid version; is there a subscription; do I need an account; how do I donate; do I have to pay anything
+en: How much does RoomCurve cost?; is it free; do I have to pay; is there a paid version; is there a subscription; do I need an account; how do I donate; do I have to pay anything; how much does it cost
 de: Was kostet RoomCurve?; ist es kostenlos; muss ich bezahlen; gibt es eine Bezahlversion; gibt es ein Abo; brauche ich ein Konto; wie spende ich; muss ich etwas bezahlen
 > Internet e dati
 it: Funziona senza internet?; i miei dati restano sul computer; manda le misure a qualcuno; privacy
@@ -427,14 +427,14 @@ en: Can I measure without the microphone file?; I have no calibration file; micr
 de: Kann ich ohne Mikrofondatei messen?; ich habe keine Kalibrierdatei; Mikrofon ohne Datei; Handymikrofon nutzen; Mikrofon des Laptops nutzen
 > Audio a scatti
 it: L'audio va a scatti: cosa faccio?; suono a scatti; interruzioni nell'audio; l'audio si interrompe; salta l'audio
-en: The audio stutters: what do I do?; stuttering sound; dropouts; the audio cuts out; the audio skips
+en: The audio stutters: what do I do?; stuttering sound; dropouts; the audio cuts out; the audio skips; choppy audio
 de: Der Ton stottert: Was tun?; stotternder Ton; Aussetzer; der Ton setzt aus; der Ton springt
 > La misura non riesce
 it: La misura non riesce: cosa faccio?; misura fallita; il punto non si salva; errore durante la misura; il microfono ha perso un pezzo di suono; la misura si blocca
 en: The measurement fails: what do I do?; failed measurement; the point is not saved; error while measuring; the microphone lost a piece of sound; the measurement gets stuck
 de: Die Messung klappt nicht: Was tun?; Messung fehlgeschlagen; der Punkt wird nicht gespeichert; Fehler beim Messen; das Mikrofon hat ein Stück Ton verloren; die Messung hängt
 > Quando rifare la misura
-it: Quando devo rifare la misura?; la mia misura è vecchia; ho cambiato casse; ho cambiato amplificatore; ho cambiato i mobili; ogni quanto rimisurare
+it: Quando devo rifare la misura?; la mia misura è vecchia; ho cambiato casse; ho cambiato amplificatore; ho cambiato i mobili; ogni quanto rimisurare; devo rimisurare se sposto il divano
 en: When do I have to measure again?; my measurement is old; I changed speakers; I changed amplifier; I changed the furniture; how often to measure again
 de: Wann muss ich neu messen?; meine Messung ist alt; ich habe neue Lautsprecher; ich habe einen neuen Verstärker; ich habe Möbel umgestellt; wie oft neu messen
 > Riverbero ed eco
@@ -509,3 +509,23 @@ de: Die Hilfe findet die Antwort nicht: Was tun?; im Handbuch nicht gefunden; ic
 it: Come confronto due incroci all'ascolto?; confrontare due banchi alla stessa intensità; stesso volume per confrontare; quale incrocio suona meglio; il banco più forte sembra migliore
 en: How do I compare two crossovers by ear?; compare two banks at the same loudness; same volume to compare; which crossover sounds better; the louder bank seems better
 de: Wie vergleiche ich zwei Trennfrequenzen nach Gehör?; zwei Plätze gleich laut vergleichen; gleiche Lautstärke zum Vergleichen; welche Trennfrequenz klingt besser; der lautere Platz wirkt besser
+> Ho messo 12 dB ma non alza
+it: Ho messo 12 dB ma non alza: perché?; ho scelto 12 dB ma alza poco; 12 dB non funziona; il grafico resta fermo con 12; quale regola ferma l'aumento; a 50 Hz non sale; fermato per protezione; limiti di protezione nei bassi
+en: I set 12 dB but it does not boost: why?; I chose 12 dB but it boosts little; 12 dB does not work; the graph does not move with 12; which rule stops the boost; it does not rise at 50 Hz; stopped for protection; protection limits in the bass; 12 dB does not boost
+de: Ich habe 12 dB gewählt, aber es hebt nicht an: Warum?; ich habe 12 dB gewählt, aber es hebt wenig an; 12 dB funktioniert nicht; das Diagramm bleibt mit 12 stehen; welche Regel stoppt die Anhebung; bei 50 Hz steigt es nicht; zum Schutz gestoppt
+> 480 punti ma non alza
+it: Con 480 punti perché non alza?; punti di correzione 480; quanti punti di correzione scelgo; 480 punti non cambia niente; più punti alza di più
+en: Why does it not boost with 480 points?; correction points 480; how many correction points should I choose; 480 points changes nothing; do more points boost more
+de: Warum hebt es mit 480 Punkten nicht an?; Korrekturpunkte 480; wie viele Korrekturpunkte wähle ich; 480 Punkte ändern nichts; 480 Punkte bringen nichts
+> La fase mista perde il fuoco
+it: La fase mista perde il focus: cosa faccio?; fase mista perde fuoco; voci meno precise con la fase mista; voci sfocate; immagine sfocata; meglio la fase minima
+en: Mixed phase loses focus: what do I do?; voices less precise with mixed phase; blurred voices; blurred image; is minimum phase better
+de: Mit gemischter Phase geht der Fokus verloren: Was tun?; Stimmen unscharf; gemischte Phase klingt unscharf; ist Minimalphase besser
+> Dove usa i punti misurati
+it: Dove usa i punti misurati nell'equalizzazione?; usa tutti i punti per equalizzare; media dei punti; quale punto conta di più; a cosa servono i punti di misura; come calcola il livello delle casse
+en: Where are the measured points used in the equalisation?; does it use all points; average of the points; which point counts most; what are the measurement points for; how is the speaker level calculated
+de: Wo werden die Messpunkte bei der Entzerrung genutzt?; nutzt es alle Punkte; Mittelwert der Punkte; welcher Punkt zählt mehr; wozu dienen die Messpunkte
+> Una cassa risulta spenta
+it: Dice che una cassa è spenta: cosa faccio?; canale spento; cassa scollegata; punto non salvato sembra spento; ho misurato con un canale spento; una cassa non suona durante la misura; sinistra più alta della destra dopo la correzione; canale spento equalizza il rumore; confonde i canali; sinistra staccata durante la misura; una cassa era spenta e il programma l'ha alzata
+en: It says a speaker is off: what do I do?; channel off; speaker disconnected; point not saved seems off; I measured with one channel off; a speaker does not play during the measurement; left louder than right after the correction; one speaker was off during the measurement; left speaker disconnected while measuring
+de: Es heißt, ein Lautsprecher ist aus: Was tun?; Kanal aus; Lautsprecher nicht angeschlossen; Punkt nicht gespeichert scheint aus; mit einem ausgeschalteten Kanal gemessen; ein Lautsprecher spielt bei der Messung nicht; Lautsprecher war beim Messen aus; ein Lautsprecher war ausgeschaltet

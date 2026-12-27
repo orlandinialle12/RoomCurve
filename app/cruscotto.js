@@ -27,7 +27,11 @@
   }
   const casse = () => A().chList(), banchi = () => A().savedSlots();
   async function estremi(p) { let u = { v: 0 }, d = { v: 0 }; for (const k of casse()) if (p.ch[k]) (await filtri(p, k)).forEach((v, i) => { if (G[i] < 20 || G[i] > 20000) return; if (v > u.v) u = { v, f: G[i] }; if (v < d.v) d = { v, f: G[i] }; }); return { u, d }; }
-  async function dati(p, k) { const m = await misure(p), v = await filtri(p, k), a = m && m.ch[k]; if (!a) return { v }; const t = m.tg[k] || G.map(() => 0), sub = k === 3, off = CAL.bandMean(a, sub ? 40 : 300, sub ? 100 : 2000) - CAL.bandMean(t, sub ? 40 : 300, sub ? 100 : 2000); return { v, i: a.map(x => x - off), t, o: a.map((x, i) => x - off + v[i]) }; }
+  // Sinistra e destra stanno sulla stessa scala: prima ogni cassa era riportata a zero da sola e una cassa spenta sembrava forte come l'altra, o di più
+  const COP = { 0: 1, 1: 0, 4: 5, 5: 4, 6: 7, 7: 6 }, liv = (a, t, sub) => CAL.bandMean(a, sub ? 40 : 300, sub ? 100 : 2000) - CAL.bandMean(t, sub ? 40 : 300, sub ? 100 : 2000);
+  async function dati(p, k) { const m = await misure(p), v = await filtri(p, k), a = m && m.ch[k]; if (!a) return { v }; const t = m.tg[k] || G.map(() => 0), sub = k === 3, mia = liv(a, t, sub), c = COP[k], b = c != null && m.ch[c]; let off = mia;
+    if (b) { const sua = liv(b, m.tg[c] || t, false), g = q => q && +q.gain || 0; if (Math.abs(sua - mia) > 0.5) { off = Math.max(mia, sua); const d = g(p.ch[k]) - g(p.ch[c]); return { v, i: a.map(x => x - off), t, o: a.map((x, i) => x - off + v[i] + (mia < sua ? Math.max(0, d) : Math.min(0, d))), giu: sua - mia }; } }
+    return { v, i: a.map(x => x - off), t, o: a.map((x, i) => x - off + v[i]) }; }
   // scarto medio dalla curva voluta, prima e dopo, con lo stesso metro per tutti i banchi (40 Hz - 16 kHz, casse principali, livello a parte)
   async function scarto(p) { let a = 0, b = 0, n = 0; const r = x => { const v = CAL.smooth(x, 3).filter((_, i) => G[i] >= 40 && G[i] <= 16000), m = v.reduce((s, q) => s + q, 0) / v.length; return v.reduce((s, q) => s + (q - m) ** 2, 0) / v.length; };
     for (const k of casse()) { if (k === 3) continue; const d = await dati(p, k); if (!d.i) continue; a += r(d.i.map((v, i) => v - d.t[i])); b += r(d.o.map((v, i) => v - d.t[i])); n++; } return n ? [Math.sqrt(a / n), Math.sqrt(b / n)] : null; }

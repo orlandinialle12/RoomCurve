@@ -3,6 +3,26 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.22.2 — 2026-12-27
+
+**Italiano**
+
+- **Le casse spente non si correggono più**: con un canale spento il microfono sentiva la distorsione e i resti dell'altra cassa, li salvava come misura buona, alzava quel canale di 15 dB e abbassava l'altro. Ora il punto non si salva e il programma dice quale canale controllare. Una cassa molto più debole dell'altra si misura, con un avviso. Vale per rumore rosa e sweep; nelle calibrazioni riaperte la cassa spenta resta com'è.
+- **Bassi corretti già di serie**, con le misure nuove: prima un vuoto della stanza tra 50 e 80 Hz sembrava la fine della cassa e sotto i 100 Hz non si correggeva quasi niente. Ora RoomCurve guarda se il suono torna più in basso. Vale per fase minima, fase mista ed EQ. Provato al computer su tre misure di stanze vere, da confermare all'ascolto.
+- **Pulsanti 6, 9 e 12 dB sempre in vista** in Ascolta: il grafico, i dB usati e il volume massimo si aggiornano subito, anche scrivendo il numero. Sotto c'è scritto quanto alza ogni cassa, dove si ferma e quale regola la ferma.
+- **Sbloccando i 9 o 12 dB, limiti più alti nei bassi**, solo con misure nuove: 6 dB a 40 Hz, 8 a 50, 10 a 60 e 12 da 80 Hz. Chi non sblocca resta ai limiti di prima. Parti a volume basso.
+- **La fase minima è la scelta consigliata**. La fase mista corregge la fase solo se nei punti misurati rende i bassi più asciutti; altrimenti usa gli stessi filtri della fase minima, senza ritardo aggiunto. Per cambiare una calibrazione vecchia serve una misura nuova.
+- **Grafico del banco**: sinistra e destra stanno sulla stessa scala, quindi si vede se una è più piano. **Aiuto**: risposte nuove su «12 dB ma non alza», «480 punti», «fase mista senza fuoco» e canale spento. Le calibrazioni salvate suonano come prima.
+
+**English**
+
+- **Speakers that are off are no longer corrected**: with one channel off, the microphone heard the distortion and leakage of the other speaker, saved them as a good measurement, raised that channel by 15 dB and lowered the other. Now the point is not saved and the program says which channel to check. A speaker much weaker than the other is measured, with a warning. It applies to pink noise and sweep; in reopened calibrations the speaker that was off is left as it is.
+- **Bass corrected by default**, with new measurements: before, a room dip between 50 and 80 Hz looked like the end of the speaker and almost nothing was corrected below 100 Hz. Now RoomCurve checks whether the sound comes back lower down. It applies to minimum phase, mixed phase and EQ. Tested on the computer on three real-room measurements, to be confirmed by listening.
+- **6, 9 and 12 dB buttons always in view** in Listen: the graph, the dB used and the maximum volume update at once, also when typing the number. Below, it says how much each speaker boosts, where it stops and which rule stops it.
+- **Unlocking 9 or 12 dB raises the bass limits**, only with new measurements: 6 dB at 40 Hz, 8 at 50, 10 at 60 and 12 from 80 Hz. Without unlocking, the earlier limits stay. Start at low volume.
+- **Minimum phase is the recommended choice**. Mixed phase corrects the phase only if it makes the bass tighter at the measured points; otherwise it uses the same filters as minimum phase, with no added delay. Changing an old calibration takes a new measurement.
+- **Bank graph**: left and right share the same scale, so you can see if one is quieter. **Help**: new answers on “12 dB but it does not boost”, “480 points”, “mixed phase loses focus” and a channel that is off. Saved calibrations sound as before.
+
 ## 3.22.1 — 2026-12-27
 
 **Italiano**
