@@ -530,9 +530,9 @@ buildMeters();
 const metIn=Array(8).fill(0);
 const mIn=$$('[data-met="in"] .mt i'),mOut=$$('[data-met="out"] .mt i');
 function frame(){const CL=D?chList():LAYOUTS['5.1'];
- mIn.forEach((m,i)=>m.style.height=(100-LV[i]*100)+'%');mOut.forEach((m,i)=>m.style.height=(100-(CL.includes(i)?LO[i]:0)*100)+'%');
- $$('[data-met="out"] .ch').forEach((c,i)=>c.hidden=!CL.includes(i));{const t=performance.now();$$('[data-met="in"] .ch').forEach((c,i)=>{if(LV[i]>.02)metIn[i]=t;c.hidden=!CL.includes(i)&&!(metIn[i]&&t-metIn[i]<4000)})}
- $$('[data-met="in"] .clip').forEach((c,i)=>c.classList.toggle('on',!!CLIP.in[i]));$$('[data-met="out"] .clip').forEach((c,i)=>c.classList.toggle('on',!!CLIP.out[i]));
+ mIn.forEach((m,i)=>m.style.height=(100-LV[i]*100)+'%');mOut.forEach((m,j)=>{const i=j%LBL.length;m.style.height=(100-(CL.includes(i)?LO[i]:0)*100)+'%'});
+ $$('[data-met="out"] .ch').forEach(c=>c.hidden=!CL.includes(+c.dataset.ch));{const t=performance.now();$$('[data-met="in"] .ch').forEach((c,i)=>{if(LV[i]>.02)metIn[i]=t;c.hidden=!CL.includes(i)&&!(metIn[i]&&t-metIn[i]<4000)})}
+ $$('[data-met="in"] .clip').forEach((c,i)=>c.classList.toggle('on',!!CLIP.in[i]));$$('[data-met="out"] .clip').forEach((c,j)=>c.classList.toggle('on',!!CLIP.out[j%LBL.length]));
  requestAnimationFrame(frame)}
 // nome breve della scheda: «CABLE Input (VB-Audio Virtual Cable)» → «CABLE Input», «Altoparlanti (DIYINHK USB Audio)» → «DIYINHK USB Audio»
 function shortDev(n){n=String(n||'');const m=n.match(/^(.*?)\s*\((.+)\)\s*$/);if(!m)return n;return/^(altoparlanti|speakers?|cuffie|headphones|uscita digitale|digital output|line|linea|realtek.*|output)$/i.test(m[1].trim())?m[2].replace(/\s+(high definition )?audio$/i,'').trim()||m[2]:m[1]}
@@ -675,7 +675,7 @@ function renderStatus(){if(!D)return;syncSlotKeys();syncVolumeKeys();renderAuto(
  // il testo si riscrive solo se cambia: riscriverlo a ogni aggiornamento dello stato faceva perdere i clic (premuto su un testo, rilasciato su quello nuovo)
  {const h=D.dsp.on?'Dopo<small>con la correzione</small>':'Prima<small>senza correzione'+(ao?' · '+ao.toFixed(1)+' dB':'')+'</small>';if(ab.__h!==h){ab.__h=h;ab.innerHTML=h}}
  document.body.classList.toggle('simple',D.ui!=='expert');if(curView()==='motore')inputFold();
- renderSum();window.RCCruscotto&&window.RCCruscotto.aggiorna();renderGuide();renderTones();renderVlc();window.__refBox&&window.__refBox();
+ renderSum();window.RCCruscotto&&window.RCCruscotto.aggiorna();window.RCFascia&&window.RCFascia.aggiorna();renderGuide();renderTones();renderVlc();window.__refBox&&window.__refBox();
  $('#onair').className='led'+(r?(D.dsp.on?' ok':''):'');
  const hc=hasCorr();$('#pSt').textContent=r?(E.measuring?'Misura in corso':hc&&D.dsp.on?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo';
  $('#pSub').textContent=r?(D.mute?'Muto':'Tutto l\'audio del PC passa dal DSP'):hc?'Avvialo per sentire la correzione':'Avvialo per sentire e per misurare';
@@ -1004,7 +1004,7 @@ async function renderSettings(){
  $('#sPreview').checked=D.targetPreview===true;
  $('#previewLabel').textContent=volumeText('Mostra la curva sul desktop','Show playback target on desktop','Zielkurve auf dem Desktop anzeigen')+' · Ctrl+Alt+G';
  {const fa=$('#ftA'),fs=$('#ftS');if(fa&&window.RC_FIT){fa.closest('.fitrow').hidden=!(X.zoomSet&&X.zoomGet);fa.classList.toggle('act',window.RC_FIT()!=='std');fs.classList.toggle('act',window.RC_FIT()==='std')}}
- {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=globalCap();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · Cartella con misure e impostazioni: '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+ {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}const cy=$('#clY'),cn=$('#clN');if(cy){cy.classList.toggle('act',!!window.RC_COLORI);cn.classList.toggle('act',!window.RC_COLORI)}}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=globalCap();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · Cartella con misure e impostazioni: '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -1034,6 +1034,7 @@ document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.tar
   case'wzs':if(window.RCWz)window.RCWz.go(b.dataset.v);break;
   case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast((window.RC_tr||((s)=>s))(D.dsp.on?'Audio con correzione':'Audio senza correzione (passante, DSP spento)'));break;
   case'fit':if(window.RC_setFit)window.RC_setFit(b.dataset.v);renderSettings();break;
+  case'colori':if(window.RC_setColori)window.RC_setColori(b.dataset.v==='1');renderSettings();break;
   case'bg':if(window.RC_setBg)window.RC_setBg(b.dataset.v==='1');renderSettings();break;
   case'theme':if(window.RC_setTheme)window.RC_setTheme(b.dataset.v);break;
   case'sum-open':window.__calGo&&window.__calGo('esp');location.hash='calibrazione';break;

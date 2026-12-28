@@ -14,15 +14,10 @@
     return `<div class="strt"><ol class="stp" aria-label="La strada in quattro passi">${PASSI.map((n, i) => {
       const k = i + 1, cur = s.step === k && !s.end, ok = s.done[i] && !cur && (!!s.end || k < s.step), off = !s.can[i];
       return `<li><button data-c="vaia" data-p="${k}" class="${cur ? 'cur' : ''}${ok ? ' ok' : ''}" aria-current="${cur ? 'step' : 'false'}"${off ? ` disabled title="${esc(s.why || '')}"` : ''}><i>${ok ? '✓' : k}</i><span>${n}</span></button></li>`;
-    }).join('')}</ol>${s.whyBtn ? `<button class="stq${s.whyOn ? ' act' : ''}" data-why aria-pressed="${s.whyOn}" title="Mostra o nasconde le spiegazioni sotto ai comandi">? Spiegazioni</button>` : ''}</div>${s.vol ? dopo() : ''}${s.sub || say ? `<div class="strw">` : ''}${s.sub ? `<div class="sbs" role="group" aria-label="Schermate del passo">${s.sub.map(x => `<button data-a="wzs" data-v="${x.k}" class="${x.cur ? 'act' : ''}" aria-current="${x.cur}">${x.d ? '<i>✓</i> ' : ''}<span>${esc(x.l)}</span>${x.n ? ` <small>${esc(x.n)}</small>` : ''}${x.warn ? ' <b class="warnb" title="Manca il file di calibrazione del microfono">!</b>' : ''}</button>`).join('')}</div>` : ''}<p class="stw${s.bad ? ' bad' : s.end ? ' ok' : ''}${say ? '' : ' sr'}" role="status"><span>${esc(s.end ? s.where.charAt(0).toUpperCase() + s.where.slice(1) : s.where)}</span>${s.fix ? ` <button class="sm"${at(s.fix.at)}>${esc(s.fix.t)}</button>` : ''}</p>${s.sub || say ? '</div>' : ''}${s.help ? `<p class="sth">${s.help}</p>` : ''}`;
+    }).join('')}</ol>${s.whyBtn ? `<button class="stq${s.whyOn ? ' act' : ''}" data-why aria-pressed="${s.whyOn}" title="Mostra o nasconde le spiegazioni sotto ai comandi">? Spiegazioni</button>` : ''}</div>${s.sub || say ? `<div class="strw">` : ''}${s.sub ? `<div class="sbs" role="group" aria-label="Schermate del passo">${s.sub.map(x => `<button data-a="wzs" data-v="${x.k}" class="${x.cur ? 'act' : ''}" aria-current="${x.cur}">${x.d ? '<i>✓</i> ' : ''}<span>${esc(x.l)}</span>${x.n ? ` <small>${esc(x.n)}</small>` : ''}${x.warn ? ' <b class="warnb" title="Manca il file di calibrazione del microfono">!</b>' : ''}</button>`).join('')}</div>` : ''}<p class="stw${s.bad ? ' bad' : s.end ? ' ok' : ''}${say ? '' : ' sr'}" role="status"><span>${esc(s.end ? s.where.charAt(0).toUpperCase() + s.where.slice(1) : s.where)}</span>${s.fix ? ` <button class="sm"${at(s.fix.at)}>${esc(s.fix.t)}</button>` : ''}</p>${s.sub || say ? '</div>' : ''}${s.help ? `<p class="sth">${s.help}</p>` : ''}`;
   }
-  // le funzioni che servono dopo aver salvato, in una riga sola sotto ai passi: il cruscotto con le sue schede, poi Analizzatore, DSP e Opzioni
-  const DOPO = [['sinottico:1', 'Volume'], ['sinottico:2', 'Toni'], ['sinottico:3', 'Suono'], ['sinottico:4', 'Livelli'], ['sinottico:5', 'Stato e prove'], ['rta', 'Analizzatore'], ['dsp', 'DSP'], ['impostazioni', 'Opzioni']];
-  function dopo() {
-    const h = location.hash.slice(1), D = window.__app.D, ora = h === 'sinottico' ? 'sinottico:' + ((D.tabs || {}).sinottico || 1) : h;
-    return `<div class="dopos" role="group" aria-label="Dopo aver salvato"><b>Dopo aver salvato</b>${DOPO.map(([k, n]) => `<button data-dopo="${k}" class="${k === ora ? 'cur' : ''}" aria-current="${k === ora ? 'page' : 'false'}">${n}</button>`).join('')}</div>`;
-  }
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dopo]'); if (!b) return; const [h, i] = b.dataset.dopo.split(':'); if (i) window.RCSchede.go(h, +i); location.hash = '#' + h; render(); });
+  // menu a sinistra (fascia.js): ogni voce apre la sua pagina
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dopo]'); if (!b) return; const [h, i] = b.dataset.dopo.split(':'); if (h === 'incroci') { window.__vaiIncroci && window.__vaiIncroci(); return; } if (i) window.RCSchede.go(h, +i); location.hash = '#' + h; render(); });
   function foot(s) {
     const b = s.back, n = s.next, k = s.skip;
     return `${b ? `<button class="wzback"${at(b.at)}>${esc(b.t)}</button>` : '<span></span>'}<span class="wznextw">${s.extra ? `<button class="sm"${at(s.extra.at)}>${esc(s.extra.t)}</button>` : ''}${k ? `<button class="wzskip"${at(k.at)}>${esc(k.t)}</button>` : ''}${n ? `<button class="wznext${n.act ? ' act' : ''}"${at(n.at)}${n.off ? ' disabled' : ''}>${esc(n.t)}</button>` : ''}</span>`;
@@ -35,7 +30,7 @@
   function render() {
     const A = document.getElementById('strada'), B = document.getElementById('avanti'); if (!A || !B || !window.__strada) return;
     let s = null; try { s = window.__strada(); } catch (e) { console.error(e); }
-    if (s && window.__app && window.__app.D.ui === 'expert') { s.whyBtn = true; s.whyOn = !!window.__app.D.why; s.vol = window.__app.savedSlots().length || window.__app.camMode() ? location.hash === '#sinottico' ? 2 : 1 : 0; }
+    if (s && window.__app && window.__app.D.ui === 'expert') { s.whyBtn = true; s.whyOn = !!window.__app.D.why; }
     // un avviso sta in un posto solo: se la pagina ha già il suo riquadro con il pulsante, la riga in alto non lo ripete; il pulsante che serve è quello grande in basso
     const box = s && s.bad && [...document.querySelectorAll('main .view.cur .vbbox')].find(e => e.offsetParent !== null);
     if (box) s.hush = 1;
