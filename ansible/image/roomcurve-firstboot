@@ -420,10 +420,8 @@ def apply_server_settings(yml):
     except ValueError:
         log('invalid roomcurve_server_port; keeping baked default')
         return False
-    key = yml.get('roomcurve_server_key', 'changeit')
-    if key == '':
-        key = ''
-    elif len(key) < 8 or not KEY_RE.match(key):
+    key = yml.get('roomcurve_server_key', '')
+    if key and (len(key) < 8 or not KEY_RE.match(key)):
         log('invalid roomcurve_server_key; keeping baked default')
         return False
 
@@ -555,10 +553,14 @@ def copy_setup_files(config_dir):
         log('could not list setup files: ' + str(e))
         return
     for name in names:
+        # NetworkManager already has the password in a file only root can read.
+        if name.lower() == 'roomcurve-wifi.txt':
+            continue
         src = os.path.join(config_dir, name)
         if os.path.isfile(src):
             try:
-                shutil.copy2(src, os.path.join(dst, name))
+                shutil.copyfile(src, os.path.join(dst, name))
+                os.chmod(os.path.join(dst, name), 0o600)
             except OSError as e:
                 log('could not copy setup file %s: %s' % (name, e))
 

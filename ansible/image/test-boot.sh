@@ -12,5 +12,5 @@ for M in uefi bios; do
   C=$(curl -s -m 10 -o /tmp/p.html -w '%{http_code}' "http://127.0.0.1:9780/?k=$k"); N=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:9780/"); echo "$M: with code $C, without code $N, page $(wc -c < /tmp/p.html) bytes, code length ${#k}"
   [ "$C" = 200 ] && { [ "$N" = 302 ] || [ "$N" = 403 ]; } && grep -q RoomCurve /tmp/p.html || bad=1; grep -o '__RC_BOOT *= *{.\{0,400\}' /tmp/p.html | sed "s/$k/***/g" | head -2; echo "$k" > /tmp/k-$M
   kill $P; wait $P 2>/dev/null; rm -f "$O/t-$M.qcow2"; done
-# The shipped default web token is intentionally the same until the user changes it.
-[ -s /tmp/k-uefi ] && [ -s /tmp/k-bios ] || bad=1; exit $bad
+[ -s /tmp/k-uefi ] && [ -s /tmp/k-bios ] || bad=1
+cmp -s /tmp/k-uefi /tmp/k-bios && { echo "SAME CODE ON TWO MACHINES"; bad=1; }; exit $bad

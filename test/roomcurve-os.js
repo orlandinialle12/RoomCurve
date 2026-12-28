@@ -262,6 +262,16 @@ for (const f of [['ansible', 'site.yml'], ['ansible', 'receivers.yml']]) assert.
     assert.ok(!fs.existsSync(path.join(tmp, 'etc', 'systemd', 'user', 'roomcurve-server.service.d', '10-bind-port.conf')));
     assert.ok(fs.existsSync(path.join(tmp, 'etc', 'roomcurve', 'image-setup.done')));
     assert.ok(fs.existsSync(path.join(tmp, 'etc', 'roomcurve', 'image-setup', 'roomcurve.txt')));
+    assert.ok(!fs.existsSync(path.join(tmp, 'etc', 'roomcurve', 'image-setup', 'roomcurve-wifi.txt')), 'the Wi-Fi password is not copied');
+    assert.equal(fs.statSync(path.join(tmp, 'etc', 'roomcurve', 'image-setup', 'all.yml')).mode & 0o077, 0, 'the copied code is for root only');
+
+    // As shipped: no code is baked in, every machine generates its own.
+    cleanRoot();
+    for (const n of ['all.yml.example', 'all.yml.roomcurveos.example'])
+      assert.match(read('ansible', 'group_vars', n), /^roomcurve_server_key: ""$/m, n + ': no shared code');
+    runFirstboot({ yml: read('ansible', 'group_vars', 'all.yml.roomcurveos.example') });
+    assert.doesNotMatch(t('etc', 'roomcurve', 'server.env'), /ROOMCURVE_SERVER_KEY/);
+    assert.match(t('etc', 'systemd', 'user', 'roomcurve-server.service.d', '10-image-config.conf'), /ROOMCURVE_SERVER_PORT=80$/m);
 
     cleanRoot();
     runFirstboot({});
