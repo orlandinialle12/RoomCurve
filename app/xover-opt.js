@@ -55,9 +55,9 @@ const RCXover = (() => {
     c.bmx={...c.bmx};
     for(const g of p.groups)c.bmx[g]=p.values[g]===p.hz?null:p.values[g];
   }
-  // Extra speaker volume (dB) a suggestion may cost, chosen by the project owner. Beyond it
-  // RoomCurve says the price and leaves the choice to the user. Above LOCAL Hz the sub can be located.
-  const RESERVE_LIMIT=3, LOCAL=80;
+  // Extra speaker volume (dB) a suggestion may cost. Beyond it RoomCurve says the price next to Apply and
+  // leaves the choice to the user. +1 until the listening tests justify more. Above LOCAL Hz the sub can be located.
+  const RESERVE_LIMIT=1, LOCAL=80;
   function decision(rows){
     const [base,...rest]=rows;
     if(!base?.plan.baseline||!rest.length||rows.some(r=>!Number.isFinite(r.cost)))return null;

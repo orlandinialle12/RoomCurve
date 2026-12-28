@@ -6,10 +6,10 @@ const D=require('../app/dsp.js'),CAL=require('../app/calmath.js');
 const groups=['fr','c','sur','rear'],plan=(hz,baseline=false)=>({groups,hz,values:Object.fromEntries(groups.map(g=>[g,hz])),...(baseline?{baseline:true}:{})});
 const base={plan:plan(80,true),cost:3,worst:3,reserve:2};
 const row=(o={})=>({plan:plan(100),cost:2.7,worst:3,reserve:5.5,...o});
-const originalDecision=rows=>{const [b,...r]=rows;if(!b?.plan.baseline||!r.length||rows.some(x=>!Number.isFinite(x.cost)))return null;const best=r.sort((a,b)=>a.cost-b.cost)[0];return b.cost-best.cost<Math.max(.15,.03*b.cost)||best.worst>b.worst+.15||best.reserve>b.reserve+3?null:best};
+const originalDecision=rows=>{const [b,...r]=rows;if(!b?.plan.baseline||!r.length||rows.some(x=>!Number.isFinite(x.cost)))return null;const best=r.sort((a,b)=>a.cost-b.cost)[0];return b.cost-best.cost<Math.max(.15,.03*b.cost)||best.worst>b.worst+.15||best.reserve>b.reserve+1?null:best};
 // Independent reference of the pre-change decision, including boundary cases,
 // ties, relative threshold and every combination of the three guards.
-for(const cost of [0,1,3,10,20])for(const gain of [-.1,0,.14,.15,.16,.29,.3,.39,.4,1])for(const worst of [2.9,3,3.15,3.16])for(const reserve of [1,2,3,5,5.01,7]){
+for(const cost of [0,1,3,10,20])for(const gain of [-.1,0,.14,.15,.16,.29,.3,.39,.4,1])for(const worst of [2.9,3,3.15,3.16])for(const reserve of [1,2,3,3.01,5,7]){
   const a={...base,cost},b=row({cost:cost-gain,worst,reserve}),c=row({plan:plan(110),cost:b.cost});
   assert.equal(opt.decision([a,b,c]),originalDecision([a,b,c]));
 }
@@ -21,8 +21,8 @@ assert.equal(opt.comparison([base,row()],4).small,false);
 assert.equal(opt.comparison([base,row({cost:2.5})],2).small,false);
 assert.equal(opt.comparison([base,row({cost:2.9})],2).manual,false);
 assert.equal(opt.comparison([base,row({worst:3.16})],2).manual,false);
-assert.equal(opt.comparison([base,row({reserve:5})],2).manual,false);
-assert.equal(opt.decision([base,row({reserve:5})]).plan.hz,100);
+assert.equal(opt.comparison([base,row({reserve:3})],2).manual,false);
+assert.equal(opt.decision([base,row({reserve:3})]).plan.hz,100);
 assert.equal(opt.comparison([base,row({reserve:NaN})],2),null);
 const a={...base,metrics:groups.flatMap((g,j)=>Array.from({length:g==='c'?1:2},()=>({group:g,shape:j+1,cost:1})))},
   b={...row(),metrics:a.metrics.map(m=>({...m,shape:m.shape+(m.group==='fr'?-1:m.group==='c'?1:m.group==='sur'?.6:0),cost:.8}))};

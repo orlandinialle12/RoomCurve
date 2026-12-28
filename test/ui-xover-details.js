@@ -77,8 +77,8 @@ const fs=require('node:fs'),path=require('node:path');
       // A candidate failing the worst-group guard cannot be manually applied.
       await page.evaluate(()=>{window.__case='worst'});await run();assert.equal(await apply.count(),0);
       assert.equal(await state(),before);
-      // recommended, but 2 dB quieter: said in words next to Apply
-      await page.evaluate(()=>{window.__case='costly'});await run();assert.equal(await apply.count(),1);assert.match(await output.textContent(),{en:/Another 2\.0 dB of volume is lost/,it:/Si perdono altri 2,0 dB di volume/,de:/Weitere 2,0 dB Lautstärke/}[lang]);
+      // better score, but 2 dB quieter: said in words next to Apply, whatever the limit is
+      await page.evaluate(()=>{window.__case='costly'});await run();assert.equal(await apply.count(),1);assert.match(await output.textContent(),{en:/another 2\.0 dB of volume is lost/i,it:/si perdono altri 2,0 dB di volume/i,de:/weitere 2,0 dB Lautstärke/i}[lang]);
       await page.evaluate(()=>{window.__case='headroom'});await run();assert.equal(await apply.count(),1);
       // Existing stale comparison protection applies to the manual path too.
       await page.evaluate(()=>{__app.D.calib.bm.xover=90});await apply.evaluate(b=>b.click());assert(await apply.isDisabled());

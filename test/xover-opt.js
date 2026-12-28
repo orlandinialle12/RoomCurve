@@ -58,7 +58,7 @@ assert.equal(api.plans(options,estimate,NaN).length,0);
 const baseline={plan:plans[0],cost:3,worst:3,reserve:2};
 const better={plan:mixed,cost:2.5,worst:2.5,reserve:2};
 assert.equal(api.decision([baseline,better]),better);
-for(const invalid of [{cost:2.99},{cost:NaN},{worst:4},{reserve:5.1}]){
+for(const invalid of [{cost:2.99},{cost:NaN},{worst:4},{reserve:3.1}]){
   assert.equal(api.decision([baseline,{...better,...invalid}]),null);
 }
 const grid=cal.GRID, target=grid.map(()=>0);
