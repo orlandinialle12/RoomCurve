@@ -7,7 +7,7 @@
   const light = root.RC_THEME === 'light';
   // L, R, C, LFE, Ls, Rs, Lrs, Rrs e i sub in più: tinte spente, abbastanza diverse da riconoscersi quando le linee stanno insieme; più scure sul bianco
   const CH = light ? ['#2f6390', '#99474a', '#80662a', '#5f5794', '#2f716a', '#8a4a74', '#56733c', '#94602f', '#725538', '#2f6f85', '#7a3c69', '#565d64', '#666a2c']
-    : ['#7ba6c9', '#c98d8d', '#c7b27c', '#a29ac6', '#7fb0a8', '#bf96b0', '#9cb58a', '#c79f78', '#b39a80', '#86b6c6', '#b58aac', '#a9adb1', '#b5b782'];
+    : ['#7f9db3', '#b18c8c', '#c7b27c', '#a29ac6', '#7fb0a8', '#bf96b0', '#9cb58a', '#c79f78', '#b39a80', '#86b6c6', '#b58aac', '#a9adb1', '#b5b782'];
   const C = light ? { prima: '#7b8086', dopo: '#0c7390', obiettivo: '#8a6a1c', filtro: '#8c5a34', misurato: '#111417', stanza: '#5a6f86', sfondo: '#ffffff' }
     : { prima: '#8d9195', dopo: '#82b5c2', obiettivo: '#cbbb86', filtro: '#b8906c', misurato: '#eceeef', stanza: '#8ba3ba', sfondo: '#0f1216' };
   const G = {

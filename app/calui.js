@@ -1725,7 +1725,7 @@ function wDis(){const c=C(),a=WZDIS[c.arr]||[ARR[c.arr].name,''],tot=ARR[c.arr].
   <div class="sq"><div class="sqp"><div class="sqt"><b>${c.fast3?'Solo 3 punti, veloce':'Tutti i '+tot+' punti'}</b><span>${c.fast3?'La correzione vale soprattutto per il tuo posto.':'La scelta migliore: la correzione vale per tutta la zona intorno alla testa.'}</span></div><button class="sqc" data-c="fast3" data-v="${c.fast3?0:1}">${c.fast3?'Misura tutti i punti':'Ho poco tempo'}</button></div></div>
   <p class="wzline">🎤 Microfono su un'asta, mai in mano.</p>${nearTip()}${M&&M.arr&&M.arr!==arrKey()&&measured().length?'<p class="wzline bad">Le misure fatte sono di un\'altra posizione e verranno cancellate alla prossima misura.</p>':''}</div></div></div>`}
 // 3.13.1 (idea di Mauro): vicino a una cassa pochi centimetri contano molto di più che lontano. Promemoria breve, solo pratico.
-function nearTip(){return`<p class="wzline wztip">📏 Più il microfono è vicino a una cassa, più pochi centimetri cambiano il livello: spostarlo di 10 cm a 1 m dalla cassa cambia circa 1 dB, a 3 m circa 0,3 dB. Misura dove ascolti davvero e tieni il microfono fermo sul treppiede.</p>`}
+function nearTip(){return`<p class="wzline wztip">Più il microfono è vicino a una cassa, più pochi centimetri cambiano il livello: spostarlo di 10 cm a 1 m dalla cassa cambia circa 1 dB, a 3 m circa 0,3 dB. Misura dove ascolti davvero e tieni il microfono fermo sul treppiede.</p>`}
 
 // dove va il microfono rispetto al punto 1, in centimetri (i punti sono in metri: x sinistra/destra, y avanti/indietro, z alto/basso)
 function ptDist(q){if(!q||q[3])return'';const[x,y,z]=q,cm=v=>Math.round(Math.abs(v)*100),L=window.RC_LANG,a=[];
@@ -1804,7 +1804,13 @@ function votoDi(){const S=CAL.summary(R),i=C().slots.findIndex(s=>s&&s.id===C().
  return v&&v.scoreAfter!=null?{b:v.scoreBefore,a:v.scoreAfter,n:A.calNm(p.name)}:{b:S.scoreBefore,a:S.scoreAfter,n:''}}
 // con quali scelte è stato calcolato il voto: due banchi con scelte diverse hanno voti diversi, e qui si vede perché
 const inSay=c=>(INQ.find(x=>x[0]===((c&&c.intensity)||'normal'))||INQ[0])[1],znSay=c=>((c&&c.intensity)||'normal')==='strong'||(c&&+c.limit)>=20000?'tutta la gamma':`fino a ${(c&&+c.limit)||500} Hz`;
-const votoCon=()=>`<p class="gsay votoc">${TR('Voto calcolato con:')} <b>${TR(inSay(C()))}</b>, ${TR(znSay(C()))}. ${TR('Se cambi le scelte in Ascolta cambia anche il voto.')}</p>`;window.RCScelte={intensita:inSay,zona:znSay,
+const votoCon=()=>`<p class="gsay votoc">${TR('Voto calcolato con:')} <b>${TR(inSay(C()))}</b>, ${TR(znSay(C()))}${C().bm.on&&(C().intensity||'normal')!=='soft'?', '+TR(`bassi al subwoofer fino a ${C().bm.xover} Hz`):''}. ${votoMosso()||TR('Se cambi le scelte in Ascolta cambia anche il voto.')}</p>`;
+// il voto si rifà solo quando cambia una scelta: qui si dice quale, così un punto in più o in meno non sembra un errore. Con le stesse scelte il voto è sempre lo stesso
+let VM=null;
+function votoMosso(){const c=C(),k=calKey(),v=votoDi().a,g=(c.groups||{}).fr||{},s={'Curva':g.base==='custom'?JSON.stringify(g.pts):g.base,'Quanto correggere':c.intensity||'normal','Aumento massimo':c.maxBoost,'Zona corretta':+c.limit||500,'Bassi: da dove correggere':+c.loB||0,'Bassi dei diffusori al subwoofer':c.bm.on?c.bm.xover:0,'Tipo di filtro':c.mode},o=VM;
+ if(!o||o.d!==(M&&M.date))VM={k,v,s,d:M&&M.date,m:''};
+ else if(o.k!==k){const w=Object.keys(s).filter(x=>s[x]!==o.s[x]).map(x=>TR(x));VM={k,v,s,d:o.d,m:v===o.v?'':`${TR(`Il voto è passato da ${o.v} a ${v} perché è cambiata una scelta:`)} ${w.length?w.join(', '):TR('nei dettagli')}.`}}
+ return VM.m}window.RCScelte={intensita:inSay,zona:znSay,
  // fin dove corregge questa cassa, con le scelte salvate nel banco (20000 = tutta la gamma)
  fino:(c,k)=>{if(!c)return 20000;const g=c.perCh?(k===3?'sub':'k'+k):groupOf(k);return limitOf({...c,groups:c.groups||{}},g)}};
 const votoNm=v=>v.n?`${TR('Calibrazione')} «${esc(v.n)}»`:TR('Calibrazione nuova, non ancora salvata');
@@ -1814,12 +1820,12 @@ function resBox(){const VT=votoDi();const c=C(),S=CAL.summary(R),grp=c.groups[c.
  return`${run||!A.viaVirt()?'':audBox()}<div class="resg"><div class="resl"><div class="resab" role="group" aria-label="Ascolta prima o dopo">
   <button class="resb${live&&!on?' act':''}" data-c="abset" data-v="0" aria-pressed="${live&&!on}"><small>Prima</small><b class="tc">${VT.b}</b><span>▶ Ascolta prima</span></button>
   <button class="resb dopo${live&&on?' act':''}" data-c="abset" data-v="1" aria-pressed="${live&&on}"><small>Dopo</small><b class="tc">${VT.a}</b><span>▶ Ascolta dopo</span></button></div>
-  <p class="wzline resn">${TRY.busy?'Preparo la correzione…':live?(on?'Stai ascoltando <b>con</b> la correzione':'Stai ascoltando <b>senza</b> correzione')+(TRY.on?', non ancora salvata.':'.'):'Fai partire la tua musica e premi «Ascolta prima» e «Ascolta dopo».'}</p>
+  <p class="wzline resn">${TRY.busy?'Preparo la correzione…':live?(on?'Stai ascoltando <b>con</b> la correzione':'Stai ascoltando <b>senza</b> correzione')+(TRY.on?', non ancora salvata.':'.'):'Fai partire la tua musica e premi «Ascolta prima» e «Ascolta dopo».'}</p>${votoMosso()?`<p class="wzline votom" data-no-i18n>${votoMosso()}</p>`:''}
   ${pick('cv','Curva',cv?cv[1]:grp.base==='custom'?'Modificata a mano':(CAL.TARGETS[grp.base]||{name:'—'}).name.split(' (')[0],`<div class="rco">${CVQ.map(([k,l,d])=>opt('rbase',k,grp.base===k,l,d)).join('')}</div>`)}
   ${pick('iq','Quanto correggere',iq?iq[1]:'Normale',`<div class="rco">${INQ.map(([k,l,d])=>opt('wint',k,(c.intensity||'normal')===k,l,d)).join('')}</div>`)}
   ${(c.intensity||'normal')==='soft'?'':mbRow()+mbWhy()}
   ${(c.intensity||'normal')==='strong'?'':pick('lq','Zona corretta',lq&&lq[0]===500?'Automatica':lq?lq[1]:`fino a ${c.limit} Hz`,`<div class="rco">${LIQ.map(([k,l,d])=>opt('rlim',k,(+c.limit||500)===k,l,d)).join('')}</div>`)}
-  ${loOk()?pick('lb','Bassi: da dove correggere',c.loB?`da ${c.loB} Hz`:'Automatico',`<div class="rco">${LBQ.map(([k,l,d])=>opt('lob',k,(+c.loB||0)===k,l,d)).join('')}</div>`):`<div class="rch"><span>Bassi: da dove correggere</span><b>${c.bm.on&&(c.intensity||'normal')!=='soft'?`li suona il subwoofer, sotto i ${c.bm.xover} Hz`:'Automatico'}</b>${c.bm.on?'<button class="sm sqc" data-vaif="incroci">Incroci</button>':''}</div>`}
+  ${loOk()?pick('lb','Bassi: da dove correggere',c.loB?`da ${c.loB} Hz`:'Automatico',`<div class="rco">${LBQ.map(([k,l,d])=>opt('lob',k,(+c.loB||0)===k,l,d)).join('')}</div>`):`<div class="rch"><span>Bassi: da dove correggere</span><b>${c.bm.on&&(c.intensity||'normal')!=='soft'?`li suona il subwoofer, fino a ${c.bm.xover} Hz`:'Automatico'}</b>${c.bm.on?'<button class="sm sqc" data-vaif="incroci">Incroci</button>':''}</div>`}
   <details class="resw" ontoggle="window.__resw=this.open"${window.__resw?' open':''}><summary>Cosa è migliorato</summary><p class="votn" data-no-i18n>${votoNm(VT)}</p>${votoSay(VT.a)}<ul class="reslist">${resWords(S).map(x=>`<li>${x}</li>`).join('')}</ul></details>
   ${bigOn()?'<p class="wzline">⚠ Aumento oltre 6 dB: parti a volume basso.</p>':''}${!(c.mics[0]&&c.mics[0].pts)&&!(M&&M.src==='REW')?'<p class="wzline bad">Manca il file di calibrazione del microfono: la correzione è affidabile solo nei bassi. <button class="sm" data-c="vai" data-s="mic">Carica il file</button></p>':''}</div><div class="resr">${baBig()}</div></div>
   <button class="resd" data-c="det" aria-expanded="${!!detOn()}">${detOn()?'▴ Nascondi i dettagli':'▾ Vedi i dettagli'}<small>${ex?'grafico, canali e tutte le regolazioni':'grafico e curva'}</small></button>`}
@@ -2386,25 +2392,24 @@ function vEsp(){const c=C();if(!M||!measured().length){const n=A.savedSlots().le
  R=R||compute();
  const cp=A.curPreset(),T=window.RC_tr||((s)=>s);
  const vt=votoDi(),mz=cp.calib&&cp.calib.measured&&(!vt.n||cp.id===c.sourceSlotId)?cp.calib.measured:null;
- return`${sumHtml({...CAL.summary(R),scoreBefore:vt.b,scoreAfter:vt.a},{...(mz?{measured:mz}:{}),nome:votoNm(vt)},true)}${votoCon()}<div class="ovg2"><div class="panel" data-s="1"><h3>Salva i filtri in un banco</h3>
+ return`${sumHtml({...CAL.summary(R),scoreBefore:vt.b,scoreAfter:vt.a},{...(mz?{measured:mz}:{}),nome:votoNm(vt)},true)}${votoCon()}<div class="ovg2 sav"><div class="savc"><div class="panel" data-s="1"><h3>Salva i filtri in un banco</h3>
   <p class="note" style="margin-top:0">Puoi tenere fino a 4 calibrazioni diverse (per esempio «Musica», «Cinema in casa», fase mista) e passare dall'una all'altra al volo per confrontarle.</p>
   ${[0,1,2,3].map(i=>{const s=c.slots[i],ok=s&&A.D.dsp.presets.some(p=>p.id===s.id),cur=ok&&A.D.dsp.cur===s.id;return`<div class="slotrow${cur?' cur':''}"><b>Banco ${i+1}${cur?' · attivo':ok?' · salvato':' · vuoto'}</b><span>${ok?`<input class="slotnm" data-c="slotnm" data-i="${i}" value="${esc(A.bankNm(slotName(i)))}" aria-label="Nome del banco ${i+1}" title="Scrivi un nome (es. Divano film) e premi Invio">`+'<small>'+new Date(s.date).toLocaleString('it-IT')+'</small>'+bassState(A.D.dsp.presets.find(p=>p.id===s.id)):'<small>libero: qui puoi salvare un\'altra calibrazione</small>'}</span><button class="pri" data-c="toslot" data-i="${i}">Salva qui</button>${ok&&!cur?`<button data-c="useslot" data-i="${i}">Attiva</button>`:''}</div>`}).join('')}
-  </div>
+  </div>${histPanel()}${bkPanel()}</div>
  ${espoPan(`${esr('Il progetto','Misure, curve e impostazioni: lo riapri e rifai i filtri senza rimisurare.','<button data-c="psave">Salva progetto</button><button data-c="pload">Apri progetto</button>')}
   ${esr('Prima e dopo, per REW',M.verify&&M.verify.date?'Una cartella con file .txt e .wav, anche con il dopo misurato.':'Una cartella con file .txt e .wav. Il dopo è calcolato: per averlo misurato fai la «Misura di verifica».','<button data-c="rewba">Esporta per REW</button>')}
   ${esr('Le misure dei punti','Per REW aperto, come media in un .txt, o in un file di RoomCurve.','<button data-c="torew" title="Con REW aperto e l\'API attiva (Preferenze › API): manda a REW tutte le misure dei punti">Invia a REW</button><button data-c="rew" title="Media dei punti della cassa scelta in Misura, in un file .txt">Per REW</button><button data-c="export" title="Tutte le misure in un file di RoomCurve, da riaprire con «Importa misure»">Esporta misure</button>')}
   ${esr('Filtri per altri programmi','JRiver, Roon, Equalizer APO, CamillaDSP, miniDSP, Audyssey, SigmaStudio.','<button data-c="expfilt">Esporta filtri…</button><button data-c="expady" title="Per amplificatori Denon e Marantz con l\'app MultEQ Editor (in prova)">Audyssey…</button><button data-c="expsigma" title="'+esc(T(c.mode==='peq'?'Esporta i coefficienti biquad 5.23 per SigmaStudio / ADAU170x alla frequenza di campionamento della calibrazione.':'Modo FIR/misto: SigmaStudio esporta solo un’approssimazione PEQ; i filtri FIR originali non sono inclusi.'))+'">SigmaStudio…</button>')}
-  ${A.spkOn()?'<p class="bad">La correzione della cassa non è in questi file: si salva a parte dalla sua pagina.</p>':''}`)}
- ${histPanel()}${bkPanel()}</div>`}
+  ${A.spkOn()?'<p class="bad">La correzione della cassa non è in questi file: si salva a parte dalla sua pagina.</p>':''}`)}</div>`}
 
 /* ---------- storico dei voti e versioni precedenti ---------- */
 function histPanel(){const H=(A.D.history||[]).slice(-20);if(!H.length)return'';const W=520,Hh=150,x=i=>30+i*(W-50)/Math.max(1,H.length-1),y=v=>Hh-22-(v/100)*(Hh-40);
  const ln=k=>{const P=H.map((h,i)=>h.kind===k?[x(i),y(h.score)]:null).filter(Boolean);return P.length>1?`<polyline points="${P.map(p=>p.join(',')).join(' ')}" class="l-${k}"/>`:''};
  const df=d=>new Date(d).toLocaleDateString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT'),{day:'2-digit',month:'2-digit'});
- return`<details class="panel mism" id="storico" data-s="3"><summary>Storico dei voti</summary><svg viewBox="0 0 ${W} ${Hh}" class="hist" role="img" aria-label="Voti nel tempo">${[0,50,100].map(v=>`<line x1="28" x2="${W-14}" y1="${y(v)}" y2="${y(v)}"/><text x="22" y="${y(v)+4}" class="ax">${v}</text>`).join('')}${ln('cal')}${ln('ver')}
+ return`<div class="panel" id="storico" data-s="3"><h3>Storico dei voti</h3><svg viewBox="0 0 ${W} ${Hh}" class="hist" role="img" aria-label="Voti nel tempo">${[0,50,100].map(v=>`<line x1="28" x2="${W-14}" y1="${y(v)}" y2="${y(v)}"/><text x="22" y="${y(v)+4}" class="ax">${v}</text>`).join('')}${ln('cal')}${ln('ver')}
   ${H.map((h,i)=>`<circle cx="${x(i)}" cy="${y(h.score)}" r="5" class="d-${h.kind}"><title>${esc(df(h.date))} · ${h.score}</title></circle>`).join('')}${H.map((h,i)=>i%Math.ceil(H.length/6)===0?`<text x="${x(i)}" y="${Hh-6}" class="ax" text-anchor="middle">${esc(df(h.date))}</text>`:'').join('')}</svg>
   <div class="leg"><span><i class="sw" style="background:var(--ok)"></i> calcolato al salvataggio</span><span><i class="sw" style="background:var(--ink)"></i> misurato con il microfono</span></div>
-  <p class="note">Rifai la verifica ogni tanto, o dopo aver spostato qualcosa: se il voto misurato scende molto, conviene ricalibrare.</p></details>`}
+  <p class="note">Rifai la verifica ogni tanto, o dopo aver spostato qualcosa: se il voto misurato scende molto, conviene ricalibrare.</p></div>`}
 function bkPanel(){const B=A.D.backups||[];if(!B.length)return'';
  return`<details class="panel mism" data-s="3"><summary>Versioni precedenti dei banchi</summary><p class="note" style="margin-top:0">Ogni volta che sovrascrivi un banco, RoomCurve tiene una copia della versione di prima (le ultime 10).</p>
   ${B.map((b,i)=>`<div class="slotrow"><b>Banco ${(b.slot||0)+1}</b><span>${esc(A.bankNm(b.name))}<small>${esc(new Date(b.date).toLocaleString(({en:'en-GB',de:'de-DE'}[window.RC_LANG]||'it-IT')))}${b.score!=null?' · voto '+b.score:''}</small></span><button data-c="bkrest" data-i="${i}">Ripristina</button></div>`).join('')}</details>`}

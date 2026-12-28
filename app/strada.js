@@ -34,10 +34,10 @@
     if (box) s.hush = 1;
     argomento(s);
     if (!s) { A.hidden = true; B.hidden = true; document.body.classList.remove('stnav'); return; }
-    // nelle altre voci del menu il percorso non c'è: lì ci sono le schede della voce (fascia.js). Dagli Incroci si va dritti a salvare
-    const F = window.RCFascia, cal = !F || F.sez() === 'cal', inc = !cal && F.sch() === 'incroci';
+    // nelle altre voci del menu il percorso non c'è: lì ci sono le schede della voce (fascia.js). Gli Incroci si salvano con il pulsante del loro riquadro
+    const F = window.RCFascia, cal = !F || F.sez() === 'cal';
     A.hidden = !!s.solo || !cal; put(A, bar(s));
-    const h = cal ? s.next || s.back || s.skip ? foot(s) : '' : inc && s.next ? foot({ next: s.next }) : ''; put(B, h); B.hidden = !h; document.body.classList.toggle('stnav', !!h); if (F) F.aggiorna();
+    const h = cal ? s.next || s.back || s.skip ? foot(s) : '' : ''; put(B, h); B.hidden = !h; document.body.classList.toggle('stnav', !!h); if (F) F.aggiorna();
   }
   window.RCStrada = { render, PASSI };
 })();

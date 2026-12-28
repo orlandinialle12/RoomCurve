@@ -15,8 +15,7 @@
     ['Ctrl+S', T('Salva la calibrazione', 'Save the calibration', 'Kalibrierung speichern'), passo('esp', 1)],
     ['Ctrl+E', T('Esporta o importa', 'Export or import', 'Exportieren oder importieren'), passo('esp', 2)],
     ['Ctrl+D', T('Canali', 'Channels', 'Kanäle'), () => window.RCFascia.vai('dsp:1')], ['Ctrl+R', T('Analizzatore', 'Analyser', 'Analysator'), () => window.RCFascia.vai('rta')], ['Ctrl+,', T('Opzioni', 'Options', 'Optionen'), () => window.RCFascia.vai('impostazioni')],
-    ['F1', T('Aiuto', 'Help', 'Hilfe'), aiuto], ['F5', T('Aggiorna l\'elenco delle schede', 'Refresh the device list', 'Geräteliste aktualisieren'), () => { premi('dev-ref')(); A().toast(T('Elenco delle schede aggiornato', 'Device list refreshed', 'Geräteliste aktualisiert')); }],
-    ['B', T('Con o senza correzione', 'With or without correction', 'Mit oder ohne Korrektur')], ['S', T('Confronta le ultime due calibrazioni', 'Compare the last two calibrations', 'Die letzten zwei Kalibrierungen vergleichen')]];
+    ['F1', T('Aiuto', 'Help', 'Hilfe'), aiuto], ['F5', T('Aggiorna l\'elenco delle schede', 'Refresh the device list', 'Geräteliste aktualisieren'), () => { premi('dev-ref')(); A().toast(T('Elenco delle schede aggiornato', 'Device list refreshed', 'Geräteliste aktualisiert')); }]];
   const tasto = k => TASTI.find(x => x[0] === k)[2];
   // riga: etichetta, spiegazione corta, comandi [nome, azione, { off, on }]. Qui sta solo quello che non ha già una voce o una scheda sua nel menu a sinistra
   const RIGHE = () => { const a = A(), p = a.curPreset(), c = a.savedSlots().length > 0 || a.camMode(), on = !!a.D.dsp.on, fir = !a.D.dsp.firOff, noF = !(p && p.useFir && c); return [
@@ -36,12 +35,12 @@
   function pagina1() {
     const v = $('#v-altro'); if (!v || !v.classList.contains('cur') || !A() || !A().D) return;
     const R = RIGHE(), h = R.map(([k, n, L]) => `<div class="panel" data-mn="${k}"><h3>${n}</h3>${L.map(([e, d, C], i) => `<div class="espr"><span><b>${e}</b><small>${d}</small></span><div class="espb">${C.map(([t, , o = {}], j) => `<button type="button" data-mi="${k}:${i}:${j}"${o.on !== undefined ? ` class="${o.on ? 'act' : ''}" aria-pressed="${!!o.on}"` : ''}${o.off ? ' disabled title="' + esc(serve) + '"' : ''}>${esc(t)}</button>`).join('')}</div></div>`).join('')}${L.some(x => x[2].some(y => y[2] && y[2].off)) && !(A().savedSlots().length || A().camMode()) ? `<p class="note">${esc(serve)}</p>` : ''}</div>`).join('')
-      + `<div class="panel" data-mn="tasti"><h3>${T('Tasti', 'Keys', 'Tasten')}</h3><table class="tst tsk"><tbody>${TASTI.map(([t, n]) => `<tr><td>${esc(n)}</td><td><kbd>${t}</kbd></td></tr>`).join('')}</tbody></table></div>`;
+      + `<div class="panel" data-mn="tasti"><h3>${T('Tasti con Ctrl', 'Keys with Ctrl', 'Tasten mit Strg')}</h3><table class="tst tsk"><tbody>${TASTI.map(([t, n]) => `<tr><td>${esc(n)}</td><td><kbd>${t}</kbd></td></tr>`).join('')}</tbody></table></div>`;
     if (v.__h !== h) { v.__h = h; v.innerHTML = '<div class="ovg2 pila" data-no-i18n>' + h + '</div>'; }
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#v-altro [data-mi]'); if (b) { const [k, i, j] = b.dataset.mi.split(':'); RIGHE().find(m => m[0] === k)[2][+i][2][+j][1](); } if (location.hash === '#altro') setTimeout(pagina1, 60); });
   window.addEventListener('hashchange', () => setTimeout(pagina1, 0));
-  // scorciatoie: solo con Ctrl (o F1 e F5), mai mentre è aperta una finestra. B e S le ascolta app.js
+  // scorciatoie: solo con Ctrl (o F1 e F5), mai mentre è aperta una finestra. I tasti da soli (M, B, S, 1, 2, 3) li ascolta app.js e stanno in Opzioni
   document.addEventListener('keydown', e => {
     const m = $('#modal'); if (!A() || !A().D || (m && !m.hidden) || e.altKey || e.shiftKey || e.repeat) return; const c = e.ctrlKey || e.metaKey, t = c ? 'Ctrl+' + e.key.toUpperCase() : e.key; if (!c && t !== 'F1' && t !== 'F5') return;
     const x = TASTI.find(y => y[0] === t && y[2]); if (x) { e.preventDefault(); x[2](); }
