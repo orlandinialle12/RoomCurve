@@ -25,9 +25,9 @@
   // una voce che ancora non si può usare dice cosa manca e ci porta: niente pulsanti spenti senza spiegazione
   const manca = document.createElement('div'); manca.id = 'manca'; manca.hidden = true; manca.dataset.noI18n = ''; manca.setAttribute('role', 'alertdialog'); manca.setAttribute('aria-labelledby', 'mancaT'); document.body.append(manca);
   const via = () => { manca.hidden = true; };
-  function dici(b) {
+  function dici(b, nome) {
     let s = null; try { s = window.__strada && window.__strada(); } catch (e) {}
-    const d = (s && s.done) || [], q = Math.max(0, [0, 1, 2, 3].findIndex(i => !d[i])), n = b.textContent;
+    const d = (s && s.done) || [], q = Math.max(0, [0, 1, 2, 3].findIndex(i => !d[i])), n = nome || b.textContent;
     manca.innerHTML = `<b id="mancaT">${T(`${n}: prima salva una calibrazione`, `${n}: save a calibration first`, `${n}: zuerst eine Kalibrierung speichern`)}</b><p>${T('Adesso manca il passo', 'The missing step is', 'Es fehlt der Schritt')} <b>${q + 1} · ${PASSI[q]}</b>.</p><div class="row"><button class="wznext" data-mv="${q + 1}">${T('Vai a', 'Go to', 'Gehe zu')} ${PASSI[q]}</button><button data-mv="0">${T('Chiudi', 'Close', 'Schließen')}</button></div>`;
     manca.hidden = false; const r = b.getBoundingClientRect(); manca.style.top = Math.max(8, Math.min(innerHeight - manca.offsetHeight - 8, r.top - 12)) + 'px'; manca.querySelector('button').focus();
   }
@@ -45,5 +45,5 @@
     lato.querySelectorAll('[data-dopo]').forEach(b => { const k = b.dataset.dopo, no = !c && DOPO.test(k) && k !== 'dsp'; b.classList.toggle('cur', k === ora); b.setAttribute('aria-current', k === ora ? 'page' : 'false'); b.classList.toggle('no', no); b.toggleAttribute('data-manca', no); });
   }
   const parti = setInterval(() => { if (A() && A().D) { clearInterval(parti); aggiorna(); } }, 60);
-  window.addEventListener('hashchange', aggiorna); window.RCFascia = { aggiorna }; document.documentElement.classList.add('cornice');
+  window.addEventListener('hashchange', aggiorna); window.RCFascia = { aggiorna, manca: dici }; document.documentElement.classList.add('cornice');
 })();

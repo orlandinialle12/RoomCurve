@@ -2781,10 +2781,10 @@ window.__calState=()=>{if(!A.D)return{};const c=ensure(),tot=ARR[c.arr].pts.leng
  return{imp:!!c.seen.imp,mic:!!(c.mics[0]&&c.mics[0].deviceId&&c.seen.mic),vol:Object.values(c.volRead||{}).some(v=>v!=null),chk:!!(c.check&&c.check.ok&&c.check.phase===2&&c.check.lay===A.D.dsp.layout),
   mis:n>0&&(n>=tot||!!c.seen.mis),some:n>0,fil:c.slots.some(s=>s&&A.D.dsp.presets.some(p=>p.id===s.id))}};
 window.__calAutoCheck=()=>{const r=autoCheck();A.save();render();return r};
-// menu a sinistra › Incroci: apre i dettagli del passo Ascolta sulla scheda «Bassi», dove stanno incroci e subwoofer
+// menu a sinistra › Incroci, e «Vai lì» dell'Aiuto: aprono i dettagli del passo Ascolta sulla scheda giusta
 const INC='Gestione dei bassi';window.__incOn=()=>detOn()&&ACC.fil===INC;
-window.__vaiIncroci=()=>{const c=ensure();if(!M||!measured().length){A.toast('Per gli incroci servono le misure: misura almeno un punto');location.hash='#calibrazione';window.__calGo('mis');return}
- (c.det=c.det||{})[isEx()?'x':'s']=1;ACC.filE=ACC.filS=ACC.fil=INC;A.save();location.hash='#calibrazione';window.__calGo('fil');render()};
+window.__apriDet=t=>{const c=ensure();(c.det=c.det||{})[isEx()?'x':'s']=1;filTab='curve';ACC.filE=ACC.filS=ACC.fil=t;A.save();location.hash='#calibrazione';window.__calGo('fil');render()};
+window.__vaiIncroci=()=>{if(!M||!measured().length){A.toast('Per gli incroci servono le misure: misura almeno un punto');location.hash='#calibrazione';window.__calGo('mis');return}window.__apriDet(INC)};
 window.__calGo=st=>{if(busy){A.toast('Aspetta la fine della misura');return}const c=ensure();if(c.step!==st){stopLevel();msg='';selPt=null;c.seen[c.step]=true;c.step=st;A.save()}
  if(location.hash!=='#calibrazione')location.hash='calibrazione';else render()};
 window.__calAdy=async()=>{document.getElementById('modal').hidden=true;const r=R||(window.__calR&&window.__calR());if(!r){A.toast('Prima fai la calibrazione');return}const f=await A.X.openText(['ady']);if(!f)return;

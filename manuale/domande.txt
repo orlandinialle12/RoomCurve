@@ -16,7 +16,7 @@ de: Wie viele Punkte muss ich messen?; wie viele Messungen sind nötig; reichen 
 it: Come salvo la correzione?; dove salvo la calibrazione; riaprire una calibrazione salvata; modificare una calibrazione senza rimisurare; quante calibrazioni posso tenere; posso avere più calibrazioni; passare da una calibrazione all'altra; dare un nome al banco; rinominare un banco
 en: How do I save the correction?; where do I save the calibration; reopen a saved calibration; change a calibration without measuring again; how many calibrations can I keep; can I store several calibrations; switch between calibrations; give the bank a name; rename a bank
 de: Wie speichere ich die Korrektur?; wo speichere ich die Kalibrierung; gespeicherte Kalibrierung wieder öffnen; Kalibrierung ändern ohne neu zu messen; wie viele Kalibrierungen kann ich behalten; mehrere Kalibrierungen speichern; zwischen Kalibrierungen wechseln; dem Platz einen Namen geben; Platz umbenennen
-> Curva di ascolto (barra in alto ★
+> Curva di ascolto (sotto i quattro passi ★
 it: Come cambio la curva di ascolto?; passare da Musica a Cinema; cambiare curva senza rimisurare; vorrei un suono più caldo
 en: How do I change the playback target?; switch from Music to Cinema; change the curve without measuring again; I would like a warmer sound
 de: Wie ändere ich die Zielkurve?; von Musik auf Kino wechseln; Kurve ändern ohne neu zu messen; ich möchte einen wärmeren Klang
@@ -92,7 +92,7 @@ de: Mein Verstärker nimmt nur optisch oder Dolby Digital; Filme kommen optisch 
 it: Dove sono finiti Semplice ed Esperto?; non trovo la modalità Esperto; passare a Esperto; tornare alla modalità Semplice; quale interfaccia scelgo
 en: Where did Simple and Expert go?; I cannot find Expert mode; switch to Expert; back to Simple; which interface should I choose
 de: Wo sind Einfach und Experte geblieben?; ich finde den Expertenmodus nicht; zu Experte wechseln; zurück zu Einfach; welche Oberfläche soll ich wählen
-> Menu in alto
+> Menu a sinistra
 it: Dove sono le pagine?; dove trovo l'analizzatore e le opzioni; menu File e Configura; scorciatoie da tastiera; non trovo la pagina DSP; se chiudo la finestra la correzione resta; colori di sfondo delle pagine; perché ogni pagina ha un colore; cosa vuol dire il colore; riga Dopo aver salvato
 en: Where are the pages?; where are the analyser and the options; File and Set up menus; keyboard shortcuts; I cannot find the DSP page; does the correction stay on if I close the window; background colours of the pages; why does each page have a colour; what does the colour mean; After saving row
 de: Wo sind die Seiten?; wo sind Analysator und Optionen; Menüs Datei und Einrichten; Tastenkürzel; ich finde die DSP-Seite nicht; bleibt die Korrektur an, wenn ich das Fenster schließe; Hintergrundfarben der Seiten; warum hat jede Seite eine Farbe; was bedeutet die Farbe; Zeile Nach dem Speichern
@@ -244,7 +244,7 @@ de: Wie spiele ich Stereo auf allen Lautsprechern?; was ist All Channels; Musik 
 it: Come sposto il suono a destra o a sinistra?; bilanciare le casse; destra e sinistra: bilanciare
 en: How do I move the sound right or left?; balance the speakers; balance left and right
 de: Wie verschiebe ich den Ton nach rechts oder links?; Balance der Lautsprecher; Balance links und rechts
-> Schede: a sinistra
+> Comandi: accanto al grafico
 it: Come alzo i bassi e gli alti?; regolare i toni; più acuti; voglio più bassi; bassi più forti nella musica; volume di riferimento; dove trovo il flusso del segnale; gli alti sono troppo forti; troppi alti
 en: How do I raise bass and treble?; tone controls; more treble; I want more bass; stronger bass in music; reference volume; where do I find the signal flow; the treble is too loud; too much treble
 de: Wie hebe ich Bass und Höhen an?; Klangregler; mehr Höhen; ich will mehr Bass; stärkerer Bass bei Musik; Referenzlautstärke; wo finde ich den Signalfluss; die Höhen sind zu laut; zu viele Höhen
