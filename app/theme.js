@@ -20,9 +20,11 @@
   const setCol = v => { col = !!v; window.RC_COLORI = col; root.classList.toggle('colori', col); }; setCol(col);
   window.RC_setColori = v => { try { localStorage.setItem('rc-colori', v ? '1' : '0'); } catch (e) {} setCol(v); };
   window.RC_setBg = v => { try { localStorage.setItem('rc-bg', v ? '1' : '0'); } catch (e) {} setBg(v); };
-  // tema scuro: sfondi e griglie dei grafici nel grigio neutro delle pagine; i numeri sugli assi sono più chiari, i colori delle curve restano com'erano
-  const DARK = { '#0f1216': '#1d1f21', '#0b0d10': '#191a1c', '#121418': '#212326', '#15181d': '#26282b', '#20262d': '#303337', '#262c34': '#36393d', '#2b313b': '#3e4246', '#2e353f': '#43474c',
-    '#8e98a5': '#c0c6cc', '#98a2ae': '#c0c6cc', '#9aa3ad': '#c0c6cc', '#a0a8b2': '#c0c6cc', '#8b95a1': '#c0c6cc' };
+  // tema scuro: sfondi e griglie dei grafici nel grigio neutro delle pagine; nero, con la griglia sottile e le linee poco accese
+  const DARK = { '#0f1216': '#0e0e0f', '#0b0d10': '#0e0e0f', '#121418': '#141415', '#15181d': '#1b1b1c', '#20262d': '#232425', '#262c34': '#2c2d2e', '#2b313b': '#333435', '#2e353f': '#3a3b3c',
+    '#8e98a5': '#aeb2b5', '#98a2ae': '#aeb2b5', '#9aa3ad': '#aeb2b5', '#a0a8b2': '#aeb2b5', '#8b95a1': '#aeb2b5',
+    // tinte accese di prima, spente come le linee dei grafici (grafici.js)
+    '#3fcf8e': '#82b5c2', '#ffcf5c': '#cbbb86', '#ff9f4a': '#b8906c', '#7cc4ff': '#8ba3ba', '#a9b8c8': '#8d9195', '#4c9be8': '#7ba6c9', '#e86a6a': '#c98d8d', '#d9a441': '#c7b27c', '#ff5a5a': '#c96a6a' };
   const MAP = {
     // sfondi dei grafici
     '#0f1216': '#ffffff', '#0b0d10': '#ffffff', '#121418': '#f6f8fa', '#15181d': '#f2f4f7', '#20262d': '#e9edf1', '#1d2228': '#c9d1da',

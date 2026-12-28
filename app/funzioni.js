@@ -66,19 +66,21 @@
   }
   const api = { F, cerca }; if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   const $ = s => document.querySelector(s), T = (...x) => x[({ en: 1, de: 2 })[root.RC_LANG] || 0];
-  const PASSO = { out: 1, imp: 1, mic: 1, vol: 2, dis: 2, mis: 2, fil: 3, esp: 4 }, NP = [T('Collega', 'Connect', 'Verbinden'), T('Misura', 'Measure', 'Messen'), T('Ascolta', 'Listen', 'Anhören'), T('Salva', 'Save', 'Speichern')];
-  const MENU = { 'sinottico:1': ['Volume', 'Volume', 'Lautstärke'], 'sinottico:2': ['Toni', 'Tone', 'Klang'], 'sinottico:3': ['Suono', 'Sound', 'Sound'], 'sinottico:4': ['Livelli', 'Levels', 'Pegel'], 'sinottico:5': ['Stato e prove', 'Status and tests', 'Status und Tests'], dsp: ['DSP', 'DSP', 'DSP'], rta: ['Analizzatore', 'Analyser', 'Analysator'], cassa: ['Correzione cassa', 'Speaker correction', 'Lautsprecher'], impostazioni: ['Opzioni', 'Options', 'Optionen'], incroci: ['Incroci', 'Crossovers', 'Trennfrequenzen'] };
-  // «Menu a sinistra › Livelli», «Passo 3 · Ascolta»
-  function dove(i) { const d = F[i][6], [h] = d.split(/[:+]/); return PASSO[h] ? `${T('Passo', 'Step', 'Schritt')} ${PASSO[h]} · ${NP[PASSO[h] - 1]}` : `${T('Menu a sinistra', 'Menu on the left', 'Menü links')} › ${T(...(MENU[d] || MENU[h]))}`; }
+  const PASSO = { out: 1, mic: 1, vol: 2, mis: 2, fil: 3, esp: 4 }, NP = [T('Collega', 'Connect', 'Verbinden'), T('Misura', 'Measure', 'Messen'), T('Ascolta', 'Listen', 'Anhören'), T('Salva', 'Save', 'Speichern')];
+  // «Equalizzazione › Incroci», «Calibrazione › 3 Ascolta»
+  function dove(i) {
+    const d = F[i][6], h = d.split(/[:+]/)[0], S = root.RCFascia.SEZ; if (PASSO[h]) return `${S.find(x => x[0] === 'cal')[1]} › ${PASSO[h]} ${NP[PASSO[h] - 1]}`;
+    const s = S.find(x => x[2].some(y => y[0] === d || y[0] === h)), t = s[2].find(y => y[0] === d || y[0] === h); return s[1] + (s[2].length > 1 ? ' › ' + t[1] : '');
+  }
   // arriva sul comando e lo accende per qualche secondo
   function mostra(sel) {
     let n = 0; const giro = () => { const e = [...document.querySelectorAll(sel)].find(x => x.checkVisibility() || x.closest('details')); if (!e) { if (++n < 25) setTimeout(giro, 120); return; }
       for (let d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true; const c = e.closest('label,.row,.panel') || e, r = c.getBoundingClientRect(); if (!e.closest('#fascia')) scrollTo({ top: Math.max(0, r.top + scrollY - innerHeight * .32), behavior: 'instant' }); const x = r.height > innerHeight * .7 ? e : c; x.classList.add('trovato'); setTimeout(() => x.classList.remove('trovato'), 3200); }; setTimeout(giro, 260);
   }
   function vai(i) {
-    const [, , , , , , d, sel] = F[i], [p, det] = d.split('+'), [h, s] = p.split(':'), k = PASSO[h];
-    if (!k) { const b = $(`#lato [data-dopo="${h === 'sinottico' ? p : h}"]`); if (!b) return; b.click(); if (b.classList.contains('no')) return; if (s && h !== 'sinottico') root.RCSchede.go(h, +s); }
-    else { const b = $(`#strada [data-p="${k}"]`); if (k > 2 && b && b.disabled && root.RCFascia) return root.RCFascia.manca($('#bAiuto'), F[i][({ en: 1, de: 2 })[root.RC_LANG] || 0]); if (det) root.__apriDet && root.__apriDet(det); else { location.hash = '#calibrazione'; root.__calGo(h); if (s) root.RCSchede.go('calibrazione:' + h, +s); } }
+    const [, , , , , , d, sel] = F[i], [p, det] = d.split('+'), [h, s] = p.split(':'), k = PASSO[h], FA = root.RCFascia;
+    if (!k) { if (!FA.vai(FA.SEZ.some(x => x[2].some(y => y[0] === p)) ? p : h, $('#bAiuto'))) return; if (h === 'impostazioni') root.RCSchede.go(h, +s); }
+    else { const b = $(`#strada [data-p="${k}"]`); if (k > 2 && b && b.disabled) return FA.manca($('#bAiuto'), F[i][({ en: 1, de: 2 })[root.RC_LANG] || 0]); if (det) root.__apriDet(det); else { root.RCWz.go(h); if (s) root.RCSchede.go('calibrazione:' + h, +s); } }
     if (sel) mostra(sel);
   }
   root.RCFunzioni = { F, cerca, dove, vai };

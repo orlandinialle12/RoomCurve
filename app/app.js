@@ -7,7 +7,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Math.random().toString(36).slice(2,9);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const LBL=['L','R','C','LFE','Ls','Rs','Lr','Rr'];
-const VIEWS=[['sinottico','Sinottico','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/>'],['motore','Input','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['cassa','Correzione della cassa','<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="8" r="2"/><circle cx="12" cy="15" r="3.5"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
+const VIEWS=[['sinottico','Sinottico','<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/>'],['motore','Input','<path d="M3 12h4l3-8 4 16 3-8h4"/>'],['dsp','DSP','<path d="M4 20V10M4 6V4M12 20v-6M12 10V4M20 20v-4M20 12V4"/><path d="M2 10h4M10 10h4M18 16h4"/>'],['calibrazione','Calibra','<path d="M12 3v4M7 7l2 3M17 7l-2 3"/><circle cx="12" cy="14" r="5"/><path d="M12 19v2"/>'],['rta','RTA','<path d="M4 20v-6M8 20v-10M12 20v-14M16 20v-8M20 20v-4"/>'],['cassa','Correzione della cassa','<rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="8" r="2"/><circle cx="12" cy="15" r="3.5"/>'],['altro','Altre funzioni','<path d="M5 6h14M5 12h14M5 18h14"/>'],['guida','Guida','<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/>'],['impostazioni','Opzioni','<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>']];
 const KEYS=VIEWS.map(v=>v[0]);
 // pannello fisso a sinistra (una sola schermata): nome, stato, pagine, calibrazioni salvate, Semplice/Esperto
 $('#nav').classList.add('shell');
@@ -388,7 +388,7 @@ function renderDevs(){if(camMode()){renderCam();return}const R=E.devs;
  // se manca davvero lo si dice, invece di lasciare «— scegli —» con la correzione che sembra attiva
  const outOk=R.some(d=>d.id===D.eng.out),usedOut=E.running&&E.st&&E.st.output&&E.st.output.name;
  const optO=(sel)=>R.map(d=>`<option value="${esc(d.id)}"${d.id===sel?' selected':''}>${esc(d.name)}${isVirt(d.name)?' · scheda virtuale, non è l\'uscita vera':` · ${d.ch} canali · ${(d.rate/1000).toFixed(1)} kHz`}</option>`).join('');
- $('#eIn').innerHTML='<option value="">— scegli —</option>'+opt(D.eng.in);
+ const usedIn=E.running&&E.st&&E.st.input&&E.st.input.name,inOk=R.some(d=>d.id===D.eng.in);$('#eIn').innerHTML=(inOk||!usedIn?'<option value="">— scegli —</option>':`<option value="${esc(D.eng.in||'')}" selected>${esc(usedIn)} (in uso)</option>`)+opt(D.eng.in);
  $('#asioDirect').checked=!!D.eng.asioDirect;
  $('#asioDirectLabel').textContent=volumeText('ASIO diretto · sperimentale: non passa dall\'uscita di Windows. Se non parte, togli la spunta','Direct ASIO · experimental: does not use the Windows output. If it does not start, untick it','ASIO direkt · experimentell: nutzt den Windows-Ausgang nicht. Wenn es nicht startet, Haken entfernen');
  $('#eOut').disabled=directAsio();
@@ -647,17 +647,16 @@ async function selectSlotTarget(p,key){
 // sotto «Audio fermo», in ogni pagina: cosa manca in due parole (porta a Input)
 // l'avviso sta in un posto solo: nel riquadro della pagina, se la pagina ce l'ha; a sinistra solo nelle altre
 function autoNote(){if(['motore','calibrazione'].includes(curView()))return'';const s=autoMiss(),x=s&&window.RCAutoStart.text(s,window.RC_LANG||'it');return x?`<a class="wzpmiss" href="#motore">${esc(x.s)}</a>`:''}
-// la barra con calibrazione e curva è una sola: si sposta nella pagina aperta
-function barHome(v){const tp=$('.top.listen'),h=v==='rta'||v==='dsp'?v:'sinottico',to=$('#v-'+h);if(!tp||!to||tp.parentElement===to)return;to.prepend(tp)}
 function renderShell(){syncPreview();const sv=savedSlots(),cal=sv.length>0,xp=D.ui==='expert',v=curView(),run=!!E.running,on=!!D.dsp.on;
  const fp=curPreset();
  // in alto a destra: stato della correzione. Le pagine e i filtri FIR stanno nei menu (menu.js), Volume accanto ai quattro passi (strada.js)
  // Avvia/Ferma l'audio sta solo qui, uguale in tutte le pagine; sparisce quando il pulsante grande in basso fa già la stessa cosa. In Ascolta con e senza correzione lo fanno «Ascolta prima» e «Ascolta dopo»
- const hc=hasCorr(fp),sn=window.__strada&&window.__strada(),dupAb=v==='calibrazione'&&D.calib.step==='fil',eng=`<button class="wzpbtn wzpeng" data-a="eng-start" id="bEng"${!run&&sn&&sn.next&&sn.next.at.c==='wstart'?' hidden':''}>${run?'Ferma l\'audio':hc?'Avvia l\'audio con correzione':'Avvia l\'audio'}</button>`;
- const st=run&&TRIAL?`<div class="wzstate ${on?'on':'pass'}"><i></i><span>${on?'Prova: con la correzione nuova':'Prova: senza correzione'}</span></div><small class="wzpnote">Non ancora salvata</small>${eng}`:`<div class="wzstate ${run?(hc&&on?'on':hc?'off':'pass'):'stop'}"><i></i><span>${run?(hc&&on?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo'}</span></div>`+(run?'':autoNote())+(run?(hc||cal||camMode()||!on?(dupAb?'':`<button class="wzpbtn" data-a="ab">${on?'Audio senza correzione':'Audio con correzione'}</button>`):'<small class="wzpnote">Correzione non ancora fatta</small>'):hc?'':'<small class="wzpnote">Correzione non ancora fatta</small>')+eng
+ const hc=hasCorr(fp),sn=window.__strada&&window.__strada(),dupAb=v==='calibrazione'&&D.calib.step==='fil',eng=`<button class="wzpbtn wzpeng${run?'':' via'}" data-a="eng-start" id="bEng"${!run&&sn&&sn.next&&sn.next.at.c==='wstart'?' hidden':''}>${run?'Ferma l\'audio':hc?'Avvia l\'audio con correzione':'Avvia l\'audio'}</button>`;
+ const nf='<small class="wzpnote">Correzione non ancora fatta</small>',pop=h=>`<span class="fpw"><button class="fcam" data-fm aria-haspopup="true" aria-expanded="false" title="Comandi dell'audio">Cambia</button><span class="fpop" hidden>${h}</span></span>`;
+ const st=run&&TRIAL?`<div class="wzstate ${on?'on':'pass'}"><i></i><span>${on?'Prova: con la correzione nuova':'Prova: senza correzione'}</span></div><small class="wzpnote">Non ancora salvata</small>${pop(eng)}`:`<div class="wzstate ${run?(hc&&on?'on':hc?'off':'pass'):'stop'}"><i></i><span>${run?(hc&&on?'Audio attivo con correzione':'Audio attivo senza correzione'):'Audio fermo'}</span></div>`+(run?'':autoNote())+(run?((hc||cal||camMode()||!on)?'':nf)+pop(((hc||cal||camMode()||!on)&&!dupAb?`<button class="wzpbtn" data-a="ab">${on?'Audio senza correzione':'Audio con correzione'}</button>`:'')+eng):(hc?'':nf)+eng)
   +(spkSet()?'<small class="wzpnote">Correzione della cassa accesa</small>':'');
  const put=(id,h)=>{const e=$(id);if(e&&e.__h!==h){e.__h=h;e.innerHTML=h}};const pr=!!(sn&&sn.solo);put('#shState',st);{const ss=$('#shState');if(ss)ss.hidden=pr}/* prima si sceglie l'impianto: fino ad allora niente «Avvia l'audio» */// a sinistra solo le pagine, in Semplice e in Esperto. Calibrazione e curva di ascolto si scelgono nella barra in alto di Volume, Analizzatore e DSP
- put('#volCurve',TRIAL?'':targetPicker(fp));{const e=$('#volCurve');e.hidden=!e.firstChild}barHome(v);window.RCStrada&&window.RCStrada.render();window.RCSchede&&window.RCSchede.apply()}
+ put('#volCurve',TRIAL?'':targetPicker(fp));{const e=$('#volCurve');e.hidden=!e.firstChild}window.RCStrada&&window.RCStrada.render();window.RCSchede&&window.RCSchede.apply()}
 function renderStatus(){if(!D)return;syncSlotKeys();syncVolumeKeys();renderAuto();renderShell();spkWarn();remotePush();queueMicrotask(()=>document.querySelectorAll('.top .info dd').forEach(d=>{if(d.id!=='iIn'&&d.id!=='iOut'&&d.title!==d.textContent)d.title=d.textContent}));if(location.hash==='#guida')renderChecklist();const p=curPreset(),r=E.running;
  $('#iEng').textContent=!E.ready?'non pronto':r?'attivo':'fermo';
  {const a=r?E.st.input.name:'—',o=r?E.st.output.name:'—';$('#iIn').textContent=shortDev(a);$('#iIn').title=a;$('#iOut').textContent=shortDev(o);$('#iOut').title=o}
@@ -1004,7 +1003,7 @@ async function renderSettings(){
  $('#sPreview').checked=D.targetPreview===true;
  $('#previewLabel').textContent=volumeText('Mostra la curva sul desktop','Show playback target on desktop','Zielkurve auf dem Desktop anzeigen')+' · Ctrl+Alt+G';
  {const fa=$('#ftA'),fs=$('#ftS');if(fa&&window.RC_FIT){fa.closest('.fitrow').hidden=!(X.zoomSet&&X.zoomGet);fa.classList.toggle('act',window.RC_FIT()!=='std');fs.classList.toggle('act',window.RC_FIT()==='std')}}
- {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}const cy=$('#clY'),cn=$('#clN');if(cy){cy.classList.toggle('act',!!window.RC_COLORI);cn.classList.toggle('act',!window.RC_COLORI)}}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=globalCap();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · Cartella con misure e impostazioni: '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
+ {const l=$('#thL'),d=$('#thD');if(l){l.classList.toggle('act',window.RC_THEME!=='dark');d.classList.toggle('act',window.RC_THEME==='dark')}const y=$('#bgY'),n=$('#bgN');if(y){y.classList.toggle('act',!!window.RC_BG);n.classList.toggle('act',!window.RC_BG)}const cy=$('#sColori');if(cy)cy.checked=!!window.RC_COLORI;}$('#sGuide').checked=!!D.why;const au=$('#sAutoUpd');if(au)au.checked=D.autoUpd!==false;{const a=$('#sVolMax');if(a&&document.activeElement!==a)a.value=globalCap();const b2=$('#sAbMatch');if(b2)b2.checked=D.abMatch!==false}{const kl=$('#keyList');if(kl&&!kl.__h){kl.__h=1;kl.innerHTML=HOTKEYS.map(([a,b])=>`<dt><kbd>${a}</kbd></dt><dd>${b}</dd>`).join('')}}const sr=$('#sRemote');if(sr)sr.checked=!!(D.remote&&D.remote.on);if(D.remote&&D.remote.on&&!remInfo)remoteApply();else remBox();$('#sLogin').checked=await X.getLogin();const i=await X.appInfo();{const vl=$('#verLine');if(vl)vl.textContent=`RoomCurve v${i.version}`}$('#appInfo').textContent='Versione '+i.version+' · Cartella con misure e impostazioni: '+i.data+(i.engine?'':' · MOTORE NON TROVATO');updBox()}
 
 document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,p=curPreset();
  if(b.tagName==='A')e.preventDefault();
@@ -1034,7 +1033,6 @@ document.addEventListener('click',window.RCLavoro.su('a',async e=>{const b=e.tar
   case'wzs':if(window.RCWz)window.RCWz.go(b.dataset.v);break;
   case'ab':D.dsp.on=!D.dsp.on;save();await applyDSP();applyVol();X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});toast((window.RC_tr||((s)=>s))(D.dsp.on?'Audio con correzione':'Audio senza correzione (passante, DSP spento)'));break;
   case'fit':if(window.RC_setFit)window.RC_setFit(b.dataset.v);renderSettings();break;
-  case'colori':if(window.RC_setColori)window.RC_setColori(b.dataset.v==='1');renderSettings();break;
   case'bg':if(window.RC_setBg)window.RC_setBg(b.dataset.v==='1');renderSettings();break;
   case'theme':if(window.RC_setTheme)window.RC_setTheme(b.dataset.v);break;
   case'sum-open':window.__calGo&&window.__calGo('esp');location.hash='calibrazione';break;
@@ -1149,7 +1147,7 @@ document.addEventListener('change',e=>{const t=e.target;
   t.value=D.slotCaps[i]??'';applyVol();save()
  }
  else if(t.id==='sAutoUpd'){D.autoUpd=t.checked;save();if(t.checked)checkUpdate()}
- else if(t.id==='sGuide'){D.why=t.checked;save();renderStatus();window.RCSchede&&window.RCSchede.apply()}
+ else if(t.id==='sColori'){window.RC_setColori&&window.RC_setColori(t.checked)} else if(t.id==='sGuide'){D.why=t.checked;save();renderStatus();window.RCSchede&&window.RCSchede.apply()}
  else if(t.id==='sLogin'){X.setLogin(t.checked)}});
 /* ---------- controllo completo da browser (specchio vivo dell'interfaccia desktop) ---------- */
 let remInfo=null;

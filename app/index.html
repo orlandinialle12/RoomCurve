@@ -22,8 +22,8 @@
   <div class="volcurve" id="volCurve" hidden></div>
   <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
 </header>
-<div id="fascia"><div class="fsx"><div id="fBanco"><span class="fe">Calibrazione</span></div><div id="fStato"><span class="fe">Audio</span></div></div>
- <div class="fv" role="group" aria-label="Volume"><output id="fVol">0,0</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="v-dn" aria-label="Abbassa il volume">−</button><span>Volume</span></div>
+<div id="fascia"><div class="fsx"><div id="fBanco"><span class="fe">Banco attivo</span></div><div id="fStato"><span class="fe">Audio</span></div></div>
+ <div class="fv" role="group" aria-label="Volume"><output id="fVol">0,0</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="v-dn" aria-label="Abbassa il volume">−</button><span>Volume (dB)</span></div>
  <button class="fm" data-a="mute" id="fMuto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg><span>Muto</span></button>
  <div class="fl"><div class="met" data-met="out"></div></div></div>
 <div class="wrap">
@@ -36,7 +36,7 @@
 <section class="view" id="v-sinottico"><div class="ovg2 syng">
   <div class="syncol"><div class="syntabs">
   <div class="panel volp" data-s="1"><h3>Volume</h3>
-    <div class="bigvol"><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output class="tc" id="bigVol">0.0 dB</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="mute" id="bMute">Muto</button><input type="range" id="volRange" min="-40" max="6" step="0.1" value="0" aria-label="Volume"></div>
+    <div class="bigvol" data-l="Volume"><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output class="tc" id="bigVol">0.0 dB</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="mute" id="bMute">Muto</button><input type="range" id="volRange" min="-40" max="6" step="0.1" value="0" aria-label="Volume"></div>
     <p class="gsay">0 è il volume pieno. Più il numero è lontano da 0, più senti piano.</p>
     <label class="tone" title="Bilanciamento: sposta il suono verso sinistra o destra abbassando l'altro lato. 0 = centro, come da calibrazione."><span>Bilanciamento</span><input type="range" id="balRange" min="-6" max="6" step="0.1" value="0" aria-label="Bilanciamento sinistra destra"><output class="tc" id="balOut">centro</output></label>
     <p class="note">Il bilanciamento abbassa l'altro lato. 0 = centro, come da calibrazione.</p>
@@ -57,7 +57,7 @@
   <div class="panel" data-s="4"><h3>Livelli</h3>
     <div class="synmet"><div><h4>Ingresso (dalla scheda virtuale) <span class="badge" id="upBadge" hidden>All Channels</span></h4><div class="met" data-met="in"></div></div>
     <div><h4>Uscita (verso la scheda audio, dopo la correzione)</h4><div class="met" data-met="out"></div></div></div>
-    <p class="gsay">Barre verdi: va bene. Se si accende il rosso, quel canale è troppo forte: abbassa il volume.</p>
+    <p class="gsay">Più la barra sale, più la cassa suona forte. Se in cima si accende il rosso, quel canale è troppo forte: abbassa il volume.</p>
     <p class="note">La spia rossa sopra una barra è la saturazione: se si accende, quel canale è arrivato al massimo. Toccala per spegnerla.</p>
     <div id="sumMain"></div>
     <details id="signalFlow"><summary data-no-i18n>Signal Flow</summary><section></section><button type="button" class="sm">Reset hold</button></details>
@@ -134,6 +134,7 @@
 <section class="view" id="v-rta"><div id="rtaView"></div></section>
 <section class="view" id="v-cassa"><div id="spkView"></div><details id="speakerEq"><summary data-no-i18n>Speaker EQ</summary><section></section></details></section>
 
+<section class="view" id="v-altro"></section>
 <section class="view" id="v-guida"><div class="ovg2">
   <div class="panel"><h3>Cosa è già pronto</h3><ul class="checklist" id="gCheck"></ul>
     <p class="note">La lista si aggiorna da sola: quando un punto diventa verde passa al successivo.</p></div>
@@ -150,16 +151,13 @@
   </div></div></section>
 
 <section class="view" id="v-impostazioni">
-<div class="rcsign"><img src="icon.png" alt="Logo RoomCurve"><div><b>RoomCurve</b><span>Correzione del suono nella tua stanza</span></div></div><div class="ovg2">
-  <div class="panel" data-s="1"><h3>Lingua / Language</h3>
-    <select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
-    
-  </div>
-  <div class="panel" data-s="1"><h3>Interfaccia</h3>
-    <div class="row" style="margin:0 0 8px"><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
-    <div class="row bgrow" style="margin:0 0 8px"><span>Colori delle pagine</span><button data-a="colori" data-v="0" id="clN">Tutte uguali</button><button data-a="colori" data-v="1" id="clY" title="Ogni parte del programma ha il suo colore, così si capisce subito dove ci si trova">Un colore per argomento</button></div>
+<div class="ovg2">
+  <div class="panel" data-s="1"><h3>Aspetto</h3>
+    <label class="lbl" for="sLang">Lingua / Language</label><select id="sLang" aria-label="Lingua / Language / Sprache" onchange="RC_setLang(this.value)"><option value="it">Italiano</option><option value="en">English</option><option value="de">Deutsch</option></select>
+    <div class="row bgrow"><span>Tema</span><button data-a="theme" data-v="light" id="thL">☀ Chiaro</button><button data-a="theme" data-v="dark" id="thD">☾ Scuro</button></div>
     <div class="row bgrow" style="margin:0 0 8px"><span>Immagine di sfondo</span><button data-a="bg" data-v="0" id="bgN">No</button><button data-a="bg" data-v="1" id="bgY">Sì</button></div>
     <div class="row bgrow fitrow" style="margin:0 0 8px"><span>Grandezza</span><button data-a="fit" data-v="auto" id="ftA" title="La grafica si ingrandisce o si riduce con la finestra e riempie lo schermo, anche in 4K">Adatta allo schermo</button><button data-a="fit" data-v="std" id="ftS" title="Testi e comandi alla grandezza scelta in Windows, senza adattarsi">Normale</button></div>
+    <label class="chk" title="Ogni parte del programma ha il suo colore di sfondo. Di serie è spento: tutte le pagine sono uguali"><input type="checkbox" id="sColori"> Un colore diverso per ogni argomento</label>
     <label class="chk xp" hidden><input type="checkbox" id="sGuide"> Mostra le spiegazioni sotto ai comandi (si accendono anche in alto con «? Spiegazioni»)</label>
   </div>
   <div class="panel" data-s="2"><h3>Avvio</h3>

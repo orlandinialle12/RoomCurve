@@ -16,8 +16,6 @@
       return `<li><button data-c="vaia" data-p="${k}" class="${cur ? 'cur' : ''}${ok ? ' ok' : ''}" aria-current="${cur ? 'step' : 'false'}"${off ? ` disabled title="${esc(s.why || '')}"` : ''}><i>${ok ? '✓' : k}</i><span>${n}</span></button></li>`;
     }).join('')}</ol>${s.whyBtn ? `<button class="stq${s.whyOn ? ' act' : ''}" data-why aria-pressed="${s.whyOn}" title="Mostra o nasconde le spiegazioni sotto ai comandi">? Spiegazioni</button>` : ''}</div>${s.sub || say ? `<div class="strw">` : ''}${s.sub ? `<div class="sbs" role="group" aria-label="Schermate del passo">${s.sub.map(x => `<button data-a="wzs" data-v="${x.k}" class="${x.cur ? 'act' : ''}" aria-current="${x.cur}">${x.d ? '<i>✓</i> ' : ''}<span>${esc(x.l)}</span>${x.n ? ` <small>${esc(x.n)}</small>` : ''}${x.warn ? ' <b class="warnb" title="Manca il file di calibrazione del microfono">!</b>' : ''}</button>`).join('')}</div>` : ''}<p class="stw${s.bad ? ' bad' : s.end ? ' ok' : ''}${say ? '' : ' sr'}" role="status"><span>${esc(s.end ? s.where.charAt(0).toUpperCase() + s.where.slice(1) : s.where)}</span>${s.fix ? ` <button class="sm"${at(s.fix.at)}>${esc(s.fix.t)}</button>` : ''}</p>${s.sub || say ? '</div>' : ''}${s.help ? `<p class="sth">${s.help}</p>` : ''}`;
   }
-  // menu a sinistra (fascia.js): ogni voce apre la sua pagina
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-dopo]'); if (!b) return; const [h, i] = b.dataset.dopo.split(':'); if (h === 'incroci') { window.__vaiIncroci && window.__vaiIncroci(); return; } if (i) window.RCSchede.go(h, +i); location.hash = '#' + h; render(); });
   function foot(s) {
     const b = s.back, n = s.next, k = s.skip;
     return `${b ? `<button class="wzback"${at(b.at)}>${esc(b.t)}</button>` : '<span></span>'}<span class="wznextw">${s.extra ? `<button class="sm"${at(s.extra.at)}>${esc(s.extra.t)}</button>` : ''}${k ? `<button class="wzskip"${at(k.at)}>${esc(k.t)}</button>` : ''}${n ? `<button class="wznext${n.act ? ' act' : ''}"${at(n.at)}${n.off ? ' disabled' : ''}>${esc(n.t)}</button>` : ''}</span>`;
@@ -36,8 +34,10 @@
     if (box) s.hush = 1;
     argomento(s);
     if (!s) { A.hidden = true; B.hidden = true; document.body.classList.remove('stnav'); return; }
-    A.hidden = !!s.solo; put(A, bar(s));
-    const h = s.next || s.back || s.skip ? foot(s) : ''; put(B, h); B.hidden = !h; document.body.classList.toggle('stnav', !!h);
+    // nelle altre voci del menu il percorso non c'è: lì ci sono le schede della voce (fascia.js). Dagli Incroci si va dritti a salvare
+    const F = window.RCFascia, cal = !F || F.sez() === 'cal', inc = !cal && F.sch() === 'incroci';
+    A.hidden = !!s.solo || !cal; put(A, bar(s));
+    const h = cal ? s.next || s.back || s.skip ? foot(s) : '' : inc && s.next ? foot({ next: s.next }) : ''; put(B, h); B.hidden = !h; document.body.classList.toggle('stnav', !!h); if (F) F.aggiorna();
   }
   window.RCStrada = { render, PASSI };
 })();

@@ -1,15 +1,15 @@
 /* RoomCurve - aspetto comune di tutti i grafici: stessi colori per la stessa cosa in tutto il programma, numeri leggibili da lontano, margini uguali.
-   Prima = grigio tratteggiato · Dopo = verde · Obiettivo = giallo · Filtro = arancione · Misurato con il microfono = nero o bianco.
+   Prima = grigio tratteggiato · Dopo = petrolio chiaro · Obiettivo = sabbia · Filtro = terra · Misurato con il microfono = nero o bianco.
    Ogni cassa ha il suo colore, uguale in ogni pagina. Qui ci sono solo colori e misure del disegno: nessun calcolo audio passa di qui.
    RoomCurve - shared look of every graph: same colour for the same thing everywhere, large axis numbers, equal margins. */
 (function (root) {
   'use strict';
   const light = root.RC_THEME === 'light';
-  // L, R, C, LFE, Ls, Rs, Lrs, Rrs e i sub in più: stesse tinte nei due temi, più scure sul bianco
-  const CH = light ? ['#1f6fd0', '#d63c3c', '#b97a00', '#7a55d6', '#12877d', '#c94a9b', '#3f9423', '#d9620c', '#8a5a2b', '#0f86b5', '#a81f86', '#5d6670', '#78850f']
-    : ['#4c9be8', '#e86a6a', '#d9a441', '#9b8fe0', '#4fb3a9', '#e08fc4', '#8fd16a', '#f09a4a', '#c79a6b', '#4cc3ea', '#d86fc0', '#a9b4c0', '#c9d45a'];
-  const C = light ? { prima: '#64748b', dopo: '#0f8f57', obiettivo: '#c28400', filtro: '#c9560a', misurato: '#111827', stanza: '#2b7fc4', sfondo: '#ffffff' }
-    : { prima: '#a9b8c8', dopo: '#3fcf8e', obiettivo: '#ffcf5c', filtro: '#ff9f4a', misurato: '#f4f7fa', stanza: '#7cc4ff', sfondo: '#0f1216' };
+  // L, R, C, LFE, Ls, Rs, Lrs, Rrs e i sub in più: tinte spente, abbastanza diverse da riconoscersi quando le linee stanno insieme; più scure sul bianco
+  const CH = light ? ['#2f6390', '#99474a', '#80662a', '#5f5794', '#2f716a', '#8a4a74', '#56733c', '#94602f', '#725538', '#2f6f85', '#7a3c69', '#565d64', '#666a2c']
+    : ['#7ba6c9', '#c98d8d', '#c7b27c', '#a29ac6', '#7fb0a8', '#bf96b0', '#9cb58a', '#c79f78', '#b39a80', '#86b6c6', '#b58aac', '#a9adb1', '#b5b782'];
+  const C = light ? { prima: '#7b8086', dopo: '#0c7390', obiettivo: '#8a6a1c', filtro: '#8c5a34', misurato: '#111417', stanza: '#5a6f86', sfondo: '#ffffff' }
+    : { prima: '#8d9195', dopo: '#82b5c2', obiettivo: '#cbbb86', filtro: '#b8906c', misurato: '#eceeef', stanza: '#8ba3ba', sfondo: '#0f1216' };
   const G = {
     CH, C, L: 62, R: 16, TR: [6, 4],
     // grandezza dei numeri sugli assi: cresce con il grafico, mai sotto i 13 punti

@@ -245,8 +245,8 @@
       else { P([s * 0.205, 0.04, -0.29, 0.045], [s * 0.24, -0.02, -0.5, 0.038]); P([s * 0.24, -0.04, -0.5, 0.036], [s * 0.17, -0.32, -0.52, 0.028]); } });
   }
   function hull2(p) { p = p.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), h = q => { const r = []; for (const x of q) { while (r.length > 1 && cr(r[r.length - 2], r[r.length - 1], x) <= 0) r.pop(); r.push(x); } r.pop(); return r; }; return h(p).concat(h(p.reverse())); }
-  const MATD = { a: [96, 116, 142], b: [70, 86, 108], w: [122, 98, 76], m: [52, 61, 74], k: [58, 66, 78], p: [176, 188, 202], h: [150, 170, 192], f: [205, 214, 224] };
-  const MATL = { a: [150, 172, 200], b: [120, 142, 172], w: [190, 160, 128], m: [128, 138, 150], k: [112, 122, 134], p: [236, 240, 245], h: [104, 126, 152], f: [80, 100, 124] };
+  const MATD = { a: [84, 86, 88], b: [66, 68, 70], w: [74, 75, 77], m: [54, 56, 58], k: [60, 62, 64], p: [112, 114, 116], h: [104, 110, 113], f: [134, 139, 142] };
+  const MATL = { a: [186, 189, 192], b: [164, 167, 170], w: [172, 174, 176], m: [138, 141, 144], k: [122, 125, 128], p: [226, 228, 230], h: [128, 134, 138], f: [104, 110, 114] };
   // numeri mai sovrapposti: ogni numero parte dal suo punto esatto e si scosta solo se ne tocca un altro (o copre il punto di un altro);
   // chi si scosta resta legato al suo punto con una linea
   function spread(P2, r, dot) {
@@ -269,7 +269,7 @@
     const col = (m, l) => `rgb(${MAT[m].map(v => Math.round(Math.min(255, v * l))).join(',')})`, pt = p => p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
     const it = [], RING = Array.from({ length: 20 }, (_, i) => [Math.cos(i * Math.PI / 10), Math.sin(i * Math.PI / 10)]);
     const outline = sph => hull2(sph.flatMap(([x, y, z, r]) => { const [X, Y] = pr(x, y, z); return RING.map(([c, s]) => [X + c * r * S, Y + s * r * S]); }));
-    const add = (lo, hi, svg) => it.push({ lo, hi, svg }), edge = light ? 'rgba(40,55,75,.35)' : 'rgba(8,12,18,.55)', sw = o.mini ? 1.2 : 0.7;
+    const add = (lo, hi, svg) => it.push({ lo, hi, svg }), edge = light ? 'rgba(40,44,48,.45)' : 'rgba(196,202,206,.34)', sw = o.mini ? 1.2 : 0.7;
     const b = {
       box(x0, x1, y0, y1, z0, z1, m, r) {
         const X = [x0 + r, x1 - r], Y = [y0 + r, y1 - r], Z = [z0 + r, z1 - r], c = []; for (const x of X) for (const y of Y) for (const z of Z) c.push([x, y, z, r]);
@@ -302,7 +302,7 @@
     const bnd = a => [Math.min(...a.map(p => p[0])), Math.min(...a.map(p => p[1])), Math.max(...a.map(p => p[0])), Math.max(...a.map(p => p[1]))], AR = o.mini ? 1.5 : 1.5;
     const frame = (B, pad) => { let w = B[2] - B[0] + 2 * pad, h = B[3] - B[1] + 2 * pad; if (w / h < AR) w = h * AR; else h = w / AR; return [(B[0] + B[2]) / 2 - w / 2, (B[1] + B[3]) / 2 - h / 2, w, h]; };
     let V = frame(bnd([...cor, ...P2]), 8), r = 0, L = P2;
-    if (!o.mini) for (let k = 0; k < 3; k++) { r = V[2] * 0.0255; L = spread(P2, r, r * 0.3); V = frame(bnd([...cor, ...L.flatMap(p => [[p[0] - r * 1.5, p[1] - r * 1.5], [p[0] + r * 1.5, p[1] + r * 1.5]])]), 8); }
+    if (!o.mini) for (let k = 0; k < 3; k++) { r = V[2] * 0.0195; L = spread(P2, r, r * 0.3); V = frame(bnd([...cor, ...L.flatMap(p => [[p[0] - r * 1.5, p[1] - r * 1.5], [p[0] + r * 1.5, p[1] + r * 1.5]])]), 8); }
     const okSet = o.done || [], nx = o.cur != null && !okSet.includes(o.cur) ? o.cur : -1, cls = i => (okSet.includes(i) ? ' ok' : '') + (i === nx ? ' cur' : '') + (o.sel === i ? ' sel' : '');
     let dots = '';
     if (o.mini) dots = P2.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(V[2] * 0.017).toFixed(1)}" class="mdot"/>`).join('');

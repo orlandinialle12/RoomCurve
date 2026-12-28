@@ -187,7 +187,7 @@
   function apri() { fuoco = document.activeElement; if (!TK.info && root.cabina && root.cabina.appInfo) Promise.resolve(root.cabina.appInfo()).then(i => { TK.info = i; if (st.v === 'tic') disegna(); }).catch(() => {}); el.hidden = false; st = casa; b.setAttribute('aria-expanded', 'true'); disegna(); el.querySelector('input').focus({ preventScroll: true }); clearInterval(tic); tic = setInterval(blocca, 300); }
   function chiudi() { fermaVoce(); zittaVoce(); el.hidden = true; clearInterval(tic); b.setAttribute('aria-expanded', 'false'); if (fuoco && fuoco.isConnected && fuoco !== document.body) fuoco.focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur(); }
   function vai(t) { const A = root.__app, v = t.dataset.v; if (misura()) return blocca();
-    const g = $('.grande-x'); if (g) g.click(); chiudi(); if (t.dataset.f !== undefined) return root.RCFunzioni.vai(+t.dataset.f); if (v[0] === '#') location.hash = v; else { location.hash = '#calibrazione'; if (root.__calGo) root.__calGo(v); } }
+    const g = $('.grande-x'); if (g) g.click(); chiudi(); if (t.dataset.f !== undefined) return root.RCFunzioni.vai(+t.dataset.f); if (v === '#cassa' && root.RCFascia) root.RCFascia.vai('cassa'); else if (v[0] === '#') location.hash = v; else { location.hash = '#calibrazione'; if (root.__calGo) root.__calGo(v); } }
   function premi(t) { const k = t.dataset.ai;
     if (/^t-/.test(k)) return ticket(k); if (k !== 'x') fermaVoce();
     if (k === 'x') chiudi(); else if (k === 'vai') vai(t); else if (k === 'dc') { const X = root.cabina; X && X.openUrl ? X.openUrl('https://discord.gg/nB8nzaXsCv') : root.open('https://discord.gg/nB8nzaXsCv'); }

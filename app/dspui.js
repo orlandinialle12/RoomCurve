@@ -20,7 +20,7 @@ const DSN={
  fir:'La correzione comprende i filtri FIR del banco.',
  off:'I filtri FIR sono spenti: il grafico mostra la correzione senza FIR.',
  altra:'Le misure aperte adesso sono di un\'altra calibrazione: qui c\'è solo la correzione applicata. Per vedere anche prima e dopo riapri questa calibrazione da Salva.',
- zero:'Questa calibrazione non ha filtri su questa cassa: la linea arancione resta a zero e «Dopo» è uguale a «Prima».',
+ zero:'Questa calibrazione non ha filtri su questa cassa: la linea «Correzione applicata» resta a zero e «Dopo» è uguale a «Prima».',
  lost:'I filtri FIR di questo banco non si trovano: il grafico mostra solo i filtri parametrici.'
 };
 /* ---------- grafico in frequenza (condiviso con la calibrazione) ---------- */
@@ -39,7 +39,7 @@ function drawGraph(cv,series,o={}){
  for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000]){g.beginPath();g.moveTo(x(f),T);g.lineTo(x(f),H-B);g.stroke();const t=f>=1000?f/1000+'k':String(f),w=g.measureText(t).width;g.fillText(t,Math.min(W-w-2,x(f)-w/2),H-8)}
  const px=(H-T-B)/(ymax-ymin),step=[3,6,12].find(q=>px*q>=26)||24;for(let d=Math.ceil(ymin/step)*step;d<=ymax;d+=step){g.beginPath();g.moveTo(L,y(d));g.lineTo(W-R,y(d));g.stroke();g.textAlign='right';g.fillText((d>0?'+':'')+d,L-8,y(d)+5);g.textAlign='left'}
  g.strokeStyle='rgba(255,255,255,.25)';g.beginPath();g.moveTo(L,y(0));g.lineTo(W-R,y(0));g.stroke();
- if(o.range){g.fillStyle='rgba(76,155,232,.07)';g.fillRect(x(o.range[0]),T,x(o.range[1])-x(o.range[0]),H-T-B)}
+ if(o.range){g.fillStyle='rgba(128,140,145,.10)';g.fillRect(x(o.range[0]),T,x(o.range[1])-x(o.range[0]),H-T-B)}
  for(const s of series){if(!s||!s.data)continue;g.strokeStyle=s.color;g.lineWidth=s.width||2;g.setLineDash(s.dash||[]);
   // s.fino: oltre questa frequenza la linea non vale più come obiettivo e resta appena accennata
   const via=()=>{g.beginPath();s.data.forEach((v,i)=>{const X=x(GRID[i]),Y=y(v);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()};
@@ -69,7 +69,7 @@ function render(){
  <div class="row" style="margin-top:0"><select id="dsPreset" class="nofull" title="${esc(A.bankNm(p.name))}" aria-label="Preset" style="flex:1 1 220px">${D.dsp.presets.map(q=>`<option value="${esc(q.id)}"${q.id===p.id?' selected':''}>${esc(A.bankNm(q.name))}${q.useFir?' (FIR)':''}</option>`).join('')}</select>
  <input id="dsName" value="${esc(A.bankNm(p.name))}" aria-label="Nome del preset" style="flex:1 1 180px">
  <button data-d="p-new">Nuovo</button><button data-d="p-dup">Duplica</button><button data-d="p-del" class="${delPreset===p.id?'warn':''}">${delPreset===p.id?'Conferma':'Elimina'}</button>${p.calibOrig?'<button data-d="p-reset" title="Riporta livelli, ritardi, incroci ed EQ ai valori della calibrazione">Ripristina la calibrazione</button>':''}<button data-a="vai-esp" title="Tutto quello che si esporta e si importa sta in Salva › Esporta">Esporta o importa…</button></div>
- ${p.calib?.hasData&&!p.artch?`<p class="note">${window.RC_LANG==='en'?'What you change by hand belongs to the playback target chosen at the top. Saved brings back its own changes.':window.RC_LANG==='de'?'Was du von Hand änderst, gehört zur oben gewählten Zielkurve. Gespeichert holt die eigenen Änderungen zurück.':'Quello che ritocchi a mano appartiene alla curva di ascolto scelta in alto. Salvata rimette le proprie modifiche.'}</p>`:''}
+ ${p.calib?.hasData&&!p.artch?`<p class="note">${window.RC_LANG==='en'?'What you change by hand belongs to the playback target chosen in Volume. Saved brings back its own changes.':window.RC_LANG==='de'?'Was du von Hand änderst, gehört zur in Lautstärke gewählten Zielkurve. Gespeichert holt die eigenen Änderungen zurück.':'Quello che ritocchi a mano appartiene alla curva di ascolto scelta in Volume. Salvata rimette le proprie modifiche.'}</p>`:''}
  <div class="row"><button hidden class="big ${D.dsp.on?'':'on'}" data-d="toggle">${D.dsp.on?'DSP attivo · premi per ascoltare senza':'DSP spento · premi per riattivare'}</button>
  <label hidden class="lbl" for="dsLayout" style="margin:0 0 0 8px">Impianto</label><select hidden id="dsLayout">${['2.0','2.1','5.1','7.1'].map(l=>`<option value="${l}"${D.dsp.layout===l?' selected':''}>${l}</option>`).join('')}</select>
 </div></div>
@@ -90,7 +90,7 @@ function render(){
 
  <div class="panel d-eq" data-s="2"><h3>Equalizzatore · ${esc(NAMES[sel])}</h3>
  <div class="row eqch" role="group" aria-label="Canale">${CLs().map(k=>`<button class="sm ${k===sel?'act':''}" data-d="sel" data-k="${k}" aria-pressed="${k===sel}">${A.LBL[k]}${p.ch[k].peq.length?' · '+p.ch[k].peq.length:''}</button>`).join('')}</div>
- <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>${window.RCGraf.dice('Il suono di questa cassa, dai bassi a sinistra agli acuti a destra. La linea arancione dice quanto i filtri alzano (sopra lo 0) o abbassano (sotto lo 0).')}
+ <div class="d-eqg"><div class="d-eql"><p class="note" id="dsNote" style="margin-top:0"></p><div class="fig" style="min-height:210px"><canvas id="dsGraph"></canvas></div>${window.RCGraf.dice('Il suono di questa cassa, dai bassi a sinistra agli acuti a destra. La linea «Correzione applicata» dice quanto i filtri alzano (sopra lo 0) o abbassano (sotto lo 0).')}
  <p class="gsay" id="dsSay" style="font-weight:600"></p>
  <div class="row"><button data-d="f-add">Aggiungi filtro</button><button data-d="f-rew" title="File PEQ .txt di REW, Topping o AutoEq (Preamp e filtri PK, LSC, HSC, HP, LP)">Importa filtri PEQ (.txt)…</button><button data-d="f-copy">Copia su tutti i canali principali</button><button data-d="f-clear">Azzera EQ di questo canale</button></div></div>
  <div id="dsPeq"></div></div></div>
@@ -135,7 +135,7 @@ async function graph(){const cv=$('#dsGraph');if(!cv)return;const my=++gSeq,p=P(
  const rf=m&&(m.target||m.meas),of=rf?-CAL.bandMean(rf,500,2000):0,up=a=>a.map(v=>v+of);
  const series=[];if(m&&m.meas)series.push({name:'Curva misurata (prima)',data:up(m.meas),color:window.RCGraf.C.prima,width:2,dash:window.RCGraf.TR});
  if(m&&m.target)series.push({name:'Obiettivo',data:up(m.target),color:window.RCGraf.C.obiettivo,width:2,dash:[10,5]});
- if(m&&m.meas)series.push({name:'Dopo la correzione',data:up(m.meas.map((v,i)=>v+eq[i])),color:window.RCGraf.C.dopo,width:3.4});
+ if(m&&m.meas)series.push({name:'Dopo la correzione',data:up(m.meas.map((v,i)=>v+eq[i])),color:window.RCGraf.C.dopo,width:2.3});
  series.push({name:'Correzione applicata',data:eq,color:window.RCGraf.C.filtro,width:2.4,dash:[3,4]});
  // la scala sta intorno alle curve: quello che succede sotto i 30 e sopra i 16.000 Hz (dove la cassa si spegne) non la schiaccia
  const all=series.flatMap(s=>s.data.filter((v,i)=>GRID[i]>=30&&GRID[i]<=16000)),mx=Math.ceil((Math.max(...all)+2)/3)*3,mn=Math.floor((Math.min(...all)-2)/3)*3;
