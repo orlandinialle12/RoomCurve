@@ -69,15 +69,18 @@
   manca.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (!b) return; via(); const p = +b.dataset.mv; if (!p) return; modo = null; window.RCWz.go(['out', 'mis', 'fil', 'esp'][p - 1]); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !manca.hidden) { e.stopPropagation(); via(); } }, true);
   document.addEventListener('pointerdown', e => { if (!manca.hidden && !manca.contains(e.target)) via(); }, true); window.addEventListener('hashchange', via);
-  // fascia in alto: il disegno è in index.html, qui ci si portano banco, confronto e stato dell'audio. I comandi secondari dell'audio stanno in un piccolo menu
-  const slot = $('.top .slotq'), swap = $('.top .swapb'), st = $('#shState');
-  if (slot) $('#fBanco').append(slot); if (swap) $('#fBanco').append(swap); if (st) $('#fStato').append(st);
+  // fascia in alto, una riga sola: nome del banco attivo (si sceglie nella pagina Volume), stato dell'audio, volume, muto e livelli. I comandi secondari dell'audio stanno nel piccolo menu «Cambia»
+  const st = $('#shState'); if (st) $('#fStato').append(st);
+  // i pulsanti «Vai» delle tabelle di stato e delle righe che rimandano a un'altra pagina
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-vaif]'); if (!b) return; const k = b.dataset.vaif; if (/^(out|mic|mis|esp|vol)$/.test(k)) { modo = null; window.RCWz.go(k); } else vai(k, b); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fm]'), p = $('#fStato .fpop'); if (!p) return; const o = !!b && p.hidden; p.hidden = !o; const q = $('#fStato [data-fm]'); if (q) q.setAttribute('aria-expanded', String(o)); });
   // la curva di ascolto è una riga del riquadro Volume
   { const c = $('#volCurve'), bal = $('.volp .synprof'); if (c && bal) bal.after(c); }
   function aggiorna() {
     const a = A(); if (!a || !a.D) return; const D = a.D, v = (Math.round(D.vol * 10) / 10).toFixed(1), o = $('#fVol'), t = (D.vol > 0 ? '+' : '') + (window.RC_LANG === 'en' ? v : v.replace('.', ',')); if (o.dataset.v !== t) { o.dataset.v = t; o.textContent = t; }
     const m = $('#fMuto'); m.classList.toggle('on', !!D.mute); m.setAttribute('aria-pressed', String(!!D.mute)); const s = m.querySelector('span'), q = D.mute ? 'Muto attivo' : 'Muto'; if (s.dataset.q !== q) { s.dataset.q = q; s.textContent = q; }
+    { const sv = a.savedSlots(), x = sv.find(y => y.p.id === D.dsp.cur), n = a.trial ? T('prova, non salvata', 'trial, not saved', 'Probe, nicht gespeichert') : x ? (x.i + 1) + ' · ' + a.calNm(x.p.name) : a.curPreset() && a.hasCorr(a.curPreset()) ? a.calNm(a.curPreset().name) : T('nessuno', 'none', 'keiner'), e = $('#fNome'); if (e.__n !== n) { e.__n = n; e.textContent = n; e.title = n; } }
+    if (window.RCStato) window.RCStato.disegna();
     const [sez, sch] = dove(), solo = (() => { try { const x = window.__strada && window.__strada(); return !!(x && x.solo); } catch (e) { return false; } })();
     lato.querySelectorAll('[data-sez]').forEach(b => { const x = SEZ.find(y => y[0] === b.dataset.sez), no = x[2].length > 0 && !x[2].some(y => pronta(y[0])), c = x[0] === sez; b.classList.toggle('cur', c); b.classList.toggle('no', no); b.setAttribute('aria-current', c ? 'page' : 'false'); });
     const S = SEZ.find(x => x[0] === sez), h = S[2].length ? (S[2].length === 1 ? `<h1 class="szn">${S[1]}</h1>` : `<div class="szt" role="tablist">${S[2].map(([k, n, x]) => `<button role="tab" data-vai="${k}" title="${x}" class="${k === sch ? 'act' : ''}${pronta(k) ? '' : ' no'}" aria-selected="${k === sch}">${n}</button>`).join('')}</div>`) + `<button class="stq${D.why ? ' act' : ''}" data-why aria-pressed="${!!D.why}">? ${T('Spiegazioni', 'Explanations', 'Erklärungen')}</button>` : '';

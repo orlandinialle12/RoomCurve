@@ -152,11 +152,11 @@
     return B;
   }
   const LT = () => typeof document !== 'undefined' && document.documentElement.classList.contains('light');
-  const SHD = { f: [74, 83, 95], g: [59, 67, 78], h: [67, 76, 88], p: [109, 119, 131], s: [196, 204, 214] };
-  const SHL = { f: [206, 214, 224], g: [188, 198, 210], h: [196, 205, 216], p: [150, 162, 176], s: [120, 132, 148] };
+  const SHD = { f: [44, 46, 47], g: [36, 38, 39], h: [40, 42, 43], p: [24, 25, 26], s: [52, 54, 55] };
+  const SHL = { f: [240, 241, 242], g: [230, 232, 233], h: [234, 235, 236], p: [252, 252, 252], s: [246, 247, 247] };
   let SH = SHD;
   function seat3dCinema(kind, pts, o = {}) {
-    SH = LT() ? SHL : SHD; const STK = LT() ? '#8794a3' : '#1d2228', HSTK = LT() ? '#7d8a99' : '#2b323b';
+    SH = LT() ? SHL : SHD; const STK = LT() ? '#6d7377' : '#7f8487', HSTK = LT() ? '#2f3437' : '#c3c8cb';
     const g = kind === 'cinema' ? o.geo : null, S = g ? Math.min(150, 1100 / Math.max(g.q.len, g.q.wid)) : 150, FZ = g ? -1.15 - g.m * g.q.rise - 0.05 : -1.15;
     const yaw = (o.yaw ?? -35) * Math.PI / 180, pit = (o.pitch ?? 24) * Math.PI / 180, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit);
     // x dello schermo invertita: il mondo è destrorso (x a destra di chi guarda lo schermo), quindi da dietro la destra resta a destra
@@ -164,7 +164,7 @@
     const items = [];
     const ground = [];
     for (const bx of boxesFor(kind, g)) {
-      if (bx.head) { const [X, Y, d] = pr(bx.x, bx.y, bx.z); items.push({ d, svg: `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${(bx.r * S).toFixed(1)}" fill="rgb(${SH.p})" stroke="${HSTK}" stroke-width="1.5" opacity=".9"/>` }); continue; }
+      if (bx.head) { const [X, Y, d] = pr(bx.x, bx.y, bx.z); items.push({ d, svg: `<circle cx="${X.toFixed(1)}" cy="${Y.toFixed(1)}" r="${(bx.r * S).toFixed(1)}" fill="rgb(${SH.p})" stroke="${HSTK}" stroke-width="1.2"/>` }); continue; }
       const { x0, x1, y0, y1, z0, z1, c } = bx, V = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
       const F = [[[0, 1, 5, 4], [0, -1, 0]], [[1, 2, 6, 5], [1, 0, 0]], [[2, 3, 7, 6], [0, 1, 0]], [[3, 0, 4, 7], [-1, 0, 0]], [[4, 5, 6, 7], [0, 0, 1]], [[3, 2, 1, 0], [0, 0, -1]]];
       for (const [idx, n] of F) {
@@ -187,7 +187,7 @@
     let cage = ''; if (!g) for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const a = pts[i], bb = pts[j], df = [0, 1, 2].filter(k => Math.abs(a[k] - bb[k]) > 1e-6); if (df.length !== 1) continue; const k = df[0], lo = Math.min(a[k], bb[k]), hi = Math.max(a[k], bb[k]); if (hi - lo > 0.95) continue; if (pts.some((c2, m) => m !== i && m !== j && [0, 1, 2].every(q => q === k ? c2[q] > lo + 1e-6 && c2[q] < hi - 1e-6 : Math.abs(c2[q] - a[q]) < 1e-6))) continue; cage += `<line x1="${P2[i][0]}" y1="${P2[i][1]}" x2="${P2[j][0]}" y2="${P2[j][1]}"/>`; }
     const dots = pts.map((p, i) => ({ i, d: P2[i][2] })).sort((a, b) => b.d - a.d).map(({ i }) => {
       const [X, Y] = P2[i], cur = o.cur != null && i >= o.cur && i < o.cur + (o.nm || 1), ok = (o.done || []).includes(i), sel = o.sel === i, [fx, fy] = pr(pts[i][0], pts[i][1], g ? pts[i][2] - 1.15 : -1.15);
-      return `<g class="pt${ok ? ' ok' : ''}${cur ? ' cur' : ''}${sel ? ' sel' : ''}${g && i === 0 ? ' ref' : ''}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(pts[i])}</title>${cur || sel ? `<line x1="${X}" y1="${Y}" x2="${fx}" y2="${fy}" class="stand"/>` : ''}<circle cx="${X}" cy="${Y}" r="${g ? 19 : 13}"/><text x="${X}" y="${Y + (g ? 6 : 4.5)}"${g ? ' style="font-size:18px"' : ''}>${ok ? (sel || cur ? `${i + 1}✓` : '✓') : i + 1}</text></g>`;
+      return `<g class="pt${ok ? ' ok' : ''}${cur ? ' cur' : ''}${sel ? ' sel' : ''}${g && i === 0 ? ' ref' : ''}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(pts[i])}</title>${cur || sel ? `<line x1="${X}" y1="${Y}" x2="${fx}" y2="${fy}" class="stand"/>` : ''}<circle cx="${X}" cy="${Y}" r="${g ? 15 : 13}"/><text x="${X}" y="${Y + (g ? 6 : 4.5)}"${g ? ' style="font-size:17px"' : ''}>${ok ? (sel || cur ? `${i + 1}✓` : '✓') : i + 1}</text></g>`;
     }).join('');
     items.sort((a, b) => b.d - a.d);
     const all = [...fl, ...P2, lab, ...bxs.filter(q => q.c === 's').flatMap(q => [pr(q.x0, q.y0, q.z1), pr(q.x1, q.y0, q.z1), pr(q.x0, q.y0, q.z0), pr(q.x1, q.y0, q.z0)])];
@@ -228,25 +228,22 @@
     for (const x of px) b.box(x - 0.3, x + 0.3, 0.06, 0.2, -0.64, -0.2, 'p', 0.06);
     for (const s of [-1, 1]) b.box(s * hw - 0.03, s * hw + 0.03, -1.74, -1.68, -1.18, -1.1, 'm', 0.005);
   }
-  // corpo: sfere [x, y, z, raggio]; ogni pezzo è l'involucro delle sue sfere. Orecchie a z = 0
+  // persona come in uno schema tecnico: testa rotonda, busto e gambe con i bordi dritti. Orecchie a z = 0
   function body(b, cx, pose, fz) {
-    const both = (f) => { for (const s of [-1, 1]) f(s); }, P = (...sp) => b.hull(sp.map(([x, y, z, r]) => [cx + x, y, z, r]), 'h');
-    b.hull([[cx, -0.012, 0.045, 0.088], [cx, -0.025, -0.05, 0.066]], 'f'); P([0, 0.015, -0.12, 0.05], [0, 0.03, -0.2, 0.055]);
+    const P = (...v) => b.hull(v.map(([x, y, z]) => [cx + x, y, z, 0.003]), 'h'), both = f => { for (const s of [-1, 1]) f(s); }, X2 = (w, y, z) => [[-w, y, z], [w, y, z]];
+    b.hull([[cx, -0.01, 0.02, 0.092]], 'f');
     if (pose === 'bed') {
-      P([-0.14, 0.0, -0.27, 0.065], [0.14, 0.0, -0.27, 0.065], [-0.1, -0.13, -0.5, 0.09], [0.1, -0.13, -0.5, 0.09]);
-      both(s => { P([s * 0.1, -0.2, -0.54, 0.085], [s * 0.1, -0.66, -0.55, 0.06]); P([s * 0.1, -0.67, -0.555, 0.058], [s * 0.09, -1.08, -0.59, 0.042]); P([s * 0.09, -1.12, -0.585, 0.04], [s * 0.1, -1.15, -0.49, 0.03]);
-        P([s * 0.205, 0.0, -0.29, 0.045], [s * 0.25, -0.1, -0.54, 0.04]); P([s * 0.25, -0.11, -0.55, 0.038], [s * 0.17, -0.34, -0.47, 0.03]); });
+      P(...X2(0.045, 0.0, -0.08), ...X2(0.045, 0.04, -0.2)); P(...X2(0.2, -0.02, -0.19), ...X2(0.2, 0.06, -0.26), ...X2(0.15, -0.24, -0.47), ...X2(0.15, -0.2, -0.62));
+      both(s => { P(...[0.025, 0.145].flatMap(x => [[s * x, -0.25, -0.48], [s * x, -0.23, -0.62], [s * x, -1.08, -0.53], [s * x, -1.08, -0.62]])); P(...[0.04, 0.13].flatMap(x => [[s * x, -1.085, -0.41], [s * x, -1.15, -0.41], [s * x, -1.085, -0.62], [s * x, -1.13, -0.62]])); });
       return;
     }
-    const d = pose === 'desk';
-    P([-0.14, 0.04, -0.27, 0.065], [0.14, 0.04, -0.27, 0.065], [-0.1, d ? 0.03 : 0.0, -0.58, 0.09], [0.1, d ? 0.03 : 0.0, -0.58, 0.09]);
-    both(s => { P([s * 0.1, -0.04, -0.6, 0.082], [s * 0.12, -0.46, -0.62, 0.058]); P([s * 0.12, -0.48, -0.65, 0.055], [s * 0.12, d ? -0.44 : -0.53, fz + 0.09, 0.042]); P([s * 0.12, d ? -0.44 : -0.53, fz + 0.045, 0.042], [s * 0.13, d ? -0.6 : -0.69, fz + 0.035, 0.032]);
-      if (d) { P([s * 0.205, 0.04, -0.29, 0.045], [s * 0.24, -0.08, -0.52, 0.038]); P([s * 0.24, -0.1, -0.52, 0.036], [s * 0.15, -0.6, -0.415, 0.026]); }
-      else { P([s * 0.205, 0.04, -0.29, 0.045], [s * 0.24, -0.02, -0.5, 0.038]); P([s * 0.24, -0.04, -0.5, 0.036], [s * 0.17, -0.32, -0.52, 0.028]); } });
+    const d = pose === 'desk', g = d ? -0.44 : -0.53; P(...X2(0.045, 0.0, -0.08), ...X2(0.045, 0.05, -0.2)); P(...X2(0.2, -0.03, -0.2), ...X2(0.2, 0.09, -0.2), ...X2(0.15, d ? -0.02 : -0.04, -0.62), ...X2(0.15, 0.12, -0.67));
+    both(s => { P(...[0.025, 0.155].flatMap(x => [[s * x, 0.02, -0.54], [s * x, 0.02, -0.67], [s * x, g - 0.05, -0.56], [s * x, g - 0.05, -0.67]])); P(...[0.04, 0.14].flatMap(x => [[s * x, g - 0.05, -0.675], [s * x, g + 0.05, -0.675], [s * x, g - 0.05, fz + 0.075], [s * x, g + 0.05, fz + 0.075]])); P(...[0.04, 0.14].flatMap(x => [[s * x, g + 0.05, fz + 0.07], [s * x, g + 0.05, fz], [s * x, g - 0.05, fz + 0.07], [s * x, g - 0.2, fz + 0.03], [s * x, g - 0.2, fz]])); });
   }
   function hull2(p) { p = p.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), h = q => { const r = []; for (const x of q) { while (r.length > 1 && cr(r[r.length - 2], r[r.length - 1], x) <= 0) r.pop(); r.push(x); } r.pop(); return r; }; return h(p).concat(h(p.reverse())); }
-  const MATD = { a: [84, 86, 88], b: [66, 68, 70], w: [74, 75, 77], m: [54, 56, 58], k: [60, 62, 64], p: [112, 114, 116], h: [104, 110, 113], f: [134, 139, 142] };
-  const MATL = { a: [186, 189, 192], b: [164, 167, 170], w: [172, 174, 176], m: [138, 141, 144], k: [122, 125, 128], p: [226, 228, 230], h: [128, 134, 138], f: [104, 110, 114] };
+  // schema tecnico: superfici piatte quasi nere (chiare con il tema chiaro) e bordi sottili
+  const MATD = { a: [40, 42, 43], b: [34, 35, 36], w: [36, 37, 38], m: [32, 33, 34], k: [34, 35, 36], p: [48, 50, 51], h: [24, 25, 26], f: [24, 25, 26] };
+  const MATL = { a: [240, 241, 242], b: [230, 232, 233], w: [234, 235, 236], m: [222, 224, 226], k: [226, 228, 230], p: [248, 249, 249], h: [252, 252, 252], f: [252, 252, 252] };
   // numeri mai sovrapposti: ogni numero parte dal suo punto esatto e si scosta solo se ne tocca un altro (o copre il punto di un altro);
   // chi si scosta resta legato al suo punto con una linea
   function spread(P2, r, dot) {
@@ -269,24 +266,21 @@
     const col = (m, l) => `rgb(${MAT[m].map(v => Math.round(Math.min(255, v * l))).join(',')})`, pt = p => p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
     const it = [], RING = Array.from({ length: 20 }, (_, i) => [Math.cos(i * Math.PI / 10), Math.sin(i * Math.PI / 10)]);
     const outline = sph => hull2(sph.flatMap(([x, y, z, r]) => { const [X, Y] = pr(x, y, z); return RING.map(([c, s]) => [X + c * r * S, Y + s * r * S]); }));
-    const add = (lo, hi, svg) => it.push({ lo, hi, svg }), edge = light ? 'rgba(40,44,48,.45)' : 'rgba(196,202,206,.34)', sw = o.mini ? 1.2 : 0.7;
+    const add = (lo, hi, svg) => it.push({ lo, hi, svg }), edge = light ? '#6d7377' : '#7f8487', edgeP = light ? '#2f3437' : '#c3c8cb', sw = o.mini ? 1.3 : 0.75;
     const b = {
-      box(x0, x1, y0, y1, z0, z1, m, r) {
-        const X = [x0 + r, x1 - r], Y = [y0 + r, y1 - r], Z = [z0 + r, z1 - r], c = []; for (const x of X) for (const y of Y) for (const z of Z) c.push([x, y, z, r]);
-        let s = `<polygon points="${pt(outline(c))}" fill="${col(m, 0.7)}" stroke="${edge}" stroke-width="${sw}"/>`;
-        // facce visibili: sopra più chiara, le due verticali con toni diversi
-        const F = [[0, 0], [0, 1], [1, 0], [1, 1], [2, 1]];
-        for (const [ax, hi] of F) { const n = [0, 0, 0]; n[ax] = hi ? 1 : -1; const f = n[0] * cam[0] + n[1] * cam[1] + n[2] * cam[2]; if (f <= 0.02) continue; const B = [X, Y, Z], [u, v] = [0, 1, 2].filter(a => a !== ax), q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => { const p = [0, 0, 0]; p[ax] = [x0, x1, y0, y1, z0, z1][ax * 2 + hi]; p[u] = B[u][i]; p[v] = B[v][j]; return pr(...p); }), l = ax === 2 ? 1.16 : ax === 1 ? 0.88 : 0.72; s += `<polygon points="${pt(q)}" fill="${col(m, l)}" stroke="${col(m, l)}" stroke-width="${(r * S * 0.7).toFixed(1)}" stroke-linejoin="round"/>`; }
+      box(x0, x1, y0, y1, z0, z1, m) {
+        const B = [[x0, x1], [y0, y1], [z0, z1]]; let s = '';
+        // solo le facce che si vedono: sopra appena più chiara, le due verticali con toni diversi
+        for (const [ax, hi] of [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1]]) { const f = (hi ? 1 : -1) * cam[ax]; if (f <= 0.02) continue; const [u, v] = [0, 1, 2].filter(a => a !== ax), q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => { const p = [0, 0, 0]; p[ax] = B[ax][hi]; p[u] = B[u][i]; p[v] = B[v][j]; return pr(...p); }); s += `<polygon points="${pt(q)}" fill="${col(m, ax === 2 ? 1.12 : ax === 1 ? 0.94 : 0.82)}" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="miter"/>`; }
         add([x0, y0, z0], [x1, y1, z1], s);
       },
-      hull(sph, m) { const g = k => Math.min(...sph.map(q => q[k] - q[3])), G = k => Math.max(...sph.map(q => q[k] + q[3])); add([g(0), g(1), g(2)], [G(0), G(1), G(2)], `<polygon points="${pt(outline(sph))}" fill="url(#${gid}${m})" stroke="${edge}" stroke-width="${sw}" stroke-linejoin="round"/>`); }
+      hull(sph, m) { const g = k => Math.min(...sph.map(q => q[k] - q[3])), G = k => Math.max(...sph.map(q => q[k] + q[3])); add([g(0), g(1), g(2)], [G(0), G(1), G(2)], `<polygon points="${pt(outline(sph))}" fill="${col(m, 1)}" stroke="${edgeP}" stroke-width="${sw * 1.15}" stroke-linejoin="round"/>`); }
     };
-    const gid = 'st' + kind + (o.mini ? 'm' : '');
     Q.build(b); for (const [x, pose] of Q.persons) body(b, x, pose, FZ);
     // schermo: pannello chiaro con la scritta; visto da dietro (dalla parte dello schermo) resta solo il bordo, per non coprire la seduta
     const T = Q.screen, sx = T.w / 2, back = cam[1] < -0.02, sc = [[-sx, T.y, T.z - T.h / 2], [sx, T.y, T.z - T.h / 2], [sx, T.y, T.z + T.h / 2], [-sx, T.y, T.z + T.h / 2]].map(p => pr(...p)), mid = pr(0, T.y, T.z), low = pr(0, T.y, T.z - T.h / 2), foot = T.stand ?? FZ;
     const post = `<line x1="${low[0].toFixed(1)}" y1="${low[1].toFixed(1)}" x2="${pr(0, T.y, foot)[0].toFixed(1)}" y2="${pr(0, T.y, foot)[1].toFixed(1)}" class="scrp"/>`;
-    const area = Math.abs(cam[1]), lab = tr('schermo').toUpperCase(), fs = T.w * S * area / (lab.length * 0.95), wide = area > 0.42;
+    const area = Math.abs(cam[1]), lab = tr('schermo').toUpperCase(), fs = T.w * S * area / (lab.length * 1.7), wide = area > 0.42;
     const panel = `<polygon points="${pt(sc)}" class="scrn${back ? ' bk' : ''}"/>`;
     add([-sx, T.y - 0.03, foot], [sx, T.y + 0.03, T.z + T.h / 2], (back ? '' : post) + panel + (o.mini || back || !wide ? '' : `<text x="${mid[0].toFixed(1)}" y="${(mid[1] + fs * 0.35).toFixed(1)}" class="scrt" style="font-size:${fs.toFixed(1)}px">${lab}</text>`));
     // ordine: chi sta dalla parte di chi guarda rispetto al piano che separa i due pezzi si disegna dopo
@@ -302,22 +296,20 @@
     const bnd = a => [Math.min(...a.map(p => p[0])), Math.min(...a.map(p => p[1])), Math.max(...a.map(p => p[0])), Math.max(...a.map(p => p[1]))], AR = o.mini ? 1.5 : 1.5;
     const frame = (B, pad) => { let w = B[2] - B[0] + 2 * pad, h = B[3] - B[1] + 2 * pad; if (w / h < AR) w = h * AR; else h = w / AR; return [(B[0] + B[2]) / 2 - w / 2, (B[1] + B[3]) / 2 - h / 2, w, h]; };
     let V = frame(bnd([...cor, ...P2]), 8), r = 0, L = P2;
-    if (!o.mini) for (let k = 0; k < 3; k++) { r = V[2] * 0.0195; L = spread(P2, r, r * 0.3); V = frame(bnd([...cor, ...L.flatMap(p => [[p[0] - r * 1.5, p[1] - r * 1.5], [p[0] + r * 1.5, p[1] + r * 1.5]])]), 8); }
+    if (!o.mini) for (let k = 0; k < 3; k++) { r = V[2] * 0.0145; L = spread(P2, r, r * 0.3); V = frame(bnd([...cor, ...L.flatMap(p => [[p[0] - r * 1.5, p[1] - r * 1.5], [p[0] + r * 1.5, p[1] + r * 1.5]])]), 8); }
     const okSet = o.done || [], nx = o.cur != null && !okSet.includes(o.cur) ? o.cur : -1, cls = i => (okSet.includes(i) ? ' ok' : '') + (i === nx ? ' cur' : '') + (o.sel === i ? ' sel' : '');
     let dots = '';
-    if (o.mini) dots = P2.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(V[2] * 0.017).toFixed(1)}" class="mdot"/>`).join('');
+    if (o.mini) dots = P2.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(V[2] * 0.015).toFixed(1)}" class="mdot"/>`).join('');
     else {
       const far = i => Math.hypot(L[i][0] - P2[i][0], L[i][1] - P2[i][1]) > r * 0.35;
       if (nx >= 0) { const f = pr(pts[nx][0], pts[nx][1], FZ), p = P2[nx]; dots += `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${f[0].toFixed(1)}" y2="${f[1].toFixed(1)}" class="stand"/>`; }
       dots += pts.map((_, i) => far(i) ? `<line x1="${P2[i][0].toFixed(1)}" y1="${P2[i][1].toFixed(1)}" x2="${L[i][0].toFixed(1)}" y2="${L[i][1].toFixed(1)}" class="lead"/>` : '').join('');
       dots += pts.map((_, i) => far(i) ? `<circle cx="${P2[i][0].toFixed(1)}" cy="${P2[i][1].toFixed(1)}" r="${(r * 0.3).toFixed(1)}" class="xpt${cls(i)}"/>` : '').join('');
-      dots += pts.map((_, i) => i).sort((a, c) => (a === nx) - (c === nx)).map(i => `<g class="pt${cls(i)}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(pts[i])}</title>${i === nx ? `<circle cx="${L[i][0].toFixed(1)}" cy="${L[i][1].toFixed(1)}" r="${r.toFixed(1)}" class="halo"/>` : ''}<circle cx="${L[i][0].toFixed(1)}" cy="${L[i][1].toFixed(1)}" r="${r.toFixed(1)}" class="num"/><text x="${L[i][0].toFixed(1)}" y="${(L[i][1] + r * 0.37).toFixed(1)}" style="font-size:${(r * 1.05).toFixed(1)}px">${i + 1}</text></g>`).join('');
+      dots += pts.map((_, i) => i).sort((a, c) => (a === nx) - (c === nx)).map(i => `<g class="pt${cls(i)}" data-c="pt" data-i="${i}"><title>${i + 1} · ${ptName(pts[i])}</title>${i === nx ? `<circle cx="${L[i][0].toFixed(1)}" cy="${L[i][1].toFixed(1)}" r="${r.toFixed(1)}" class="halo"/>` : ''}<circle cx="${L[i][0].toFixed(1)}" cy="${L[i][1].toFixed(1)}" r="${r.toFixed(1)}" class="num"/><text x="${L[i][0].toFixed(1)}" y="${(L[i][1] + r * 0.44).toFixed(1)}" style="font-size:${(r * 1.24).toFixed(1)}px">${i + 1}</text></g>`).join('');
     }
     // schermo di taglio o visto da dietro: la scritta sta accanto, sempre leggibile
     let tag = ''; if (!o.mini && (back || !wide)) { const f2 = V[2] * 0.021, tw = lab.length * f2 * 0.72, B = bnd(sc); let X = (B[0] + B[2]) / 2, Y = area < 0.3 && sp > 0.9 ? B[1] - f2 * 0.6 : back ? B[3] + f2 * 1.3 : B[1] - f2 * 0.6; X = Math.max(V[0] + tw / 2 + 4, Math.min(V[0] + V[2] - tw / 2 - 4, X)); Y = Math.max(V[1] + f2 * 1.2, Math.min(V[1] + V[3] - 5, Y)); tag = `<text x="${X.toFixed(1)}" y="${Y.toFixed(1)}" class="scrt out" style="font-size:${f2.toFixed(1)}px">${lab}</text>`; }
-    const gr = m => `<linearGradient id="${gid}${m}" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${col(m, 1.14)}"/><stop offset="1" stop-color="${col(m, 0.8)}"/></linearGradient>`;
-    return `<svg viewBox="${V.map(v => v.toFixed(1)).join(' ')}" class="seat3d ${o.mini ? 'mini' : 'rot'}"${o.mini ? ' aria-hidden="true"' : ` role="img" aria-label="${tr('Vista 3D della seduta: trascina per ruotare')}"`}><defs>${gr('h')}${gr('f')}</defs>
-      <polygon points="${pt(fl)}" class="fl3"/><g class="gr3">${grid}</g>${done.map(i => it[i].svg).join('')}${tag}${dots}</svg>`;
+    return `<svg viewBox="${V.map(v => v.toFixed(1)).join(' ')}" class="seat3d ${o.mini ? 'mini' : 'rot'}"${o.mini ? ' aria-hidden="true"' : ` role="img" aria-label="${tr('Vista 3D della seduta: trascina per ruotare')}"`}><polygon points="${pt(fl)}" class="fl3"/><g class="gr3">${grid}</g>${done.map(i => it[i].svg).join('')}${tag}${dots}</svg>`;
   }
 
   // icone dei diffusori (vista frontale) per il mixer dei volumi

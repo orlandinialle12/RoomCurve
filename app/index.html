@@ -22,8 +22,8 @@
   <div class="volcurve" id="volCurve" hidden></div>
   <button class="ab" data-a="ab" id="bAB" title="Confronta il suono con e senza correzione, allo stesso volume"></button>
 </header>
-<div id="fascia"><div class="fsx"><div id="fBanco"><span class="fe">Banco attivo</span></div><div id="fStato"><span class="fe">Audio</span></div></div>
- <div class="fv" role="group" aria-label="Volume"><output id="fVol">0,0</output><button data-a="v-up" aria-label="Alza il volume">+</button><button data-a="v-dn" aria-label="Abbassa il volume">−</button><span>Volume (dB)</span></div>
+<div id="fascia"><div class="fb"><span class="fe">Banco attivo</span><b id="fNome" data-no-i18n></b></div><div id="fStato"></div>
+ <div class="fv" role="group" aria-label="Volume"><span>Volume</span><button data-a="v-dn" aria-label="Abbassa il volume">−</button><output id="fVol">0,0</output><button data-a="v-up" aria-label="Alza il volume">+</button></div>
  <button class="fm" data-a="mute" id="fMuto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="x" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg><span>Muto</span></button>
  <div class="fl"><div class="met" data-met="out"></div></div></div>
 <div class="wrap">
@@ -115,6 +115,7 @@
     <p class="note bad" id="asioMapWarn" hidden></p>
     <div class="row"><button data-a="asio-map-reset">Torna all'ordine standard</button></div></details>
   </div>
+  <div class="panel" data-s="1" data-stato="coll"></div>
   <div class="panel" id="btPanel" data-s="1" hidden><h3>Bluetooth · modalità abbinamento</h3>
     <div id="btBox"><p class="note">Controllo il ricevitore Bluetooth…</p></div>
   </div>
@@ -166,11 +167,9 @@
     <p class="note xp">Chiudendo la finestra la correzione resta attiva: l'icona di RoomCurve è vicino all'orologio. Per fermare tutto: clic destro sull'icona &gt; Esci.</p>
     <div class="row"><button data-a="quit">Esci da RoomCurve</button></div>
   </div>
-  <div class="panel" data-s="4"><h3>Se qualcosa non va</h3>
+  <div class="panel" id="debugPanel" data-s="4"><h3>Se qualcosa non va</h3>
     <p class="note xp" style="margin-top:0">Il registro è sempre acceso: segna versione, schermata, ultimi passaggi ed errori. Il pacchetto debug è un solo file da mandare a chi ti aiuta: niente password, niente audio, niente dati personali.</p>
     <div class="row"><button data-a="debug-pack">Salva il pacchetto debug</button><button data-a="debug-copia">Copia l'ultimo errore</button><button data-lv="reg">Cosa ha fatto RoomCurve</button><button class="xp" data-a="logs">Apri registro</button><button data-a="help-pack" title="Impostazioni, misure e registro insieme: serve quando il problema è nel suono">Pacchetto completo, con le misure</button></div>
-  </div>
-  <div class="panel" data-s="4"><h3>Chiedere aiuto</h3>
     <div class="row"><a href="#guida"><button>Guida passo passo</button></a><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve/issues/new">Apri la pagina delle segnalazioni</button><button data-a="url" data-u="https://discord.gg/nB8nzaXsCv">Chiedi su Discord</button><button data-a="url" data-u="https://github.com/orlandinialle12/RoomCurve" title="Una stella aiuta altre persone a trovare RoomCurve">⭐ Lascia una stella su GitHub</button></div>
   </div>
   <div class="panel" data-s="3"><h3>Configurazione</h3>
@@ -260,5 +259,5 @@
 <script src="receiversui.js"></script>
 <script>document.getElementById("sLang").value=window.RC_LANG||"it"</script>
 <script src="aiuto-manuale.js"></script>
-<script src="menu.js"></script><script src="fascia.js"></script><script src="funzioni.js"></script><script src="aiuto.js"></script>
+<script src="menu.js"></script><script src="stato.js"></script><script src="fascia.js"></script><script src="funzioni.js"></script><script src="aiuto.js"></script>
 </body></html>
