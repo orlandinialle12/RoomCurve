@@ -58,6 +58,8 @@ function restoreBassCoord(p){restoreCalChoice(p)}
 function save(){syncListen();clearTimeout(svT);svT=setTimeout(()=>X.saveCfg(JSON.stringify(D,null,1)),300)}
 // un avviso con qualcosa da fare resta di più e ha il suo pulsante (aiuti.js)
 let tt;const toast=m=>{if(window.RCLavoro&&window.RCLavoro.prendi(m))return;const t=$('#toast'),h=window.RCAiuti&&window.RCAiuti.of(m);if(h)t.innerHTML=window.RCAiuti.html(m);else t.textContent=m;t.classList.toggle('aiu',!!h);t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on','aiu'),h?9000:3800)};
+// durante la scelta del file il riquadro «Sto leggendo…» si toglie: davanti alla finestra sembrava un blocco
+async function apriTesto(ext,tipo){const LV=window.RCLavoro;LV&&LV.aspetta(true);try{const f=await X.openText(ext);if(f)RCDiario.suFile({tipo:tipo||'testo',est:String(f.name||'').split('.').pop(),byte:f.byte||(f.text||'').length});return f}finally{LV&&LV.aspetta(false)}}
 function ev(k,msg){X.log(`[${k}] ${msg}`)}
 // nome di una calibrazione salvata: il numero è già nel cerchietto accanto; in Semplice senza il tipo di filtro
 // i nomi salvati dalle versioni di prima cominciano con «Slot 1 · »: nei file restano così, a schermo la parola è una sola, «Banco»
@@ -505,7 +507,7 @@ function onEng(m){
    if(m.up!==E.up){E.up=m.up;$('#upBadge').hidden=!m.up}break;
   case'upmix':E.up=m.active;$('#upBadge').hidden=!m.active;break;
   // i ripieghi (ASIO -> esclusivo -> condiviso) arrivano prima dello stato "attivo": restano visibili finché la correzione va
-  case'error':if(/: uso (il modo condiviso|WASAPI esclusivo)/.test(m.msg))E.warn=m.msg;else{E.err=m.msg;if(E.wasRunning&&D.eng.on)E.lost=true}ev('motore',m.msg);toast(explain(m.msg).t);renderDevs();break;
+  case'error':if(/: uso (il modo condiviso|WASAPI esclusivo)/.test(m.msg))E.warn=m.msg;else{E.err=m.msg;if(E.wasRunning&&D.eng.on)E.lost=true;RCDiario.errore('Avvio dell\'audio',m.msg,{cod:RCDiario.codice('audio',m.msg)})}ev('motore',m.msg);toast(explain(m.msg).t);renderDevs();break;
   case'exit':E.running=false;E.ready=false;if(E.wasRunning&&D.eng.on)E.lost=true;break;
  }
  renderStatus()}
@@ -934,11 +936,11 @@ async function checkUpdate(){try{const i=await X.appInfo();if(i&&i.headless)retu
   if(!UPD.asset){clearTimeout(checkUpdate.t);checkUpdate.t=setTimeout(checkUpdate,120000)}}}catch(e){}}
 async function updDownload(auto){if(!UPD||!UPD.asset||UPS.state==='down')return;UPS.state='down';UPS.p=0;updBox();
  const r=await X.updateDownload({url:UPD.asset.url,name:UPD.asset.name,version:UPD.v,auto:!!auto});
- if(r&&r.ok){UPS.state='ready';UPS.file=r.file;toast('RoomCurve '+UPD.v+' è pronto da installare')}else{UPS.state='err';UPS.msg=r&&r.msg||''}
+ if(r&&r.ok){UPS.state='ready';UPS.file=r.file;toast('RoomCurve '+UPD.v+' è pronto da installare')}else{UPS.state='err';UPS.msg=r&&r.msg||'';RCDiario.errore('Sto scaricando l\'aggiornamento',UPS.msg,{cod:'RC-AGG-01'})}
  updBox();if(!auto&&r&&r.ok)updInstall()}
 async function updInstall(){if(!UPS.file)return;const r=await X.updateInstall(UPS.file);
  if(r&&r.manual)toast(PLAT==='darwin'?'Si è aperto il file: trascina RoomCurve nella cartella Applicazioni e sostituisci quella vecchia':'Si è aperto il pacchetto: installalo e riapri RoomCurve');
- else if(r&&!r.ok)toast('Aggiornamento non riuscito: '+(r.msg||''))}
+ else if(r&&!r.ok){RCDiario.errore('Sto installando l\'aggiornamento',r.msg||'',{cod:'RC-AGG-02'});toast('Aggiornamento non riuscito: '+(r.msg||''))}}
 X.on('upd',m=>{UPS.p=m.p||0;const e=document.querySelector('[data-upp]');if(e)e.textContent=Math.round(UPS.p*100)+'%'});
 // avviso in cima alla pagina Correzione e riquadro in Opzioni
 function updBox(){const html=!UPD?'':UPS.state==='down'?`<b>Scarico RoomCurve ${esc(UPD.v)}…</b> <span data-upp>${Math.round(UPS.p*100)}%</span>`
@@ -1073,15 +1075,24 @@ case'pr-exp-go':{const wm=$('#prM')&&$('#prM').checked;$('#modal').hidden=true;l
  const M=wm&&window.__calM?window.__calM():null,o=RCPreset.build(D,M,{withMeasures:!!M,version:ver});
  o.dsp.presets=o.dsp.presets.map(plainPreset);o.firs={};for(const q of D.dsp.presets)if(q.useFir){const f=await loadFirOf(q);if(f)o.firs[q.id]=f.map(a=>a?b64f(a):null)}
  const ok=await X.saveText('preset.roomcurve',JSON.stringify(o));if(ok)toast('Preset esportato');break}
-case'pr-imp':{const f=await X.openText(['roomcurve','json']);if(!f)break;let P;try{P=RCPreset.parse(f.text)}catch(e){toast('Non è un preset di RoomCurve');break}
- window.__prP=P;const s=RCPreset.summary(D,P),m=$('#modal');
- $('#mbox').innerHTML=`<h3>Importa preset</h3><p class="note">${esc(f.name)}${s.app?' · RoomCurve '+esc(s.app):''}${s.date?' · '+esc(s.date.slice(0,10)):''}</p><ul class="newsl"><li>${s.presets} filtri salvati: ${s.added} nuovi, ${s.replaced} sostituiti (${s.names.map(esc).join(', ')})</li><li>Impianto ${esc(s.layout||'')}${s.layoutDiffers?' <b>(diverso dal tuo: verrà cambiato)</b>':''}</li><li>Curva obiettivo e impostazioni di calibrazione</li>${s.measures?'<li><label><input type="checkbox" id="prIM"> Sostituisci anche le misure con quelle del file</label></li>':''}<li>Scheda audio, motore e microfono di questo PC <b>non cambiano</b></li></ul><p class="note">Prima di importare viene salvata una copia di sicurezza della configurazione attuale.</p><div class="row" style="justify-content:flex-end;margin-bottom:0"><button data-a="news-ok">Annulla</button><button class="big" data-a="pr-imp-go">Importa</button></div>`;m.hidden=false;break}
+case'pr-imp':{const f=await apriTesto(['roomcurve','json'],'preset');if(!f)break;const r=await RCCarica.leggi(f,'preset');if(r.annullato){toast('Annullato: non è cambiato niente.');break}
+ const usa=async()=>{let P;try{P=RCPreset.parse(JSON.stringify(r.j))}catch(e){toast('In questo file non ci sono filtri da importare');return}
+ window.RCLavoro.zitto();window.__prP=P;const s=RCPreset.summary(D,P),m=$('#modal');
+ $('#mbox').innerHTML=`<h3>Importa preset</h3><p class="note">${esc(f.name)}${s.app?' · RoomCurve '+esc(s.app):''}${s.date?' · '+esc(s.date.slice(0,10)):''}</p><ul class="newsl"><li>${s.presets} filtri salvati: ${s.added} nuovi, ${s.replaced} sostituiti (${s.names.map(esc).join(', ')})</li><li>Impianto ${esc(s.layout||'')}${s.layoutDiffers?' <b>(diverso dal tuo: verrà cambiato)</b>':''}</li><li>Curva obiettivo e impostazioni di calibrazione</li>${s.measures?'<li><label><input type="checkbox" id="prIM"> Sostituisci anche le misure con quelle del file</label></li>':''}<li>Scheda audio, motore e microfono di questo PC <b>non cambiano</b></li></ul><p class="note">Prima di importare viene salvata una copia di sicurezza della configurazione attuale.</p><div class="row" style="justify-content:flex-end;margin-bottom:0"><button data-a="news-ok">Annulla</button><button class="big" data-a="pr-imp-go">Importa</button></div>`;m.hidden=false};
+ if(r.err)RCCarica.rifiuta(r,r.j&&usa);else await usa();break}
 case'pr-imp-go':{const P=window.__prP;if(!P)break;const wm=$('#prIM')&&$('#prIM').checked;$('#modal').hidden=true;
  try{X.backupCfg&&await X.backupCfg('prima-del-preset')}catch(e){}
- const r=RCPreset.apply(D,P,{withMeasures:wm});D=merge(r.D);restoreListen(curPreset());restoreBassCoord(curPreset());
+ const D0=JSON.stringify(D);try{const mis=wm&&P.misure?RCMisure.pulisci(P.misure,window.CinemaCal.GRID.length):null;
+ const r=RCPreset.apply(D,{...P,misure:mis?mis.m:undefined},{withMeasures:wm});D=merge(r.D);restoreListen(curPreset());restoreBassCoord(curPreset());
  for(const [id,arr] of Object.entries(P.firs||{}))if(Array.isArray(arr)&&P.dsp.presets.some(q=>q.id===id))await saveFir(id,arr.map(x=>x?fb64(x):null));await firFsFix();await slotFirFix();
- save();if(r.M&&window.__calSetM)await window.__calSetM(r.M);await applyDSP();window.__renderDsp&&window.__renderDsp();window.__prP=null;window.__calRefresh&&window.__calRefresh();renderShell&&renderShell();toast('Preset importato');break}
-case'cfg-imp':{const f=await X.openText(['json']);if(!f)break;try{const o=JSON.parse(f.text);if(!o.dsp)throw 0;D=merge({...o,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}catch(err){toast('File non valido')}break}
+ save();if(r.M&&window.__calSetM)await window.__calSetM(r.M);await applyDSP();window.__renderDsp&&window.__renderDsp();window.__prP=null;window.__calRefresh&&window.__calRefresh();renderShell&&renderShell();toast('Preset importato')}
+ catch(e){ev('err','preset non importato: '+(e&&e.stack||e));D=merge(JSON.parse(D0));save();try{await applyDSP();window.__renderDsp&&window.__renderDsp();window.__calRefresh&&window.__calRefresh()}catch(x){}RCCarica.rifiuta({err:RCMisure.errore('RC-FILE-09',[]),msg:String(e&&e.message||e)})}break}
+case'cfg-imp':{const f=await apriTesto(['json'],'configurazione');if(!f)break;const r=await RCCarica.leggi(f,'config');if(r.annullato){toast('Annullato: non è cambiato niente.');break}if(r.err){RCCarica.rifiuta(r);break}
+ const D0=JSON.stringify(D);try{if(X.backupCfg)await X.backupCfg('prima-del-file')}catch(e){}
+ try{D=merge({...r.j,eng:D.eng});save();await applyDSP();window.__renderDsp&&window.__renderDsp();toast('Configurazione importata')}
+ catch(err){D=merge(JSON.parse(D0));save();try{await applyDSP();window.__renderDsp&&window.__renderDsp()}catch(x){}RCCarica.rifiuta({err:RCMisure.errore('RC-FILE-09',[]),msg:String(err&&err.message||err)})}break}
+  case'debug-copia':await RCDiario.copia();break;
+  case'debug-pack':await RCDiario.salva();break;
   case'upd':{if(UPD)X.openUrl(UPD.url);break}
   case'upd-get':updDownload(false);break;
   case'upd-inst':updInstall();break;
@@ -1185,20 +1196,23 @@ window.__app={calNm,bankNm,goDsp,guideTxt,setTrial,get trial(){return TRIAL},pla
  engineVolume,stopAll,measureEnd,renderStatus,renderTest,buildMeters:()=>{}};
 
 {const tp=$('.top'),vm=$('#v-sinottico');if(tp&&vm){tp.classList.add('listen');vm.prepend(tp)}}
-(async()=>{let raw=null;try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){}D=merge(raw);startupVolume();
+(async()=>{let raw=null;RCDiario.avvia();try{raw=JSON.parse(await X.loadCfg()||'null')}catch(e){RCDiario.errore('Lettura delle impostazioni',e,{cod:'RC-SAL-02'})}
+ // impostazioni rovinate: si parte con quelle di serie e quelle vecchie restano in una copia
+ try{D=merge(raw)}catch(e){RCDiario.errore('Lettura delle impostazioni',e,{cod:'RC-SAL-02'});try{await X.saveBlob('config-rovinata.json',JSON.stringify(raw))}catch(x){}raw=null;D=merge(null)}
+ await RCDiario.pronto;startupVolume();
  await firFsFix();await slotFirFix();await loadSpk();
  renderTest();renderStatus();route();requestAnimationFrame(frame);
  if(!location.hash||!window.__keepHash)location.hash=window.__startView||(savedSlots().length?'sinottico':home());
  let ver='';try{const inf=await X.appInfo();ver=inf.version;PLAT=inf.platform||'win32'}catch(e){}
  // prima volta in assoluto: niente finestra da leggere, si parte con una domanda sola («Che impianto hai?»)
- if(!raw||!raw.ui){D.ui='expert';if(savedSlots().length){save();renderStatus()}else{D.guide.on=true;save();renderStatus();if(!window.__startView)location.hash=home();window.__calRefresh&&window.__calRefresh()}}else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver,D.seenVer);else if(ver&&!D.seenVer&&raw)news(ver,'3.0.9');
+ if(!raw||!raw.ui){D.ui='expert';if(savedSlots().length){save();renderStatus()}else{D.guide.on=true;save();renderStatus();if(!window.__startView)location.hash=home();window.__calRefresh&&window.__calRefresh()}}else if(RCDiario.attesa);else if(ver&&D.seenVer&&D.seenVer!==ver)news(ver,D.seenVer);else if(ver&&!D.seenVer&&raw)news(ver,'3.0.9');
  if(ver&&D.seenVer!==ver){D.seenVer=ver;save()}X.setTray&&X.setTray({profile:D.profile,dspOn:D.dsp.on});
  if(!D.eng.kind)D.eng.kind=PLAT==='win32'?'native':'camilla';if(camMode())camDefaults();renderEngKind();
  ENG({cmd:'devices'});setTimeout(checkUpdate,4000);setInterval(checkUpdate,3600*1000);
  try{navigator.mediaDevices.addEventListener('devicechange',()=>{if(D&&(D.eng.on||autoWant()))ENG({cmd:'devices'})})}catch(e){}
  setInterval(()=>{if(D&&!E.running&&!E.measuring&&(D.eng.on&&E.lost||autoWant()&&window.RCAutoStart.waits(autoCheck())&&document.activeElement?.tagName!=='SELECT'))ENG({cmd:'devices'})},3000);   // anche quando si aspetta che la scheda scelta torni
  try{const i=await X.appInfo();if(i&&i.server){D.remote={on:true,port:i.server.port,key:i.server.key};save()}else if(i&&i.headless&&D.remote&&D.remote.on){D.remote={...D.remote,on:false};save()}}catch(e){}
- remoteApply()})();
+ remoteApply();if(RCDiario.attesa)RCDiario.mostra()})();
 }
 
 /* ---------- note lunghe: si vede la prima riga, il resto con il "?" ---------- */

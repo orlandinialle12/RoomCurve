@@ -106,7 +106,31 @@ if(c.maxBoost==null){c.maxBoost=MB0;c.mb2=c.mb3=1}if(!c.mb2){c.mb2=1;if(c.maxBoo
  if(c.perCh&&c.same)c.same=false;
  if(c.same==null)c.same=true;
  return c}
-async function loadM(){if(M)return M;try{const t=await A.X.loadBlob('misure.json');if(t)M=JSON.parse(t)}catch(e){}return M}
+async function loadM(forza){if(M)return M;if(typeof RCDiario!=='undefined'){await RCDiario.pronto;if(RCDiario.attesa&&!forza)return null}if(M)return M;try{const t=await A.X.loadBlob('misure.json');if(t){const j=JSON.parse(t),r=RCMisure.pulisci(j,0);M=r?r.m:j&&Array.isArray(j.positions)&&!j.positions.some(Boolean)?j:null;
+  if(!M||r&&r.scarti.length)A.ev('warn','Misure salvate con pezzi che non si leggono: '+(M?r.scarti.length+' tolti':'non usate'))}}catch(e){}return M}
+/* File di misure e progetti: prima si prova se il calcolo riesce, poi si salva. Se qualcosa non va torna tutto com'era: un file sbagliato non blocca più il programma.
+   Quello che c'era prima resta in una copia: «Rimetti le misure di prima». */
+const copiaC=()=>JSON.parse(JSON.stringify(C())),mettiC=o=>{const c=C();for(const k of Object.keys(c))delete c[k];Object.assign(c,o)},PRIMA='misure-prima.json';
+async function usaFile(m,cambia){const g0=selG,c0=copiaC(),D=A.D;let c1;
+ // prova di calcolo in un lavoro a parte, con le scelte che si userebbero: qui non è ancora cambiato niente
+ try{if(cambia)cambia(C());ensure();c1=copiaC()}finally{mettiC(c0);selG=g0}
+ let R1=null;if(m&&m.positions.some(Boolean)){const r=await RCCarica.calcola({...m,layout:D.dsp.layout},c1);if(r.annullato){A.toast('Annullato: non è cambiato niente.');return false}if(r.err){RCCarica.rifiuta(r);return false}R1=r.R||null}
+ const M0=M,cp=copiaC();try{const cera=!!(M0&&M0.positions&&M0.positions.some(Boolean));if(cera)await A.X.saveBlob(PRIMA,JSON.stringify({M:M0,c:cp}));try{if(A.X.backupCfg)await A.X.backupCfg('prima-del-file')}catch(e){}
+  M=m;R=null;mimoKey='';mimoRes=null;if(cambia)cambia(C());ensure();if(R1&&!(A.spkOn&&A.spkOn())){R=R1;avvisiFine(R);calcDate=M.date}else if(M&&measured().length)R=compute();
+  D.precM=cera?1:0;await saveM();A.save();return true}
+ catch(e){M=M0;mettiC(cp);selG=g0;R=null;mimoKey='';mimoRes=null;A.ev('err','file non usato: '+(e&&e.stack||e));try{await saveM();A.save()}catch(x){}RCCarica.rifiuta({err:RCMisure.errore('RC-FILE-09',[]),msg:String(e&&e.message||e)});return false}}
+async function rimettiPrima(){let d=null;try{const t=await A.X.loadBlob(PRIMA);d=t?JSON.parse(t):null}catch(e){}if(!d||!d.M){A.D.precM=0;A.save();A.toast('Non ci sono misure di prima da rimettere');return}
+ const c0=copiaC(),mie=RCMisure.calib(c0,{});if(await usaFile(d.M,()=>{mettiC({...d.c,...mie})}))A.toast('Rimesse le misure di prima')}
+async function toglieMisure(){const c0=copiaC();if(M&&measured().length)try{await A.X.saveBlob(PRIMA,JSON.stringify({M,c:c0}));A.D.precM=1}catch(e){}M=null;R=null;mettiC(RCMisure.calib(c0,{}));C().prima=false;C().step='mis';ensure();await saveM();A.save()}
+// dopo un blocco: si riparte senza il file che lo ha causato. Se c'è la copia di prima si rimette quella, altrimenti le misure aperte si mettono da parte
+window.__calSenza=async()=>{M=null;R=null;let d=null;try{const t=A.D.precM?await A.X.loadBlob(PRIMA):null;d=t?JSON.parse(t):null}catch(e){d=null}
+ const r=d&&RCMisure.pulisci(d.M,GRID.length);
+ if(r){const mie=RCMisure.calib(copiaC(),{});M=r.m;mettiC({...RCMisure.calib({},d.c),...mie});C().step='mis';ensure();await saveM();A.D.precM=0;A.save()}else{await loadM(true);await toglieMisure()}
+ if(location.hash==='#calibrazione')render();else A.renderStatus()};
+const annBtn=()=>A.D.precM?'<button class="sm" data-c="fileann">Rimetti le misure di prima</button>':'';
+const scartiTxt=s=>{const L=(s||[]).map(x=>'punto '+(x.p+1)+(x.k!=null?' '+(A.LBL[x.k]||'Sub '+(x.k-6)):''));return L.length?['Parti del file che non si leggono, lasciate fuori: '+L.slice(0,6).join(', ')+(L.length>6?'…':'')]:[]};
+// durante la scelta del file il riquadro «Sto leggendo…» non deve stare davanti: sembra che il programma sia fermo
+async function scegliFile(ext,tipo){const LV=window.RCLavoro;LV.aspetta(true);try{const f=await A.X.openText(ext);if(f)RCDiario.suFile({tipo:tipo||'testo',est:String(f.name||'').split('.').pop(),byte:f.byte||(f.text||'').length});return f}finally{LV.aspetta(false)}}
 async function saveM(){await A.X.saveBlob('misure.json',M?JSON.stringify(M):'')}
 const measured=()=>(M&&M.positions||[]).map((p,i)=>p?i:-1).filter(i=>i>=0);
 
@@ -991,6 +1015,8 @@ function fdwMag(e,fs){if(!e||!e.ir||C().fdw===false)return e.mag;let r=FDWC.get(
 // punti misurati entro 35 cm dal punto 1 (null se manca il punto 1, se la disposizione non è nota o se sono già tutti vicini)
 const NEAR_R=0.355;
 function nearPoints(){const a=ARR[arrBase(M.arr||C().arr)],pts=a&&a.pts;if(!pts||!M.positions[0])return null;const all=measured(),ix=all.filter(i=>pts[i]&&Math.hypot(pts[i][0],pts[i][1],pts[i][2]||0)<=NEAR_R);return ix.length&&ix.length<all.length?ix:null}
+// avvisi che dipendono da quello che si vede: a parte, così il calcolo può venire anche dal lavoro separato
+function avvisiFine(out){const t=timeBad();if(t)out.warn.unshift(TIMEBAD[t]);const v=subDoubt();if(v.length)out.warn.unshift(subText(v))}
 function compute(only){
  if(!M||!measured().length)return null;const c=C(),fs=M.fs;
  const chs=chans().filter(k=>M.positions.some(p=>p&&p.ch[k]));
@@ -1192,7 +1218,7 @@ function compute(only){
  if(out.kept&&out.kept.length)out.warn.push(`Già a posto, lasciati come sono (solo livello e ritardo): ${out.kept.map(k=>A.LBL[k]).join(', ')}. La correzione li avrebbe migliorati troppo poco o li avrebbe peggiorati.`);
  for(const x of mutiL.debole)out.warn.unshift(`${A.LBL[x.k]} suona ${x.db} dB più piano di ${A.LBL[x.c]}. Prima di salvare controlla volume, cavo e amplificatore, poi rimisura.`);
  if(muta.size)out.warn.unshift(`${mutiL.muta.map(x=>`${A.LBL[x.k]} (${x.db} dB sotto le altre)`).join(', ')}: durante la misura sembrava spento o scollegato. Non lo correggo. Controllalo e rimisura tutti i punti.`);
- if(typeof document!=='undefined'){const t=timeBad();if(t)out.warn.unshift(TIMEBAD[t]);const v=subDoubt();if(v.length)out.warn.unshift(subText(v))}
+ if(typeof document!=='undefined')avvisiFine(out)
  // lo stesso avviso per più casse sta in una riga sola, con i nomi delle casse
  {const L=mixNotes.filter(q=>!(q.st>0)&&q.why==='uguale').map(q=>A.LBL[q.k]);if(L.length)out.warn.push(`${L.join(', ')}: qui la fase mista non renderebbe i bassi più asciutti nei punti misurati: si usa la fase minima.`)}
  for(const half of[true,false]){const L=mixNotes.filter(q=>q.st>0===half&&!(q.why==='uguale'&&!(q.st>0))).map(q=>A.LBL[q.k]),nm=L.join(', ');if(!L.length)continue;
@@ -1254,6 +1280,7 @@ const nCasse=ks=>{const a=ks.filter(k=>k!==3&&k<8).length,b=ks.length-a,x=a===1?
 const chOf=m=>[...new Set((m&&m.positions||[]).flatMap(p=>p?Object.keys(p.ch).map(Number):[]))];
 // dopo una lettura: cosa c'è, cosa manca, cosa fare adesso
 function letto(saltate,timing,bad){const c=C(),ks=chOf(M),n=measured().length,tot=ARR[arrBase(c.arr)].pts.length,miss=[],no=chans().filter(k=>!ks.includes(k)&&!(c.excl||[]).includes(k)),P=M.positions;
+ if(M.layout&&M.layout!==A.D.dsp.layout)miss.push('Il file è di un impianto '+M.layout+', il tuo è '+A.D.dsp.layout+': si usano solo le casse che hai anche tu.');
  if(no.length)miss.push('Nessuna misura per: '+no.map(k=>A.LBL[k]||'Sub '+(k-6)).join(', ')+'. Restano senza correzione.');
  for(const k of ks){const L=P.map((p,i)=>p&&!p.ch[k]?i+1:0).filter(Boolean);if(L.length)miss.push(`${A.LBL[k]||'Sub '+(k-6)}: manca nei punti ${L.join(', ')}`)}
  const low=P.reduce((a,p)=>a+(p?Object.values(p.ch).filter(x=>x.snr!=null&&x.snr<25).length:0),0);if(low)miss.push(`Misure con poco segnale: ${low}. Se puoi, rifalle a volume più alto.`);
@@ -1356,6 +1383,8 @@ async function exportSlot(n){
 const INTENS={soft:{boost:0,cut:0,nat:true,dz:1},normal:{boost:0,cut:0,dz:1},strong:{boost:1,cut:3,full:true,dz:0.5}};
 // A worker owns its measurement snapshot and never reaches the UI or loadM().
 if(typeof document==='undefined'){
+ // prova di calcolo di un file prima di aprirlo (carica-worker.js)
+ window.provaCalcolo=(m,choices)=>{M=m;slotChoices=choices;R=null;mimoKey='';mimoRes=null;R=compute();return R};
  window.solveCrossover=(measurement,choices,preset,cache=null)=>{
   M=measurement;slotChoices=choices;R=null;mimoKey='';mimoRes=null;
   crossoverCache=cache;
@@ -1982,7 +2011,12 @@ function calcola(){if(R||busy||!M||!measured().length)return null;const now=()=>
  const via=()=>{const t0=now();if(!R)R=compute();calcMs=now()-t0;calcDate=M&&M.date||''};if(!nuova&&calcMs<150){via();return null}
  const LV=window.RCLavoro;return calcP=calcP||LV.run('Sto calcolando la correzione',async()=>{await LV.passo(nCasse(chOf(M))+' · Punti: '+measured().length+' · può durare qualche secondo');via();if(!R)return;const S=CAL.summary(R),x=[`Voto della stanza: ${S.scoreBefore} → ${S.scoreAfter} (calcolato)`];
   LV.fatto(nuova?{t:'Fatto: correzione calcolata',x:[nCasse(chOf(M))+' · Punti: '+measured().length,...x],then:C().step==='esp'?'':'Ascolta prima e dopo: se ti piace, salva.',ms:9000}:{t:'Fatto: correzione ricalcolata',x,ms:3500,noreg:1})},{muto:1}).finally(()=>{calcP=null})}
-async function render(){
+/* se una schermata non riesce a disegnarsi non resta mai vuota: si dice cosa fare e si può sempre tornare indietro */
+async function render(){try{await disegna()}catch(e){guasto(e)}}
+function guasto(e){A.ev('err','schermata non aperta: '+(e&&e.stack||e));RCDiario.errore('schermata '+C().step,e,{cod:'RC-SCH-01'});const v=$('#calView');if(!v)return;R=null;
+ v.innerHTML=`<div class="wzshell"><div class="wz"><div class="wzbody"><div class="panel guasto"><h3>Questa schermata non si è aperta</h3><p class="note">Codice <b data-no-i18n>RC-SCH-01</b></p><p>Di solito è colpa di un file di misure o di un'impostazione. La correzione che stai ascoltando e i banchi salvati non cambiano.</p>
+  <div class="row"><button class="big" data-c="fileriprova">Riprova</button>${A.D.precM?'<button data-c="fileann">Rimetti le misure di prima</button>':''}<button data-c="filevia">Togli queste misure e riparti</button><button data-a="debug-copia">Copia errore</button><button data-a="debug-pack">Salva pacchetto debug</button></div></div></div></div></div>`}
+async function disegna(){
  if(location.hash!=='#calibrazione'||!A.D){document.body.classList.remove('wzon');return}await loadM();const c=ensure();
  if(c.step==='out'&&!wz()){document.body.classList.remove('wzon');location.hash='#motore';return}
  if(['fil','esp'].includes(c.step)){const w=calcola();if(w){await w;if(location.hash!=='#calibrazione')return}}
@@ -2110,7 +2144,7 @@ function vMis(){const c=C();curPt();const pts=ARR[c.arr].pts,done=measured(),nm=
   ${gravi(1)}</div>
   <div class="misc"><label class="chk"><input type="checkbox" data-v="express"${c.express?' checked':''}> <span><b>Veloce: finisco e salvo da solo</b><small>dopo l'ultimo punto calcolo incroci e bassi e salvo nel banco 1</small></span></label>${rewIn()?'':sigSel()+timSel()+autoSel()}
   <p class="note">Ogni punto dura circa ${ptSecs()} s: ${swOn()?'ogni cassa suona da sola, poi tutte insieme per i tempi':'tutte le casse suonano insieme'}. Silenzio in stanza. Tocca un punto (sul disegno o nei numeri sotto) per vederlo, rimisurarlo o cancellarlo.</p>
-  ${busy?'':`<div class="mismr">${done.length<pts.length?`<button class="sm" data-c="skip" title="Per i punti che non si possono raggiungere (per esempio dentro il muro)">Salta questo punto</button>`:''}<button class="allmb" data-c="allmeas">📈 Tutte le misure</button><button class="sm" data-c="import" title="File di misure esportato da RoomCurve (.json)">Importa misure di RoomCurve</button>${impOne().replace(/<button class="allmb"[\s\S]*?<\/button>/,'')}${done.length?'<button class="sm" data-c="clear">Cancella tutto</button>':''}</div>`}</div></div></details>`}
+  ${busy?'':`<div class="mismr">${done.length<pts.length?`<button class="sm" data-c="skip" title="Per i punti che non si possono raggiungere (per esempio dentro il muro)">Salta questo punto</button>`:''}<button class="allmb" data-c="allmeas">📈 Tutte le misure</button><button class="sm" data-c="import" title="File di misure esportato da RoomCurve (.json)">Importa misure di RoomCurve</button>${annBtn()}${impOne().replace(/<button class="allmb"[\s\S]*?<\/button>/,'')}${done.length?'<button class="sm" data-c="clear">Cancella tutto</button>':''}</div>`}</div></div></details>`}
 function drawMeas(){const cv=$('#cmGraph');if(!cv||!M)return;const p=M.positions[+cv.dataset.p];if(!p)return;
  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*dpr;cv.height=h*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
  const L=chans().filter(k=>p.ch[k]).map(k=>[k,CAL.smooth(p.ch[k].mag,6)]);let hi=-1e9;L.forEach(([k,m])=>m.forEach((v,i)=>{if(GRID[i]>25&&GRID[i]<16000)hi=Math.max(hi,v)}));
@@ -2473,7 +2507,7 @@ function paintMeas(){const m=$('#cMsg');if(m)m.textContent=msg;const p=$('#cProg
 function paintFil(){const t=$('#cfTip');if(t&&msg)t.textContent=msg}
 
 /* ---------- eventi ---------- */
-document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.target.closest('[data-c]');if(!t||!t.closest('#calView,#strada,#avanti')&&t.dataset.c!=='bigon')return;const a=t.dataset.c,c=C(),cd0=CD;if(cd0&&a!=='nulla')cdStop(a==='cdstop');   // qualsiasi pulsante ferma il conto alla rovescia; «Parti subito» misura
+document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.target.closest('[data-c]');if(!t||!t.closest('#calView,#strada,#avanti')&&!['bigon','fileann'].includes(t.dataset.c))return;const a=t.dataset.c,c=C(),cd0=CD;if(cd0&&a!=='nulla')cdStop(a==='cdstop');   // qualsiasi pulsante ferma il conto alla rovescia; «Parti subito» misura
  switch(a){
   case'reopen':{if(busy)return;const sl=c.slots[+t.dataset.i],p=sl&&A.D.dsp.presets.find(q=>q.id===sl.id);if(!p)return;
    let d=null;try{const txt=await A.X.loadBlob('cal-'+p.id+'.json');d=txt?JSON.parse(txt):null}catch(e){d=null}
@@ -2502,7 +2536,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'lay':A.D.dsp.layout=t.dataset.v;A.save();A.applyDSP();R=null;A.tryAuto();if(c.prima&&!c.seen.imp){c.seen.imp=true;c.layAuto=1;goTo('via');return}break;
   case'artPreset':cleanSupport(c,t.dataset.v);A.save();render();document.querySelector('[data-c="artPreset"][data-v="'+t.dataset.v+'"]')?.focus();return
   case'subn':{const s=C().subs;s.n=+t.dataset.v;s.out=(s.out||[]).slice(0,s.n-1);A.save();R=null;break}
-  case'calfile':{const i=+t.dataset.i,r=await A.X.openText(['txt','cal','frd']);if(!r)return;const p=CAL.parseCal(r.text);if(p.pts.length<10){A.toast('File di calibrazione non riconosciuto');return}
+  case'calfile':{const i=+t.dataset.i,r=await scegliFile(['txt','cal','frd']);if(!r)return;const p=CAL.parseCal(r.text);if(p.pts.length<10){A.toast('File di calibrazione non riconosciuto');return}
    const m=c.mics[i];Object.assign(m,{pts:p.pts,sens:p.sens,serial:p.serial,file:r.name});delete m.sensUser;if(/90/.test(r.name))m.orient='90';A.save();R=null;A.toast('File caricato'+(p.serial?' (n. '+p.serial+')':''));break}
   case'micadd':c.mics.push({deviceId:'',label:'',orient:'90'});closeMics();A.save();break;
   case'micdel':c.mics.splice(+t.dataset.i,1);closeMics();A.save();break;
@@ -2618,12 +2652,13 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
    const xs=[...new Set(r.items.map(x=>x.ch).filter(k=>k>=8))];if(xs.length){const sb=c.subs=c.subs||{n:1,out:[]};sb.out=sb.out||[];sb.n=Math.max(sb.n||1,Math.max(...xs)-6);
     const lay=A.chList(),used=new Set(sb.out.filter(v=>v!=null));let free=lay.length;for(const k of xs)if(sb.out[k-8]==null){while(used.has(free))free++;sb.out[k-8]=free;used.add(free)}A.save()}
    await importIrs(r.items,r.opts);if(!r.items.some(x=>x.ch!==3&&x.ch<8))selG='sub';SQ.rew=false;c.step='mis';A.save();if(xs.length)msg+=` Sub in più: ${xs.length+(r.items.some(x=>x.ch===3)?1:0)} sub in tutto; controlla al passo Collega su quali uscite sono collegati.`;break}
-  case'import':{const r=await A.X.openText(['json']);if(!r)return;let j;try{j=JSON.parse(r.text.replace(/^\uFEFF/,''))}catch(err){A.toast('File non leggibile: non è un file di misure di RoomCurve');return}
+  case'fileriprova':break;
+  case'fileann':await rimettiPrima();break;
+  case'filevia':await toglieMisure();A.toast('Misure tolte: puoi misurare di nuovo');break;
+  case'import':{const f=await scegliFile(['json'],'misure');if(!f)return;const r=await RCCarica.leggi(f,'misure');if(r.annullato){A.toast('Annullato: non è cambiato niente.');return}
    // vanno bene sia le misure esportate (misure-roomcurve.json) sia un progetto (progetto-roomcurve.json, misure dentro)
-   const m=j&&j.positions?j:j&&j.misure&&j.misure.positions?j.misure:null;
-   if(!m||!m.positions.some(Boolean)){A.toast('In questo file non ci sono misure');return}
-   M=m;if(m.arr&&ARR[arrBase(m.arr)])c.arr=arrBase(m.arr);c.cur=0;await saveM();R=null;A.save();
-   window.RCLavoro.fatto(letto(0));break}
+   const usa=async()=>{if(await usaFile(r.m,c=>{if(r.m.arr&&ARR[arrBase(r.m.arr)])c.arr=arrBase(r.m.arr);c.cur=0})){const o=letto(0);o.miss.push(...scartiTxt(r.scarti));window.RCLavoro.fatto({...o,btn:annBtn(),ms:A.D.precM?20000:0})}render()};
+   if(r.err){RCCarica.rifiuta(r,r.m&&usa);break}await usa();return}
   case'grp':selG=t.dataset.v;break;
   case'ftab':filTab=t.dataset.v;break;
   case'goesp':window.__calGo('esp');return;
@@ -2668,13 +2703,19 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'cvsave':{const nm=($('#cvName')&&$('#cvName').value||'').trim();if(!nm){A.toast('Scrivi un nome per la curva');return}const G=c.groups[gKey()];const L=A.D.myCurves,i=L.findIndex(x=>x.name===nm),o={name:nm,pts:G.pts.map(p=>({f:p.f,db:p.db}))};if(i>=0)L[i]=o;else L.push(o);A.save();A.toast('Curva "'+nm+'" salvata');break}
   case'cvdel':{if(!confirmed(t))return;A.D.myCurves.splice(+t.dataset.i,1);A.save();break}
   case'cvexp':{const G=c.groups[gKey()],nm=($('#cvName')&&$('#cvName').value||'').trim()||'curva';const r=await A.X.saveText('curva-'+nm.replace(/[^\w\- ]+/g,'')+'.txt','* RoomCurve: curva obiettivo "'+nm+'" (frequenza Hz, livello dB)\n'+G.pts.map(p=>p.f+' '+p.db).join('\n'));if(r)A.toast('Curva esportata');return}
-  case'cvimp':{const r=await A.X.openText(['txt','csv']);if(!r)return;let P=r.text.split(/\r?\n/).map(l=>l.trim().split(/[\s,;]+/).map(Number)).filter(a=>a.length>=2&&a[0]>=10&&a[0]<=24000&&isFinite(a[1])).map(a=>({f:Math.round(a[0]),db:Math.round(a[1]*10)/10}));
+  case'cvimp':{const r=await scegliFile(['txt','csv']);if(!r)return;let P=r.text.split(/\r?\n/).map(l=>l.trim().split(/[\s,;]+/).map(Number)).filter(a=>a.length>=2&&a[0]>=10&&a[0]<=24000&&isFinite(a[1])).map(a=>({f:Math.round(a[0]),db:Math.round(a[1]*10)/10}));
    if(P.length<2){A.toast('Nel file non ci sono punti frequenza / dB');return}P.sort((a,b)=>a.f-b.f);if(P.length>24){const st=(P.length-1)/23;P=Array.from({length:24},(_,i)=>P[Math.round(i*st)])}
    const nm=(r.name||'curva').replace(/\.[^.]+$/,'').replace(/^curva-/,'').slice(0,30);A.D.myCurves.push({name:nm,pts:P});snapT();const G=c.groups[gKey()];G.base='custom';G.pts=P.map(p=>({...p}));A.save();R=null;A.toast('Curva "'+nm+'" importata e applicata');break}
   case'vbassx':if(M){delete M.vbass;await saveM();render()}return;
   case'useslot':useSlot(+t.dataset.i);return;
   case'psave':{const r=await A.X.saveText('progetto-roomcurve.json',JSON.stringify({type:'roomcurve-project',v:2,calib:{...c,mics:c.mics.map(m=>({...m,deviceId:''}))},misure:M}));if(r)A.toast('Progetto salvato');return}
-  case'pload':{const r=await A.X.openText(['json']);if(!r)return;try{const o=JSON.parse(r.text);if(!/^(roomcurve|roomcurve)-project$/.test(o.type))throw 0;const keep=c.mics;Object.assign(c,o.calib);c.mics=keep;/* i 12 dB si confermano sempre a mano, anche se il progetto li aveva */const big=!!(o.calib&&o.calib.bigBoost),mbp=c.maxBoost;delete c.bigBoost;delete c.mbPrev;if(big)c.maxBoost=Math.min(MB0,mbp);M=o.misure;await saveM();R=null;A.save();A.toast('Progetto aperto');if(big)setTimeout(()=>bigAsk(mbp),300)}catch(err){A.toast('Non è un progetto di RoomCurve')}break}
+  case'pload':{const f=await scegliFile(['json'],'progetto');if(!f)return;const r=await RCCarica.leggi(f,'progetto');if(r.annullato){A.toast('Annullato: non è cambiato niente.');return}
+   // microfono, banchi salvati e guida restano quelli di questo PC: prima, aprendo il progetto di un altro, i propri banchi sparivano dall'elenco
+   const usa=async()=>{let big=false,mbp=0;const o={calib:r.calib||{}};
+    if(await usaFile(r.m||null,c=>{mettiC(RCMisure.calib(copiaC(),o.calib));if(!A.D.dsp.presets.some(p=>p.id===c.sourceSlotId)){delete c.sourceSlotId;delete c.savedKey}
+     /* i 12 dB si confermano sempre a mano, anche se il progetto li aveva */big=!!(o.calib&&o.calib.bigBoost);mbp=c.maxBoost;delete c.bigBoost;delete c.mbPrev;if(big)c.maxBoost=Math.min(MB0,mbp)})){
+     const l=r.m?letto(0):{x:[],miss:['Nel progetto non ci sono misure: ci sono solo le impostazioni.']};window.RCLavoro.fatto({t:'Fatto: progetto aperto',x:l.x,miss:l.miss.concat(r.m?scartiTxt(r.scarti):[]),then:l.then||'',btn:annBtn(),ms:A.D.precM?20000:0});if(big)setTimeout(()=>bigAsk(mbp),300)}render()};
+   if(r.err){RCCarica.rifiuta(r,(r.m||r.parti)&&usa);break}await usa();return}
   default:return}
  render()}));
 function confirmed(t){if(t.dataset.ok==='1')return true;t.dataset.ok='1';const o=t.textContent;t.textContent='Sicuro? Tocca di nuovo';t.classList.add('warn');setTimeout(()=>{if(t.isConnected){t.dataset.ok='';t.textContent=o;t.classList.remove('warn')}},3500);return false}

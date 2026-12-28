@@ -256,6 +256,7 @@ function blobSave(name, text) {
 function blobLoad(name) {
   try { return fs.readFileSync(path.join(userDir(), 'dati', path.basename(String(name))), 'utf8'); } catch (err) { return null; }
 }
+const diario = require('../app/diario-file.js')({ dir: userDir, version: VERSION, os: () => osName() });
 function logsRead(n) {
   try {
     const d = path.join(userDir(), 'registro');
@@ -526,7 +527,8 @@ function makeHandlers() {
     'cfg-restore': () => false,
     'blob-save': (n, t) => blobSave(n, t),
     'blob-load': n => blobLoad(n),
-    'log': line => { log(String(line)); return true; },
+    'log': line => { log(diario.pulito(line)); return true; },
+    'diario': o => diario.scrivi(o), 'in-corso': o => diario.inCorso(o || null), 'ultimo-blocco': () => diario.ultimo(), 'diario-leggi': n => diario.righe(n),
     'logs-read': n => logsRead(n),
     'open-logs': () => path.join(userDir(), 'registro'),
     'set-login': () => true,

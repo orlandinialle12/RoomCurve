@@ -17,6 +17,11 @@ contextBridge.exposeInMainWorld('cabina', {
   saveImage: (n, d) => inv('image-save', n, d),
   openText: exts => inv('text-open', exts),
   log: l => inv('log', l),
+  // registro degli errori e ripartenza dopo un blocco (diario.js)
+  diario: o => inv('diario', o),
+  inCorso: o => inv('in-corso', o),
+  ultimoBlocco: () => inv('ultimo-blocco'),
+  diarioLeggi: n => inv('diario-leggi', n),
   openLogs: () => inv('open-logs'),
   setLogin: v => inv('set-login', v),
   getLogin: () => inv('get-login'),

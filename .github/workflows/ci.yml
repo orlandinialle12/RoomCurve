@@ -29,6 +29,7 @@ jobs:
           node test/browser-control.js
           node test/dspgraph.js
           node test/roomcurve-os.js
+          node test/file-rovinati.js
           node test/xover-opt.js
           node test/xover-budget.js
           node test/xover-worker.js

@@ -29,6 +29,11 @@
     let o;
     try { o = JSON.parse(text); } catch (e) { throw new Error('json'); }
     if (!o || o.type !== TYPE || !o.dsp || !Array.isArray(o.dsp.presets)) throw new Error('type');
+    // filtri senza nome proprio o rovinati: si lasciano fuori, gli altri si importano
+    o.dsp.presets = o.dsp.presets.filter(p => p && typeof p === 'object' && !Array.isArray(p) && typeof p.id === 'string' && p.id);
+    if (!o.dsp.presets.length) throw new Error('empty');
+    if (!o.calib || typeof o.calib !== 'object' || Array.isArray(o.calib)) o.calib = {};
+    if (!o.top || typeof o.top !== 'object') o.top = {};
     return o;
   }
 
@@ -51,9 +56,14 @@
     const out = clone(D);
     const byId = new Map(out.dsp.presets.map((p, i) => [p.id, i]));
     for (const p of P.dsp.presets) { if (byId.has(p.id)) out.dsp.presets[byId.get(p.id)] = clone(p); else out.dsp.presets.push(clone(p)); }
-    if (P.dsp.layout) out.dsp.layout = P.dsp.layout;
+    if (['2.0', '2.1', '5.1', '7.1'].includes(P.dsp.layout)) out.dsp.layout = P.dsp.layout;
     if (P.dsp.cur && out.dsp.presets.some(p => p.id === P.dsp.cur)) out.dsp.cur = P.dsp.cur;
+    const miei = (D.calib && Array.isArray(D.calib.slots) ? D.calib.slots : []).filter(s => s && (D.dsp.presets || []).some(p => p.id === s.id));
     for (const k of Object.keys(P.calib || {})) if (!CAL_SKIP.includes(k)) out.calib[k] = clone(P.calib[k]);
+    // i banchi di chi importa non spariscono: quelli del file prendono il loro posto solo se è libero o è lo stesso banco
+    if (miei.length) { const S = Array.from({ length: 4 }, (_, i) => clone(D.calib.slots[i]) || null).map(s => s && miei.some(m => m.id === s.id) ? s : null);
+      (Array.isArray(P.calib.slots) ? P.calib.slots : []).forEach((s, i) => { if (!s || !out.dsp.presets.some(p => p.id === s.id)) return; let j = S.findIndex(x => x && x.id === s.id); if (j < 0) j = i < 4 && !S[i] ? i : S.findIndex(x => !x); if (j >= 0) S[j] = clone(s); });
+      out.calib.slots = S; }
     for (const k of TOP) if (P.top && P.top[k] !== undefined) out[k] = clone(P.top[k]);
     out.eng = clone(D.eng); out.cam = clone(D.cam);
     for (const k of CAL_SKIP) { if (D.calib && k in D.calib) out.calib[k] = clone(D.calib[k]); else delete out.calib[k]; }

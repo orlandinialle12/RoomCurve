@@ -38,8 +38,11 @@ function serverCfg() {
 const send = (ch, v) => { if (win && !win.isDestroyed()) win.webContents.send(ch, v); };
 // RoomCurve Server scrive il registro anche su stdout (docker logs): se chi legge si chiude, il programma deve continuare
 if (SERVER) process.stdout.on('error', () => {});
+// registro degli errori e segno di «cosa stavo facendo»: se il programma si blocca, alla riapertura lo sa dire (app/diario-file.js)
+const diario = require('./app/diario-file.js')({ dir: userDir, version: app.getVersion(), os: () => osName() });
+process.on('uncaughtException', e => { try { log('[errore] ' + (e && e.stack || e)); diario.scrivi({ k: 'errore', cod: 'RC-GEN-03', cosa: 'programma', msg: String(e && e.message || e), riga: String(e && e.stack || '').split('\n').slice(0, 6).join(' | ') }); } catch (x) {} });
 function log(line) {
-  const stamp = new Date().toISOString() + ' ' + line;
+  const stamp = new Date().toISOString() + ' ' + diario.pulito(line);
   try { const d = path.join(userDir(), 'registro'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'roomcurve-' + today() + '.log'), stamp + '\r\n'); } catch (e) {}
   if (SERVER) { try { process.stdout.write(stamp + '\n'); } catch (e) {} }
 }
@@ -98,7 +101,7 @@ function winLoad() {
   }
   return o;
 }
-let winT = null;
+let winT = null, inCorso = null, fermato = false, avviso = false, ripartito = 0, giri = 0;
 function winSave() { clearTimeout(winT); winT = setTimeout(() => { try { if (!win || win.isDestroyed() || win.isMinimized() || !win.isVisible()) return; fs.writeFileSync(winFile(), JSON.stringify({ max: win.isMaximized() || win.isFullScreen(), b: win.getNormalBounds() })); } catch (e) {} }, 400); }
 function createWindow() {
   const st = winLoad(), { max, ...size } = st;
@@ -121,8 +124,15 @@ function createWindow() {
   });
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F12' && i.control) win.webContents.toggleDevTools(); });
   win.webContents.on('console-message', d => { if (d.level === 'error') log('[console] ' + d.message); });
+  win.on('session-end', () => diario.inCorso(null));   // Windows si spegne: non è un blocco
   win.webContents.on('did-finish-load', () => log('[avvio] interfaccia caricata'));
-  win.webContents.on('render-process-gone', (e, d) => log('[console] interfaccia chiusa: ' + d.reason));
+  // interfaccia caduta: prima restava una finestra vuota. Ora si riapre da sola e dice cosa stava facendo (l'audio va avanti: lo fa il motore a parte)
+  win.webContents.on('render-process-gone', (e, d) => { log('[console] interfaccia chiusa: ' + d.reason); if (quitting || d.reason === 'clean-exit') return; diario.blocco(d.reason === 'oom' ? 'RC-BLO-04' : fermato ? 'RC-BLO-02' : 'RC-BLO-01', inCorso || {}); inCorso = null; fermato = false; diario.inCorso(null);
+    if (Date.now() - ripartito < 15000 && ++giri > 2) return log('[console] interfaccia caduta tre volte di seguito: mi fermo'); if (Date.now() - ripartito >= 15000) giri = 0; ripartito = Date.now(); setTimeout(() => { if (win && !win.isDestroyed()) win.reload(); }, 400); });
+  // interfaccia ferma da parecchi secondi: si può aspettare o riaprire, senza dover chiudere tutto da Windows
+  win.on('unresponsive', async () => { log('[console] interfaccia ferma' + (inCorso ? ': ' + inCorso.cosa : '')); diario.scrivi({ k: 'fermo', cod: 'RC-BLO-02', ...(inCorso || {}) }); if (avviso) return; avviso = true; const stop = new AbortController(); win.once('responsive', () => stop.abort());
+    try { const r = await dialog.showMessageBox(win, { type: 'warning', signal: stop.signal, noLink: true, defaultId: 0, cancelId: 0, title: 'RoomCurve', message: T('RoomCurve non risponde', 'RoomCurve is not responding', 'RoomCurve reagiert nicht'), detail: (inCorso && LANG === 'it' ? inCorso.cosa + '\n\n' : '') + T('Puoi aspettare ancora, oppure riaprire la finestra senza il file che stava caricando. La musica e i banchi salvati non cambiano.', 'You can keep waiting, or reopen the window without the file it was loading. The music and the saved banks do not change.', 'Du kannst weiter warten oder das Fenster ohne die geladene Datei neu öffnen. Musik und gespeicherte Plätze ändern sich nicht.'), buttons: [T('Aspetta', 'Wait', 'Warten'), T('Riapri la finestra', 'Reopen the window', 'Fenster neu öffnen')] });
+      if (r.response === 1 && !stop.signal.aborted) { fermato = true; win.webContents.forcefullyCrashRenderer(); } } catch (e) {} avviso = false; });
 }
 // stato mostrato nel menu dell'icona: profilo d'ascolto e Prima/Dopo (lo manda l'interfaccia)
 let trayState = { profile: 'film', dspOn: true };
@@ -150,6 +160,7 @@ function createTray() {
 
 app.whenReady().then(() => {
   log('[avvio] RoomCurve ' + app.getVersion() + ' su ' + process.platform + ' ' + process.arch);
+  { const b = diario.avvio(); if (b) log('[avvio] l\'ultima volta si è chiuso mentre lavorava: ' + (b.cosa || '')); }
   const failed = PROVA ? null : lastUpdateFailed(), up = PROVA ? null : pendingUpdate(); if (up && !failed && installUpdate(up.file).ok) return;
   LANG = readLang();
   if (!hidden && takeHiddenFlag()) { hidden = true; log('[avvio] dopo l\'aggiornamento riparto nascosto, come all\'avvio con Windows'); }
@@ -160,7 +171,7 @@ app.whenReady().then(() => {
 });
 // un secondo avvio «nascosto» (es. avvio con Windows mentre RoomCurve è già aperto dopo un aggiornamento) non apre la finestra
 app.on('second-instance', (e, argv) => { if (win && !(argv || []).includes('--nascosto')) { win.show(); win.focus(); } });
-app.on('before-quit', () => { quitting = true; engWanted = false; camStop(); remoteStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
+app.on('before-quit', () => { quitting = true; diario.inCorso(null); engWanted = false; camStop(); remoteStop(); try { engineCmd({ cmd: 'quit' }); } catch (e) {} setTimeout(() => { try { eng && eng.kill(); } catch (e) {} }, 800); });
 app.on('window-all-closed', () => {});
 
 /* ---------- IPC ---------- */
@@ -192,7 +203,8 @@ ipcMain.handle('rew-send', async (e, files) => {
 // finestre «Apri»: Electron 45 ripartirebbe sempre da Download, qui si riparte dall'ultima cartella usata (anche dopo un riavvio), come faceva Windows
 const lastDirFile = () => path.join(userDir(), 'ultima-cartella.txt');
 async function openDialog(o) {
-  let d = ''; try { d = fs.readFileSync(lastDirFile(), 'utf8').trim(); if (!fs.statSync(d).isDirectory()) d = ''; } catch (e) { d = ''; }
+  // l'ultima cartella può stare su un disco staccato o in rete: se non risponde subito si parte da quella di serie, senza fermare il programma
+  let d = ''; try { d = fs.readFileSync(lastDirFile(), 'utf8').trim(); const st = d && await Promise.race([fs.promises.stat(d), new Promise(r => setTimeout(r, 700, null))]); if (!st || !st.isDirectory()) d = ''; } catch (e) { d = ''; }
   const r = await dialog.showOpenDialog(win, d ? { defaultPath: d, ...o } : o), f = !r.canceled && r.filePaths[0];
   if (f) try { fs.writeFileSync(lastDirFile(), (o.properties || []).includes('openDirectory') ? f : path.dirname(f)); } catch (e) {}
   return r;
@@ -247,15 +259,17 @@ ipcMain.handle('cfg-save', (e, s) => {
 // copia di sicurezza esplicita (es. prima di importare un preset)
 ipcMain.handle('cfg-backup', (e, tag) => {
   try { const f = cfgFile(); if (!fs.existsSync(f)) return false; const bdir = path.join(userDir(), 'backup'); fs.mkdirSync(bdir, { recursive: true });
-    const b = path.join(bdir, 'config-' + today() + '-' + String(tag || 'copia').replace(/[^a-z0-9-]/gi, '') + '-' + Date.now() + '.json'); fs.copyFileSync(f, b); return b; } catch (err) { log('cfg-backup ' + err.message); return false; }
+    const b = path.join(bdir, 'config-' + today() + '-' + String(tag || 'copia').replace(/[^a-z0-9-]/gi, '') + '-' + Date.now() + '.json'); fs.copyFileSync(f, b);
+    for (const x of fs.readdirSync(bdir).filter(x => /-prima-del-file-\d+\.json$/.test(x)).sort((a, c) => +/(\d+)\.json$/.exec(c)[1] - +/(\d+)\.json$/.exec(a)[1]).slice(8)) fs.unlinkSync(path.join(bdir, x));   // solo le ultime 8
+    return b; } catch (err) { log('cfg-backup ' + err.message); return false; }
 });
 // Opzioni › «Ripristina una copia»: le copie di sicurezza (una al giorno) da scegliere; quella attuale viene salvata prima
 ipcMain.handle('cfg-restore', async () => {
   try {
     const bdir = path.join(userDir(), 'backup'); let list = [];
-    try { list = fs.readdirSync(bdir).filter(f => /^config-\d{4}-\d\d-\d\d(-prima-del-preset-\d+)?\.json$/.test(f)).sort((a, b) => fs.statSync(path.join(bdir, b)).mtimeMs - fs.statSync(path.join(bdir, a)).mtimeMs).slice(0, 6); } catch (e) {}
+    try { list = fs.readdirSync(bdir).filter(f => /^config-\d{4}-\d\d-\d\d(-prima-del-(preset|file)-\d+)?\.json$/.test(f)).sort((a, b) => fs.statSync(path.join(bdir, b)).mtimeMs - fs.statSync(path.join(bdir, a)).mtimeMs).slice(0, 6); } catch (e) {}
     if (!list.length) { await dialog.showMessageBox(win, { type: 'info', message: T('Non ci sono ancora copie di sicurezza.', 'There are no backups yet.', 'Es gibt noch keine Sicherungen.') }); return false; }
-    const lab = f => { const d = f.slice(7, 17) + (/prima-del-preset/.test(f) ? ' ' + T('prima del preset', 'before preset', 'vor Preset') : ''), st = fs.statSync(path.join(bdir, f)); return d + ' (' + Math.max(1, Math.round(st.size / 1024)) + ' KB)'; };
+    const lab = f => { const d = f.slice(7, 17) + (/prima-del-preset/.test(f) ? ' ' + T('prima del preset', 'before preset', 'vor Preset') : /prima-del-file/.test(f) ? ' ' + T('prima di aprire un file', 'before opening a file', 'vor dem Öffnen einer Datei') : ''), st = fs.statSync(path.join(bdir, f)); return d + ' (' + Math.max(1, Math.round(st.size / 1024)) + ' KB)'; };
     const r = await dialog.showMessageBox(win, { type: 'question', buttons: [...list.map(lab), T('Annulla', 'Cancel', 'Abbrechen')], cancelId: list.length, title: 'RoomCurve',
       message: T('Quale copia delle impostazioni vuoi ripristinare?', 'Which settings backup do you want to restore?', 'Welche Sicherung der Einstellungen möchtest du wiederherstellen?'),
       detail: T('Ogni giorno RoomCurve salva una copia di impostazioni, banchi e calibrazioni. Quelle attuali vengono messe da parte prima (backup/config-prima-del-ripristino.json), poi il programma si riavvia.', 'Every day RoomCurve saves a copy of settings, banks and calibrations. The current ones are set aside first (backup/config-prima-del-ripristino.json), then the app restarts.', 'RoomCurve speichert jeden Tag eine Kopie von Einstellungen, Plätzen und Kalibrierungen. Die aktuellen werden vorher beiseitegelegt (backup/config-prima-del-ripristino.json), dann startet das Programm neu.') });
@@ -266,7 +280,7 @@ ipcMain.handle('cfg-restore', async () => {
     app.relaunch(); quitAll(); return true;
   } catch (err) { log('[impostazioni] ripristino: ' + err.message); return false; }
 });
-ipcMain.handle('blob-save', (e, name, text) => { try { const d = path.join(userDir(), 'dati'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, path.basename(name)), text); return true; } catch (err) { return false; } });
+ipcMain.handle('blob-save', (e, name, text) => { try { const d = path.join(userDir(), 'dati'); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, path.basename(name)); fs.writeFileSync(f + '.tmp', text); fs.renameSync(f + '.tmp', f); return true; } catch (err) { log('[dati] ' + path.basename(String(name)) + ' non salvato: ' + err.message); diario.scrivi({ k: 'errore', cod: 'RC-SAL-03', cosa: 'salvataggio dei dati', msg: err.code || err.message }); return false; } });   // prima il file nuovo per intero, poi il cambio: se il PC si spegne a metà resta quello di prima
 ipcMain.handle('blob-load', (e, name) => { try { return fs.readFileSync(path.join(userDir(), 'dati', path.basename(name)), 'utf8'); } catch (err) { return null; } });
 ipcMain.handle('image-save', async (e, name, dataUrl) => {
   const m = /^data:image\/png;base64,(.+)$/.exec(String(dataUrl || '')); if (!m) return false;
@@ -281,11 +295,16 @@ ipcMain.handle('text-save', async (e, name, text) => {
 ipcMain.handle('text-open', async (e, exts) => {
   const r = await openDialog({ properties: ['openFile'], filters: [{ name: 'File', extensions: exts && exts.length ? exts : ['*'] }, { name: T('Tutti i file', 'All files', 'Alle Dateien'), extensions: ['*'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
-  try { const b = fs.readFileSync(r.filePaths[0]); // anche file in UTF-16 (alcuni programmi su Windows)
+  try { if ((await fs.promises.stat(r.filePaths[0])).size > 300 * 1024 * 1024) return { name: path.basename(r.filePaths[0]), text: '', grande: true, byte: (await fs.promises.stat(r.filePaths[0])).size };   // troppo grande per essere un file di testo
+    const b = await fs.promises.readFile(r.filePaths[0]); // anche file in UTF-16 (alcuni programmi su Windows)
     const text = b[0] === 0xFF && b[1] === 0xFE ? b.slice(2).toString('utf16le') : b[0] === 0xFE && b[1] === 0xFF ? Buffer.from(b.slice(2)).swap16().toString('utf16le') : b.toString('utf8');
-    return { name: path.basename(r.filePaths[0]), text }; } catch (err) { return null; }
+    return { name: path.basename(r.filePaths[0]), text, byte: b.length }; } catch (err) { log('[file] non letto: ' + err.message); return { name: path.basename(r.filePaths[0]), text: '' }; }
 });
 ipcMain.handle('log', (e, line) => { log(line); return true; });
+ipcMain.handle('diario', (e, o) => diario.scrivi(o));
+ipcMain.handle('in-corso', (e, o) => { inCorso = o || null; return diario.inCorso(inCorso); });
+ipcMain.handle('ultimo-blocco', () => diario.ultimo());
+ipcMain.handle('diario-leggi', (e, n) => diario.righe(n));
 // ultimi registri, per il pacchetto d'aiuto (al massimo 3 giorni, 300 kB ciascuno)
 ipcMain.handle('logs-read', (e, n) => { try { const d = path.join(userDir(), 'registro'); return fs.readdirSync(d).filter(f => f.endsWith('.log')).sort().slice(-Math.min(5, +n || 3)).map(f => { const t = fs.readFileSync(path.join(d, f), 'utf8'); return { file: f, text: t.slice(-300000) }; }); } catch (err) { return []; } });
 ipcMain.handle('open-logs', () => shell.openPath(path.join(userDir(), 'registro')));

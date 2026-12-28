@@ -227,6 +227,10 @@
     }),
     saveBundle,
     log: l => invoke('log', l),
+    diario: o => invoke('diario', o),
+    inCorso: o => invoke('in-corso', o),
+    ultimoBlocco: () => invoke('ultimo-blocco'),
+    diarioLeggi: n => invoke('diario-leggi', n),
     openLogs: async () => {
       try {
         const logs = await invoke('logs-read', 3);
