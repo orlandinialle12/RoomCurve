@@ -529,3 +529,11 @@ de: Wo werden die Messpunkte bei der Entzerrung genutzt?; nutzt es alle Punkte; 
 it: Dice che una cassa è spenta: cosa faccio?; canale spento; cassa scollegata; punto non salvato sembra spento; ho misurato con un canale spento; una cassa non suona durante la misura; sinistra più alta della destra dopo la correzione; canale spento equalizza il rumore; confonde i canali; sinistra staccata durante la misura; una cassa era spenta e il programma l'ha alzata
 en: It says a speaker is off: what do I do?; channel off; speaker disconnected; point not saved seems off; I measured with one channel off; a speaker does not play during the measurement; left louder than right after the correction; one speaker was off during the measurement; left speaker disconnected while measuring
 de: Es heißt, ein Lautsprecher ist aus: Was tun?; Kanal aus; Lautsprecher nicht angeschlossen; Punkt nicht gespeichert scheint aus; mit einem ausgeschalteten Kanal gemessen; ein Lautsprecher spielt bei der Messung nicht; Lautsprecher war beim Messen aus; ein Lautsprecher war ausgeschaltet
+> Rumore di fondo: alla fine
+it: Rumore di fondo vicino alla misura: cosa faccio?; rumore di fondo; la stanza è rumorosa; ronzio del frigorifero durante la misura; mancano circa dB nel rumore di fondo; devo spegnere la ventola; avviso sul rumore della stanza
+en: Background noise is close to the measurement: what do I do?; background noise; the room is noisy; fridge hum during the measurement; about dB are missing in the background noise; do I have to turn off the fan; room noise message
+de: Hintergrundgeräusch liegt nah an der Messung: Was tun?; Hintergrundgeräusch; der Raum ist laut; Kühlschrank brummt bei der Messung; es fehlen etwa dB beim Hintergrundgeräusch; muss ich den Lüfter ausschalten; Hinweis zum Raumgeräusch
+> Se vuoi il Wi-Fi, un altro nome
+it: Come metto il Wi-Fi su RoomCurve OS?; partizione ROOMCURVE; indirizzo fisso per RoomCurve OS; cambiare nome a RoomCurve OS; password del Wi-Fi sul Raspberry
+en: How do I set up Wi-Fi on RoomCurve OS?; ROOMCURVE partition; fixed address for RoomCurve OS; change the name of RoomCurve OS; Wi-Fi password on the Raspberry
+de: Wie richte ich WLAN in RoomCurve OS ein?; Partition ROOMCURVE; feste Adresse für RoomCurve OS; Namen von RoomCurve OS ändern; WLAN-Passwort auf dem Raspberry

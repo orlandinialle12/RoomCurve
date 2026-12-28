@@ -6,7 +6,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 
 <p align="center"><img src="docs/img/en-risultato.jpg" width="49%" alt="Listen step: room score before and after, with buttons to hear the difference before saving"> <img src="docs/img/en-misura.jpg" width="49%" alt="Measure step: drawing of the seat with the measurement points"></p>
 <p align="center"><img src="docs/img/en-posizione.jpg" width="49%" alt="Measure step: where you sit"> <img src="docs/img/en-ascolto.jpg" width="49%" alt="Volume page: volume, profiles and levels"></p>
-<p align="center"><sub>Version 3.22.2. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
+<p align="center"><sub>Version 3.23.0. Top: listen before and after, then save; measuring point by point (yellow = to do, green = done). Bottom: choice of the seat; everyday page with volume and profiles.</sub></p>
 
 ⭐ **If RoomCurve is useful to you, a star on GitHub (top right) helps other people find it.** / *Se ti è utile, una stella su GitHub (in alto a destra) aiuta altri a trovarlo.*
 
@@ -17,13 +17,13 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Stable version 3.22.2, for everyone.** RoomCurve updates itself; calibrations and data stay, and saved calibrations sound the same.
-> - A speaker that is off is recognised: the point is not saved, a red message says which channel to check, and it is never corrected
-> - Bass corrected by default even with a room dip at 50–80 Hz (new measurement needed)
-> - Strong reflections (desk, nearby wall) no longer create false peaks in the correction or shift the level match between left and right (Stefano Barucchi)
-> - 6, 9 and 12 dB buttons that act at once, with the protection that stops them written below. With 9 or 12 start at low volume; if you hear distortion or knocks, go back to 6
-> - Minimum phase recommended; mixed phase corrects the phase only if it helps
-> - Tested on the computer; real listening on more systems still to be collected: tell us how it goes
+> 🆕 **Stable version 3.23.0, for everyone.** RoomCurve updates itself; calibrations and data stay, and saved calibrations sound the same.
+> - A point with lost samples is no longer saved: RoomCurve asks you to repeat only that point (Stefano Barucchi)
+> - Background noise checked band by band at the end of “Set the volume”: advice only (Stefano Barucchi)
+> - Find the best crossover between speakers and subwoofer: it says how much volume is lost and changes nothing until you press Apply (cheekit56)
+> - RoomCurve OS is set up with text files before switching it on; optional optical Toslink input: **experimental** (Jordan Koehn)
+> - No need to measure again. Tested on the computer; real listening on more systems still to be collected: tell us how it goes
+> - Since 3.22.2, with 9 or 12 dB start at low volume; if you hear distortion or knocks, go back to 6
 > - 3.22.2 fixes: a speaker that is off is recognised and never corrected, bass corrected by default even with a room dip at 50–80 Hz, 6/9/12 dB buttons with the rule that stops them, minimum phase recommended
 > - 3.22.1 fixes: banks matched at every volume, “9 dB” really unlocked in 3.21.0 banks (Stefano Barucchi), on-screen volume in Windows (cheekit56)
 > - The correction raises more where something is really missing: a boom no longer hides the dip next to it (reported by Mauro Ottonello, fixed by Stefano Barucchi)
@@ -52,7 +52,7 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 >
 > Manual: [English](docs/RoomCurve%20Manual.pdf) · [Italiano](docs/Manuale%20RoomCurve.pdf) · [Changelog](CHANGELOG.md)
 >
-> *Versione stabile 3.22.2 per tutti, si aggiorna da sola e tiene calibrazioni e dati: quelle salvate suonano uguali. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
+> *Versione stabile 3.23.0 per tutti, si aggiorna da sola e tiene calibrazioni e dati: quelle salvate suonano uguali. Mac: serve macOS 13; con macOS 11 o 12 resta sulla 3.16.21. Chi ha calibrato in WASAPI esclusivo o ASIO prima della 3.16.21 deve rimisurare i punti. Le novità in italiano sono [più sotto](#italiano).*
 
 > 🛠️ **In development.** Feedback, measurements and bug reports are very welcome: open an
 > [issue](../../issues/new/choose) for bugs, or a [discussion](../../discussions) for questions and ideas.
@@ -166,6 +166,13 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 
 ## Italiano
 
+**Novità della 3.23.0**
+- Un punto con campioni persi durante la misura non si salva più: si rifà solo quel punto (Stefano Barucchi)
+- Rumore di fondo controllato fascia per fascia alla fine di «Regola il volume»: è solo un consiglio (Stefano Barucchi)
+- Trova l'incrocio migliore tra casse e subwoofer: dice quanto volume si perde e non cambia niente finché non premi Applica (cheekit56)
+- RoomCurve OS si prepara con file di testo prima di accenderlo; ingresso ottico Toslink facoltativo, sperimentale (Jordan Koehn)
+- Non serve rifare la misura. Provata al computer: l'ascolto vero su più impianti è ancora da raccogliere, dicci come va
+
 **Novità della 3.22.2**
 - Una cassa spenta si riconosce: il punto non si salva, una scritta rossa dice quale canale controllare e non si corregge più
 - Bassi corretti già di serie, anche con un vuoto della stanza tra 50 e 80 Hz (serve una misura nuova)
@@ -173,12 +180,6 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 - Pulsanti 6, 9 e 12 dB che agiscono subito, con scritta sotto la protezione che li ferma. Con 9 o 12 parti a volume basso; se senti distorsione o colpi secchi torna a 6
 - Fase minima consigliata; la fase mista corregge la fase solo se aiuta
 - Provata al computer: l'ascolto vero su più impianti è ancora da raccogliere, dicci come va
-
-**Novità della 3.22.2**
-- Una cassa spenta si riconosce e non si corregge più
-- Bassi corretti già di serie, anche con un vuoto della stanza tra 50 e 80 Hz (provato al computer, da confermare all'ascolto)
-- Pulsanti 6, 9 e 12 dB con scritta la regola che ferma l'aumento
-- Fase minima consigliata; la fase mista corregge la fase solo se aiuta
 
 **Novità della 3.22.1**
 - Banchi pareggiati a ogni volume e «9 dB» sbloccato davvero anche nei banchi della 3.21.0 (Stefano Barucchi)
