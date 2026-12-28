@@ -505,6 +505,10 @@ de: Ein Menü öffnet sich nicht: Warum?; die Menüs oben gehen nicht; grauer Me
 it: L'Aiuto non trova la risposta: cosa faccio?; il manuale non lo trova; non trovo la risposta; Discord; chiedere su Discord
 en: Help does not find the answer: what do I do?; the manual does not have it; I cannot find the answer; Discord; ask on Discord
 de: Die Hilfe findet die Antwort nicht: Was tun?; im Handbuch nicht gefunden; ich finde die Antwort nicht; Discord; auf Discord fragen
+> Confrontare due incroci o due banchi
+it: Come confronto due incroci all'ascolto?; confrontare due banchi alla stessa intensità; stesso volume per confrontare; quale incrocio suona meglio; il banco più forte sembra migliore
+en: How do I compare two crossovers by ear?; compare two banks at the same loudness; same volume to compare; which crossover sounds better; the louder bank seems better
+de: Wie vergleiche ich zwei Trennfrequenzen nach Gehör?; zwei Plätze gleich laut vergleichen; gleiche Lautstärke zum Vergleichen; welche Trennfrequenz klingt besser; der lautere Platz wirkt besser
 > Ho messo 12 dB ma non alza
 it: Ho messo 12 dB ma non alza: perché?; ho scelto 12 dB ma alza poco; 12 dB non funziona; il grafico resta fermo con 12; quale regola ferma l'aumento; a 50 Hz non sale; fermato per protezione; limiti di protezione nei bassi
 en: I set 12 dB but it does not boost: why?; I chose 12 dB but it boosts little; 12 dB does not work; the graph does not move with 12; which rule stops the boost; it does not rise at 50 Hz; stopped for protection; protection limits in the bass; 12 dB does not boost

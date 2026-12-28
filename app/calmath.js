@@ -946,18 +946,38 @@
     const useT = T && T.every(Boolean);
     const place = (y, v, base, dMs, g) => { const off = (v.t0 - base + dMs / 1000) * fsd; for (let i = 0; i < v.d.length; i++) { const x = i + off, i0 = Math.floor(x); if (i0 < 0 || i0 + 1 >= y.length) continue; const t = x - i0; y[i0] += g * v.d[i] * (1 - t); y[i0 + 1] += g * v.d[i] * t; } };
     // EDT (tempo di decadimento iniziale) dei bassi: dalla curva di Schroeder, da 0 a -10 dB, per 6
-    function edt(y) { const e = y.map(v => v * v); let pk = 0; for (let i = 1; i < e.length; i++) if (e[i] > e[pk]) pk = i; let tot = 0; for (let i = pk; i < e.length; i++) tot += e[i];
+    // One scratch buffer per solver. No sample is needed after its energy is read.
+    const scratch = useT ? new Float64Array(Ld) : null;
+    if (useT) for (const t of T) t.base = Math.min(t.s.t0, ...Object.values(t.ks).map(v => v.t0)) - 0.03;
+    function edt(e) {
+      let pk = 0;
+      for (let i = 0; i < e.length; i++) { e[i] *= e[i]; if (e[i] > e[pk]) pk = i; } let tot = 0; for (let i = pk; i < e.length; i++) tot += e[i];
       let acc = tot; for (let i = pk; i < e.length; i++) { acc -= e[i]; if (acc < tot * 0.1) return (i - pk) / fsd * 6000; } return (e.length - pk) / fsd * 6000; }
-    function decay(set) { if (!useT) return 0; let s = 0, w = 0; T.forEach((t, j) => { const base = Math.min(t.s.t0, ...Object.values(t.ks).map(v => v.t0)) - 0.03, y = new Float64Array(Ld);
+    function decay(set) { if (!useT) return 0; let s = 0, w = 0; T.forEach((t, j) => { const base = t.base, y = scratch.fill(0);
       place(y, t.s, base, set.own || 0, 1); for (const k in set) { if (k === 'own') continue; const o = set[k]; if (o) place(y, t.ks[k], base, o.d, o.g); } s += P[j].w * edt(y); w += P[j].w; }); return s / w; }
+    // Delay rotations repeat across gains, seats and both coordinate sweeps.
+    const rotations = new Map();
+    function rotation(ms) {
+      if (!rotations.has(ms)) rotations.set(ms, F.map(f => {
+        const ph = -2 * Math.PI * f * ms / 1000;
+        return [Math.cos(ph), Math.sin(ph)];
+      }));
+      return rotations.get(ms);
+    }
     function score(set) {
+      const active = Object.keys(set).filter(k => k !== 'own' && set[k])
+        .map(k => ({ k, gain: set[k].g, phase: rotation(set[k].d) }));
       let tot = 0, sdSum = 0; const curve = [];
       for (let j = 0; j < F.length; j++) {
         let s1 = 0, s2 = 0;
         for (const p of P) {
           let [r, m] = p.s[j];
           if (set.own) { const ph = -2 * Math.PI * F[j] * set.own / 1000, c = Math.cos(ph), d = Math.sin(ph); [r, m] = [r * c - m * d, r * d + m * c]; }
-          for (const k in set) { const o = set[k]; if (!o || k === 'own') continue; const ph = -2 * Math.PI * F[j] * o.d / 1000, c = Math.cos(ph) * o.g, d = Math.sin(ph) * o.g; const [a, b] = p.k[k][j]; r += a * c - b * d; m += a * d + b * c; }
+          for (const o of active) {
+            const c = o.phase[j][0] * o.gain, d = o.phase[j][1] * o.gain;
+            const [a, b] = p.k[o.k][j];
+            r += a * c - b * d; m += a * d + b * c;
+          }
           const db = 10 * Math.log10(r * r + m * m + 1e-30); s1 += p.w * db; s2 += p.w * db * db;
         }
         const mean = s1 / W, sd = Math.sqrt(Math.max(0, s2 / W - mean * mean)); curve.push(mean); tot += mean; sdSum += sd;
@@ -1180,28 +1200,65 @@
     const extra = (k, n) => { let r = 1, m = 0; for (let b = 0; b < cents.length; b++) { const w = Bv[b][n]; if (w < 1e-4) continue; r += C[k][b][0] * w; m += C[k][b][1] * w; }
       const a = Math.abs(g0[k]) * Math.hypot(r, m), q = a > gLim[k] ? gLim[k] / a : 1; return mul([g0[k] * (r * q - 1), g0[k] * m * q], ex(fOf(n), sups[k].delayMs)); };
     const Xc = [];   // risposta del filtro realizzabile di ogni cassa: partenza + parte aggiunta, dopo la finestra
+    const initial = sups.map((_, k) => {
+      const re = new Float64Array(NF/2+1), im = new Float64Array(NF/2+1);
+      for (let n = 0; n <= NF/2; n++) [re[n], im[n]] = X0(k, fOf(n));
+      return [re, im];
+    });
     const updY = k => { const re = new Float64Array(NF), im = new Float64Array(NF);
       for (let n = 1; n <= nMax && n < NF / 2; n++) { const v = extra(k, n); re[n] = v[0]; im[n] = v[1]; re[NF - n] = v[0]; im[NF - n] = -v[1]; }
       fft(re, im, true); for (let i = 0; i < NF; i++) { re[i] *= i < nT ? (i ? winAt(i * DEC) : 0.5) : 0; im[i] = 0; } fft(re, im);
-      for (let n = 0; n <= NF / 2; n++) { const x = X0(k, fOf(n)); re[n] += x[0]; im[n] += x[1]; } Xc[k] = [re, im]; };
+      for (let n = 0; n <= NF / 2; n++) { re[n] += initial[k][0][n]; im[n] += initial[k][1][n]; } Xc[k] = [re, im]; };
     for (let k = 0; k < K; k++) updY(k);
-    const XnOf = (k, n) => [Xc[k][0][n], Xc[k][1][n]];
     const okGain = k => { for (let n = 1; n <= nMax; n++) if (Math.hypot(Xc[k][0][n], Xc[k][1][n]) > gLim[k] * gTol) return false; return true; };
     // 5) confronto prima/dopo sullo stesso modello: posti, irregolarità (25-160 Hz) e rimbombo
-    const statOf = Xf => {
-      const sb = bins.filter(n => fOf(n) >= 25 && fOf(n) <= Math.min(160, xo * 1.5)); let sd = 0; const cur = [];
-      const ys = pos.map(() => null);
-      for (const n of sb) { let s1 = 0, s2 = 0; pos.forEach((p, s) => { let v = [D[s].S[0][n], D[s].S[1][n]]; for (let k = 0; k < K; k++) { const u = mul([D[s].H[k][0][n], D[s].H[k][1][n]], Xf(k, n)); v = [v[0] + u[0], v[1] + u[1]]; } const db = 10 * Math.log10(v[0] ** 2 + v[1] ** 2 + 1e-30); s1 += W[s] * db; s2 += W[s] * db * db; }); const m = s1 / Wt; cur.push(m); sd += Math.sqrt(Math.max(0, s2 / Wt - m * m)); }
-      // curva media smussata a 1/6 d'ottava prima di misurarne l'irregolarità (come si sente)
-      const sm = cur.map((v, j) => { const f = fOf(sb[j]); let t = 0, c = 0; sb.forEach((n, q) => { const g = fOf(n); if (g >= f / 1.06 && g <= f * 1.06) { t += cur[q]; c++; } }); return t / c; });
+    // The bins and smoothing windows are fixed for the entire fit.
+    const sb = bins.filter(n => fOf(n) >= 25 && fOf(n) <= Math.min(160, xo * 1.5));
+    const windows = sb.map(n => {
+      const f = fOf(n);
+      return sb.map((_, i) => i).filter(i => fOf(sb[i]) >= f / 1.06 && fOf(sb[i]) <= f * 1.06);
+    });
+    const reMix = new Float64Array(NF), imMix = new Float64Array(NF);
+    const sums = new Float64Array(sb.length), squares = new Float64Array(sb.length);
+    // Mix once per seat for both the frequency statistics and the inverse FFT.
+    // Keep the original accumulation order within each bin.
+    const evalX = filters => {
+      sums.fill(0); squares.fill(0);
+      let total = 0;
+      for (let s = 0; s < D.length; s++) {
+        const {S,H} = D[s];
+        for (let n = 0; n <= NF / 2; n++) {
+          let r = S[0][n], m = S[1][n];
+          for (let k = 0; k < K; k++) {
+            const a = H[k][0][n], b = H[k][1][n];
+            const x = filters[k][0][n], y = filters[k][1][n];
+            r += a*x - b*y;
+            m += a*y + b*x;
+          }
+          reMix[n] = r; imMix[n] = m;
+          if (n > 0 && n < NF / 2) { reMix[NF-n] = r; imMix[NF-n] = -m; }
+        }
+        for (let j = 0; j < sb.length; j++) {
+          const n = sb[j], db = 10 * Math.log10(reMix[n] ** 2 + imMix[n] ** 2 + 1e-30);
+          sums[j] += W[s] * db;
+          squares[j] += W[s] * db * db;
+        }
+        fft(reMix, imMix, true);
+        total += W[s] * edtIR(reMix.subarray(0, Ld), fsd);
+      }
+      let sd = 0;
+      const cur = sb.map((_, j) => {
+        const m = sums[j] / Wt;
+        sd += Math.sqrt(Math.max(0, squares[j] / Wt - m * m));
+        return m;
+      });
+      const sm = windows.map(indices => indices.reduce((t,i) => t + cur[i], 0) / indices.length);
       const mc = sm.reduce((a, b) => a + b, 0) / sm.length;
-      return { sdSeats: sd / sb.length, sdFreq: Math.sqrt(sm.reduce((t, v) => t + (v - mc) ** 2, 0) / sm.length) };
+      const sdSeats = sd / sb.length, sdFreq = Math.sqrt(sm.reduce((t, v) => t + (v - mc) ** 2, 0) / sm.length);
+      const edt = total / Wt;
+      return { sdSeats, sdFreq, edt, s: 1.2 * sdSeats + 0.8 * sdFreq + 0.015 * edt };
     };
-    const edtFrom = Xf => { let tot = 0; pos.forEach((p, s) => { const re = new Float64Array(NF), im = new Float64Array(NF);
-      for (let n = 0; n <= NF / 2; n++) { let v = [D[s].S[0][n], D[s].S[1][n]]; for (let k = 0; k < K; k++) { const u = mul([D[s].H[k][0][n], D[s].H[k][1][n]], Xf(k, n)); v = [v[0] + u[0], v[1] + u[1]]; } re[n] = v[0]; im[n] = v[1]; if (n > 0 && n < NF / 2) { re[NF - n] = v[0]; im[NF - n] = -v[1]; } }
-      fft(re, im, true); tot += W[s] * edtIR(re.subarray(0, Ld), fsd); }); return tot / Wt; };
-    const evalX = Xf => { const r = statOf(Xf); r.edt = edtFrom(Xf); r.s = 1.2 * r.sdSeats + 0.8 * r.sdFreq + 0.015 * r.edt; return r; };
-    const b = evalX((k, n) => X0(k, fOf(n)));
+    const b = evalX(initial);
     let best = b;
     const steps = opts.steps || [0.3, 0.12];
     for (const st of steps) for (let k = 0; k < K; k++) for (let q = 0; q < cents.length; q++) for (const comp of [0, 1]) {
@@ -1210,7 +1267,7 @@
         improved = false;
         for (const sg of [1, -1]) {
           const keep = Xc[k]; C[k][q][comp] += sg * st; updY(k);
-          const r = okGain(k) ? evalX(XnOf) : null;
+          const r = okGain(k) ? evalX(Xc) : null;
           if (r && r.s < best.s - 1e-3) { best = r; improved = true; break; }
           C[k][q][comp] -= sg * st; Xc[k] = keep;
         }
@@ -1229,7 +1286,7 @@
       // risposta del FIR finito: il confronto prima/dopo e la somma per l'EQ del sub usano questa, non quella ideale
       er.fill(0); ei.fill(0); er.set(h); fft(er, ei); Xc[k] = [er.slice(0, NF / 2 + 1), ei.slice(0, NF / 2 + 1)];
     }
-    const a = evalX(XnOf);
+    const a = evalX(Xc);
     // 6) risposta complessa su tutta la griglia (per l'EQ del sub): partenza + effetto dei filtri dei bassi coordinati dove cambiano
     const hpH = sups.map(s => s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null), fEnd = fOf(nMax);
     const Xg = sups.map((s, k) => GRID.map(f => { if (f > fEnd) return null; const h = fir[s.ch], w = -2 * Math.PI * f / fs; let r = 0, m = 0; for (let i = 0; i < N; i++) { const p = w * i; r += h[i] * Math.cos(p); m += h[i] * Math.sin(p); } const x0 = X0(k, f); return [r - x0[0], m - x0[1]]; }));
