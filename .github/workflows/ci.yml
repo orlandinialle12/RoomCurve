@@ -29,6 +29,9 @@ jobs:
           node test/browser-control.js
           node test/dspgraph.js
           node test/roomcurve-os.js
+          node test/xover-opt.js
+          node test/xover-budget.js
+          node test/xover-worker.js
       - name: Scarica CamillaDSP
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources; sudo apt-get update -qq || true; sudo apt-get install -y -qq libpulse0
@@ -74,11 +77,13 @@ jobs:
           node test/ui-primo.js
           node test/ui-passi.js
           node test/ui-veloce.js
+          node test/ui-xover.js
           node test/ui-canale.js
           node test/aiuto.js
           node test/ui-aiuto.js
           node test/levels-preview.js
           node test/point-capture.js
+          node test/ui-xover-details.js
   docker:
     runs-on: ubuntu-latest
     steps:
