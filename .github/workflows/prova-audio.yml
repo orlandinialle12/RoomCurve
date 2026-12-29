@@ -5,7 +5,7 @@ jobs:
   audio:
     strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-2022] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -22,9 +22,17 @@ jobs:
         run: powershell -NoProfile -ExecutionPolicy Bypass -File prova-audio\cavi.ps1
       - name: Prova
         shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           # macchina di prova usa e getta: le registrazioni dei programmi da scrivania sono permesse
           foreach ($r in 'HKLM:','HKCU:') { foreach ($k in 'microphone','microphone\NonPackaged') { $p="$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"; New-Item $p -Force | Out-Null; Set-ItemProperty $p Value Allow } }
           $e = 'm\v3.19.0\RoomCurveEngine.exe','m\v3.23.1\RoomCurveEngine.exe','m\nuovo\RoomCurveEngine.exe'
+          # driver ASIO libero (FlexASIO), che suona sul secondo cavo: il motore usa la sua strada ASIO vera
+          gh release download -R dechamps/FlexASIO -p "*.exe" -D fx; $x = (Get-ChildItem fx\*.exe)[0].FullName; Start-Process $x -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          foreach ($b in 256,512) {
+            "backend = `"Windows WASAPI`"`nbufferSizeSamples = $b`n[input]`ndevice = `"`"`n[output]`ndevice = `"CABLE Input (VB-Audio Virtual Cable)`"`nsuggestedLatencySeconds = 0.0`n" | Set-Content "$env:USERPROFILE\FlexASIO.toml" -Encoding utf8NoBOM
+            foreach ($c in 0,4) { "===== ASIO buffer $b, programmi pesanti: $c"; $env:MODI='asio'; $env:CARICO=$c; prova-audio\out\prova.exe "Hi-Fi Cable Input" "CABLE Input (VB-Audio V" "CABLE Output" @e }
+          }
+          "===== WASAPI con computer carico"; $env:MODI='exclusive,shared'; $env:CARICO=4
           prova-audio\out\prova.exe "Hi-Fi Cable Input" "CABLE Input (VB-Audio V" "CABLE Output" @e
           "uscita $LASTEXITCODE"
