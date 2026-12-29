@@ -101,7 +101,7 @@ public sealed class Engine : IDisposable
     public const int Block = 256;
     readonly Action<object> emit;
     MMDevice inDev, outDev;
-    WasapiLoopbackCapture cap;
+    Cattura cap;
     WasapiOut wout;
     AsioOut asio;
     OutProvider prov;
@@ -194,6 +194,9 @@ public sealed class Engine : IDisposable
     readonly ClockReg reg = new ClockReg(); bool primed;
     SincResampler rs = new SincResampler(1.0);   // ricampionatore di qualità (vedi Dsp.cs)
     int target = 2048;
+    // in misura la velocità resta ferma e la riserva non si può rimettere a posto mentre suona: si parte con il doppio. Il ritardo in più è uguale per tutte le casse
+    int Riserva => Config != null && Config.Measuring ? target * 2 : target;
+    readonly Conta conta = new();
     double stereoMs = 0, fillMs = 0;
     long underruns;
     // passaggi senza scatti: dissolvenza quando la sorgente si ferma o riparte, e tra un grafo e il nuovo
@@ -306,7 +309,7 @@ public sealed class Engine : IDisposable
         outBase = MapByMask(outFmt); outMap = EffMap(Config);   // 7.1: Windows mette prima i posteriori e poi i laterali (anche con ASIO si usa lo stesso ordine dei canali)
         bitsCodec = bitstream == "ac3" || bitstream == "eac3" ? bitstream : null;
         if (bitsCodec != null) { outCh = 6; outRate = 48000; outBase = new[] { 0, 1, 2, 3, 4, 5 }; outMap = outBase; }   // codificato: sempre 5.1 a 48 kHz (L R C LFE Ls Rs)
-        cap = new WasapiLoopbackCapture(inDev);
+        cap = new Cattura(inDev);
         var inFmt = cap.WaveFormat;
         if (inFmt.Encoding != WaveFormatEncoding.IeeeFloat && !(inFmt is WaveFormatExtensible && inFmt.BitsPerSample == 32))
             throw new Exception("Formato della scheda virtuale non supportato: " + inFmt);
@@ -500,14 +503,14 @@ public sealed class Engine : IDisposable
         var span = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(e.Buffer.AsSpan(0, frames * 4 * inCh));
         lock (lk)
         {
-            if (fifoLen + frames > fifoCap) { fifoLen = 0; readPos = 0; primed = false; fadeIn = 0; }   // troppo pieno: riparte
+            if (fifoLen + frames > fifoCap) { fifoLen = 0; readPos = 0; primed = false; fadeIn = 0; conta.piene++; }   // troppo pieno: riparte
             for (int f = 0; f < frames; f++)
             {
                 int w = fifoLen + f;
                 for (int k = 0; k < 8; k++) fifo[k][w] = 0;
                 for (int c = 0; c < inCh; c++) { int m = inMap[c]; if (m >= 0) { double v = span[f * inCh + c]; fifo[m][w] += v; double a = Math.Abs(v); if (a > inPeak[m]) inPeak[m] = a; } }
             }
-            fifoLen += frames;
+            conta.Sorgente(span, inCh); fifoLen += frames;
         }
     }
 
@@ -549,17 +552,18 @@ public sealed class Engine : IDisposable
     {
         double baseRatio = inRate / outRate;
         // si entra o si esce dalla misura: si riparte con la riserva piena (nessun suono in corso: gli sweep partono dopo più di mezzo secondo)
-        if (reg.SetHold(Config != null && Config.Measuring)) { fifoLen = 0; readPos = 0; primed = false; }
-        int avail = fifoLen - (int)readPos;
+        if (reg.SetHold(Config != null && Config.Measuring)) { fifoLen = 0; readPos = 0; primed = false; conta.Azzera(); cap?.Azzera(); }
+        int avail = fifoLen - (int)readPos, tg = Riserva;
         if (!primed)
         {
-            if (avail < target) { ZeroIn(); return; }
-            primed = true; reg.Reset(false); fadeIn = Fade; zeros = 0; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
+            if (avail < tg) { ZeroIn(); conta.Attesa(Block); return; }
+            primed = true; reg.Reset(false); conta.Pronto(avail); fadeIn = Fade; zeros = 0; readPos = Math.Max(readPos, SincResampler.H - 1);   // servono H-1 campioni prima
         }
         // correzione spenta, stessa frequenza, nessuna misura: i campioni passano uguali, senza ricampionare
+        conta.Livello(avail);
         bool exact = Config != null && Config.Bypass && !Config.Measuring && inRate == outRate;
         if (!(Config != null && Config.Measuring)) Recenter(ref avail);
-        double r = baseRatio * (1 + reg.Next(avail, target, outRate, Block, exact));   // regolatore degli orologi (ClockReg)
+        double r = baseRatio * (1 + reg.Next(avail, tg, outRate, Block, exact));   // regolatore degli orologi (ClockReg)
         if (exact && r == 1) { double fr = readPos - Math.Floor(readPos); if (fr > 1e-9 && fr < 1 - 1e-9) r += (fr < 0.5 ? -fr : 1 - fr) / Block; else { readPos = Math.Round(readPos); if (CopyBlock()) return; } }   // in un blocco si arriva a un campione intero, poi copia
         const int SH = SincResampler.H, SW = SincResampler.W; var K = rs.K;
         int need = (int)Math.Ceiling(readPos + r * Block) + SH + 1;
@@ -590,7 +594,7 @@ public sealed class Engine : IDisposable
             // la sorgente si è fermata: dissolvenza in uscita sugli ultimi campioni veri, poi silenzio
             int f = Math.Min(Fade, real); double lvl = 0;
             for (int j = 0; j < f; j++) { double g = (f - j) / (double)(f + 1); int i = real - f + j; for (int k = 0; k < 8; k++) { lvl = Math.Max(lvl, Math.Abs(blkIn[k][i])); blkIn[k][i] *= g; } }
-            if (lvl > 1e-3) underruns++;          // conta solo le interruzioni con audio in corso, non le pause
+            conta.Vuota(lvl > 1e-5); if (lvl > 1e-3) underruns++;          // conta solo le interruzioni con audio in corso, non le pause
             fifoLen = 0; readPos = 0; primed = false;
             return;
         }
@@ -633,7 +637,7 @@ public sealed class Engine : IDisposable
     readonly float[] portPeaks = new float[16];
     public int Render(float[] dst, int frames, int chOut)
     {
-        int written = 0;
+        int written = 0; long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         lock (lk)
         {
             while (written < frames)
@@ -675,10 +679,40 @@ public sealed class Engine : IDisposable
                 }
                 curPos += n; written += n;
             }
+            conta.Scheda(t0, frames, outRate);
         }
         return frames;
     }
 
+    // quello che succede durante una misura, per capire da dove viene uno strappo: dalla sorgente, dal motore, dalla scheda. Si azzera quando la misura comincia
+    sealed class Conta
+    {
+        static readonly double Tk = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        public int piene; int vuote, buchi, tardi; long mancanti, zeri, buchiN; int min, partenza; bool via, attesa; long ultima; double maxGiro, maxLav, lav, tot, per;
+        public void Azzera() { piene = vuote = buchi = tardi = 0; mancanti = zeri = buchiN = 0; min = int.MaxValue; partenza = 0; via = attesa = false; ultima = 0; maxGiro = maxLav = lav = tot = per = 0; }
+        public void Pronto(int a) { if (partenza == 0) partenza = a; via = true; attesa = false; }
+        public void Livello(int a) { if (a < min) min = a; }
+        public void Vuota(bool suono) { min = 0; if (suono) { vuote++; attesa = true; } }
+        public void Attesa(int n) { if (via && attesa) mancanti += n; }
+        // silenzio digitale in mezzo al suono (da 1 ms a 1 s): il buco c'era già quando l'audio è arrivato alla scheda virtuale
+        public void Sorgente(ReadOnlySpan<float> x, int ch)
+        {
+            for (int i = 0; i + ch <= x.Length; i += ch) { bool z = true; for (int c = 0; c < ch && z; c++) if (x[i + c] != 0) z = false; if (z) { if (zeri >= 0) zeri++; } else { if (zeri >= 48 && zeri < 48000 && suonato) { buchi++; buchiN += zeri; } zeri = 0; suonato = true; } }
+            if (zeri >= 48000) suonato = false;
+        }
+        bool suonato;
+        public void Scheda(long t0, int frames, double fs)
+        {
+            long t = System.Diagnostics.Stopwatch.GetTimestamp(); double p = frames * 1000.0 / Math.Max(1, fs), l = (t - t0) * Tk; per = p; lav += l; tot += p; if (l > maxLav) maxLav = l;
+            if (ultima != 0) { double g = (t0 - ultima) * Tk; if (g > maxGiro) maxGiro = g; if (g > p * 2 + 3) tardi++; } ultima = t0;
+        }
+        public object Dati(Engine e)
+        {
+            var c = e.cap?.Conti() ?? default; double r = 1000.0 / Math.Max(1, e.inRate); static double R(double v) => Math.Round(v, 1);
+            return new { vuote, mancantiMs = R(mancanti * 1000.0 / Math.Max(1, e.outRate)), piene, riservaMs = R(partenza * r), minimoMs = R(min == int.MaxValue ? 0 : min * r), buchiSorgente = buchi, buchiMs = R(buchiN * r),
+                pausaMs = R(c.pausa), paccoMs = R(c.pacco), saltiCattura = c.salti, persiCattura = c.persi, evento = e.cap?.Evento ?? false, bloccoMs = R(per), giroMs = R(maxGiro), tardi, lavoroMs = Math.Round(maxLav, 2), carico = R(tot > 0 ? 100 * lav / tot : 0) };
+        }
+    }
     public object Meters()
     {
         lock (lk)
@@ -690,7 +724,7 @@ public sealed class Engine : IDisposable
                 inp = inPeak.Select(v => double.IsFinite(v) ? Math.Round(v, 4) : 0).ToArray(),
                 flowPeaks = outPeak.Select(v => double.IsFinite(v) ? Math.Round(v, 6) : 0).ToArray(),
                 outp = outPeak.Take(8).Select(v => double.IsFinite(v) ? Math.Round(v, 4) : 0).ToArray(),
-                fill = fifoLen - (int)readPos, target, adj = Math.Round(reg.Adj * 1e6, 1), drift = Math.Round(reg.Drift * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
+                fill = fifoLen - (int)readPos, target, mis = Config?.Measuring == true ? conta.Dati(this) : null, adj = Math.Round(reg.Adj * 1e6, 1), drift = Math.Round(reg.Drift * 1e6, 1), under = underruns, bitsUnder = bits?.Under ?? 0,   // drift: solo la parte lenta = differenza vera tra i due orologi
                 up = graph?.UpActive ?? false,
                 latencyMs = Math.Round(((fifoLen - readPos) / Math.Max(1, inRate) + (double)Block / Math.Max(1, outRate)) * 1000 + outLatMs, 0)
             };
@@ -756,7 +790,7 @@ public sealed class Engine : IDisposable
     sealed class OutProvider : IWaveProvider
     {
         readonly Engine e; float[] tmp = new float[0]; readonly int ch, bytes; readonly bool flt;
-        uint rnd = 22222;   // dither TPDF a 16 bit: due numeri casuali uniformi, ±1 LSB, niente distorsione da arrotondamento sui suoni piani
+        bool mm; uint rnd = 22222;   // dither TPDF a 16 bit: due numeri casuali uniformi, ±1 LSB, niente distorsione da arrotondamento sui suoni piani
         double R01() { rnd ^= rnd << 13; rnd ^= rnd >> 17; rnd ^= rnd << 5; return rnd / 4294967296.0; }
         public WaveFormat WaveFormat { get; }
         public OutProvider(Engine e, WaveFormat f, int channels)
@@ -767,6 +801,7 @@ public sealed class Engine : IDisposable
         }
         public int Read(byte[] buffer, int offset, int count)
         {
+            if (!mm && e.asio == null) { mm = true; Tempi.Audio(); }   // con ASIO la precedenza la decide il driver
             int frames = count / (bytes * ch), n = frames * ch;
             if (tmp.Length < n) tmp = new float[n];
             e.Render(tmp, frames, ch);
