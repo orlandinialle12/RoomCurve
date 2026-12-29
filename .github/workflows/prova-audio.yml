@@ -13,7 +13,7 @@ jobs:
         with: { dotnet-version: 8.0.x }
       - shell: pwsh
         run: |
-          foreach ($v in 'v3.19.0','v3.23.1') { git worktree add "..\w$v" $v; dotnet publish "..\w$v\engine\RoomCurveEngine.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "m\$v" | Select-Object -Last 1 }
+          foreach ($v in 'v3.21.0','v3.23.1') { git worktree add "..\w$v" $v; dotnet publish "..\w$v\engine\RoomCurveEngine.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "m\$v" | Select-Object -Last 1 }
           dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o m\nuovo | Select-Object -Last 1
           dotnet build prova-audio/prova.csproj -c Release -o prova-audio/out | Select-Object -Last 3
       - name: Cavi virtuali
@@ -26,13 +26,13 @@ jobs:
         run: |
           # macchina di prova usa e getta: le registrazioni dei programmi da scrivania sono permesse
           foreach ($r in 'HKLM:','HKCU:') { foreach ($k in 'microphone','microphone\NonPackaged') { $p="$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"; New-Item $p -Force | Out-Null; Set-ItemProperty $p Value Allow } }
-          $e = 'm\v3.19.0\RoomCurveEngine.exe','m\v3.23.1\RoomCurveEngine.exe','m\nuovo\RoomCurveEngine.exe'
-          # driver ASIO libero (FlexASIO), che suona sul secondo cavo: il motore usa la sua strada ASIO vera
           gh release download -R dechamps/FlexASIO -p "*.exe" -D fx; $x = (Get-ChildItem fx\*.exe)[0].FullName; Start-Process $x -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
-          foreach ($b in 256,512) {
-            "backend = `"Windows WASAPI`"`nbufferSizeSamples = $b`n[input]`ndevice = `"`"`n[output]`ndevice = `"CABLE Input (VB-Audio Virtual Cable)`"`nsuggestedLatencySeconds = 0.0`n" | Set-Content "$env:USERPROFILE\FlexASIO.toml" -Encoding utf8NoBOM
-            foreach ($c in 0,4) { "===== ASIO buffer $b, programmi pesanti: $c"; $env:MODI='asio'; $env:CARICO=$c; prova-audio\out\prova.exe "Hi-Fi Cable Input" "CABLE Input (VB-Audio V" "CABLE Output" @e }
-          }
-          "===== WASAPI con computer carico"; $env:MODI='exclusive,shared'; $env:CARICO=4
-          prova-audio\out\prova.exe "Hi-Fi Cable Input" "CABLE Input (VB-Audio V" "CABLE Output" @e
-          "uscita $LASTEXITCODE"
+          "backend = `"Windows WASAPI`"`nbufferSizeSamples = 480`n[input]`ndevice = `"`"`n[output]`ndevice = `"CABLE Input (VB-Audio Virtual Cable)`"`nsuggestedLatencySeconds = 0.0`n" | Set-Content "$env:USERPROFILE\FlexASIO.toml" -Encoding utf8NoBOM
+          npm install --no-audit --no-fund | Out-Null; npm install --no-save --no-audit --no-fund playwright@1 | Out-Null
+          $el = (Resolve-Path node_modules\electron\dist\electron.exe).Path
+          foreach ($v in 'v3.21.0','v3.23.1') { New-Item -ItemType Directory -Force "..\w\$v\engine\bin\publish" | Out-Null; Copy-Item "m\$v\*" "..\w\$v\engine\bin\publish" -Recurse -Force }
+          New-Item -ItemType Directory -Force engine\bin\publish | Out-Null; Copy-Item m\nuovo\* engine\bin\publish -Recurse -Force
+          foreach ($c in 0,3) { "===== programmi pesanti: $c"; $f = @(); for ($i=0; $i -lt $c; $i++) { $f += Start-Process prova-audio\out\prova.exe -ArgumentList 'fatica' -PassThru -NoNewWindow }
+            foreach ($v in 'v3.21.0','v3.23.1') { node prova-audio\vera.js "$v-$c" $el (Resolve-Path "..\w\$v").Path 'exclusive,shared' 6 }
+            node prova-audio\vera.js "nuovo-$c" $el (Get-Location).Path 'exclusive,shared,asio' 6
+            $f | Stop-Process -Force -ErrorAction SilentlyContinue }
