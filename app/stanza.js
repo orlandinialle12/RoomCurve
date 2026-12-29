@@ -50,20 +50,18 @@
   // il livello in più da sommare al volume. Senza correzione non c'è limitatore: non si va mai oltre il volume pieno
   function trim(st, on, vol, max) { const s = norm(st), t = on ? s.trimOn : s.trimOff; return t > 0 ? Math.max(0, Math.min(t, (on ? max : Math.min(0, max)) - vol)) : t; }
 
-  // quanto gli effetti possono alzare al massimo, in dB: attacco dei bassi, lati allargati sopra i 300 Hz, presenza della voce. RoomCurve ne tiene conto con un
-  // volume massimo (outVol in app.js): il limitatore resta spento, perché schiaccerebbe la musica
-  function margin(st) { const s = norm(st); return Math.round((s.bass / 100 * 9 + Math.max(s.width > 100 ? 20 * Math.log10(s.width / 100) : 0, s.voice / 100 * 7)) * 10) / 10; }
-
-  /* cfg: configurazione già pronta per il motore. o: { fs, windows, b64 }. Non tocca la configurazione se si misura o se la
-     correzione è spenta. Centratura e tempi sono ritardi (valgono ovunque), gli effetti solo nel motore di Windows */
+  /* cfg: configurazione già pronta per il motore. o: { fs, windows, b64 }. Non tocca la configurazione se si misura. Centratura e tempi sono ritardi
+     (valgono ovunque), gli effetti solo nel motore di Windows, con la correzione accesa e spenta. Fino alla 3.23.1 il volume scendeva subito di quanto
+     l'effetto poteva alzare al massimo: la voce saliva di 7 dB e tutto scendeva di 7, quindi la levetta sembrava non fare niente (Mauro Ottonello).
+     Ora l'effetto si sente intero e il motore abbassa solo se il suono sta per superare il massimo (Tetto in engine/Stanza.cs) */
   function apply(cfg, st, o) {
-    if (!cfg || cfg.Bypass || cfg.Measuring) return cfg;
+    if (!cfg || cfg.Measuring || (cfg.Bypass && !o.windows)) return cfg;
     const s = norm(st), ms = s.center + s.align;   // positivo: il suono va a destra, cioè si ritarda la sinistra
-    if (ms) { const k = ms > 0 ? 0 : 1; cfg.Ch[k].DelayMs = (+cfg.Ch[k].DelayMs || 0) + Math.abs(ms); }
-    if (!o.windows || !(s.bass || s.voice || s.phase || s.width !== 100)) return cfg;
-    cfg.Fx = { Bass: s.bass / 100, Width: s.width / 100, Voice: s.voice / 100 };
+    if (ms && !cfg.Bypass) { const k = ms > 0 ? 0 : 1; cfg.Ch[k].DelayMs = (+cfg.Ch[k].DelayMs || 0) + Math.abs(ms); }
+    if (!o.windows || !(s.bass || s.voice || s.phase || s.width !== 100 || (cfg.Bypass && ms))) return cfg;
+    cfg.Fx = { Bass: s.bass / 100, Width: s.width / 100, Voice: s.voice / 100, ...(cfg.Bypass && ms ? { [ms > 0 ? 'DelayL' : 'DelayR']: Math.abs(ms) } : {}) };
     if (s.phase) { const p = phaseFirs(o.fs || 48000, s.phase); Object.assign(cfg.Fx, { PhaseL: o.b64(p.l), PhaseR: o.b64(p.r), PhaseLatency: p.latency }); }
     return cfg;
   }
-  return { CTRL, DICE, norm, text, phaseFirs, trim, margin, apply };
+  return { CTRL, DICE, norm, text, phaseFirs, trim, apply };
 });

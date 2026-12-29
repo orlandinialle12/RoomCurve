@@ -7,17 +7,21 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 
 **Italiano**
 
+- **Il rumore di misura non resta più senza audio** (segnalato da Mauro Ottonello). Su Windows con WASAPI esclusivo o ASIO il motore poteva restare a secco per pochi millisecondi, più volte al secondo: il rumore strappava dalle casse e il punto non si salvava. Ora riceve l'audio più spesso e in misura tiene una riserva doppia. Provato al computer, da confermare con le schede vere.
+- **Se un punto non si salva, RoomCurve dice perché**: suono interrotto davvero oppure campioni persi dal microfono. I numeri di ogni misura (scheda, collegamento, frequenza, buffer, interruzioni, carico) finiscono nel pacchetto debug.
 - **Ingresso ottico Toslink su RoomCurve OS** (Jordan Koehn), facoltativo e sperimentale. La scheda USB si riconosce da sola: non serve più scriverne il nome. Il ritardo dell'ingresso è più basso. Se la sorgente si ferma, cambia formato o la scheda si stacca, l'ingresso resta acceso, riprova ogni secondo e riparte da solo.
 - **Una casella per chi usa questo ingresso**, solo su Linux con CamillaDSP e PulseAudio o PipeWire: passo Collega, «Canali, frequenza e programma CamillaDSP», «Ingresso Toslink: blocchi da 1024». Accesa, toglie un altro po' di ritardo. È spenta di serie: per tutti gli altri i blocchi restano da 2048 campioni, come prima, per evitare interruzioni su un computer carico.
 - **Ancora da provare**: Jordan deve ancora fare la prova di 30 minuti senza interruzioni con una scheda vera e con questa versione. Finora ci sono solo prove automatiche e simulazioni al computer. Se senti stacchi, togli la spunta dalla casella e diccelo.
-- **Per chi usa RoomCurve su Windows o Mac non cambia niente**. Schermate e manuale sono quelli della 3.23.1. Le calibrazioni salvate restano identiche: non serve rifare la misura.
+- **Calibrazioni salvate**: restano identiche, non serve rifare la misura. Schermate e manuale sono quelli della 3.23.1.
 
 **English**
 
+- **The measurement noise no longer runs out of audio** (reported by Mauro Ottonello). On Windows with exclusive WASAPI or ASIO the engine could run dry for a few milliseconds, several times a second: the noise broke up at the speakers and the point was not saved. It now receives audio more often and keeps twice the reserve while measuring. Tested on the computer, still to be confirmed with real cards.
+- **If a point is not saved, RoomCurve says why**: a real dropout, or samples lost by the microphone. The figures of every measurement (card, connection, sample rate, buffer, dropouts, load) go into the debug package.
 - **Optical Toslink input on RoomCurve OS** (Jordan Koehn), optional and experimental. The USB card is recognised by itself: you no longer have to write its name. The input delay is lower. If the source stops, changes format or the card is unplugged, the input stays on, tries again every second and restarts by itself.
 - **A box for those who use this input**, only on Linux with CamillaDSP and PulseAudio or PipeWire: Connect step, “Channels, sample rate and CamillaDSP program”, “Toslink input: 1024-frame blocks”. When on, it removes a little more delay. It is off by default: for everyone else the blocks stay at 2048 samples, as before, to avoid dropouts on a busy computer.
 - **Still to be tested**: Jordan still has to do the 30-minute test without dropouts on a real card with this version. So far there are only automatic tests and computer simulations. If you hear dropouts, clear the box and tell us.
-- **Nothing changes for those who use RoomCurve on Windows or Mac**. Screens and manual are those of 3.23.1. Saved calibrations stay identical: there is no need to measure again.
+- **Saved calibrations** stay identical: there is no need to measure again. Screens and manual are those of 3.23.1.
 
 ## 3.23.1 — 2026-12-29
 

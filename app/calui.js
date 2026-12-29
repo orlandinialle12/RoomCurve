@@ -680,7 +680,11 @@ let rgSig=new Map();function righeSig(fs,n,P){const k=[fs,n,P||0].join();if(!rgS
 // i suoni di una misura, pronti prima di partire: il calcolo non deve rubare tempo alla partenza
 const rgBufs=(AC,rg,tail)=>Array.from({length:rg.n},(_,i)=>{const y=RCRighe.render(rg,i,tail),b=AC.createBuffer(1,y.length,rg.fs);b.getChannelData(0).set(y);return b});
 const rgS=x=>x.snr-10;   // stessa soglia di sempre per «il microfono non sente»
-const rgBad=r=>new Error(r.bad==='orologio'?'il tempo tra microfono e scheda non è stabile: rimisura il punto':'la registrazione si è interrotta: rimisura il punto');
+const rgBad=r=>{RCDiaMis.registra({motivo:r.bad,salto:r.n,ppm:r.ppm});return new Error(r.bad==='orologio'?'il tempo tra microfono e scheda non è stabile: rimisura il punto':'la registrazione si è interrotta: rimisura il punto')};
+// registro della misura (diamis.js): scheda, buffer, frequenze, buchi e motivo di un punto scartato
+const diaApri=cosa=>{const m=mics[0],c=C();RCDiaMis.apri({cosa,segnale:swOn()?'sweep':'rumore rosa',livello:A.E.testDb,impianto:A.D.dsp.layout,motoreTipo:macOn()?'mac':A.camMode()?'camilla':A.viaVirt()?'windows':'diretto'},macOn()?null:A.AC,A.E,A.D,{nome:c.mics[0]&&c.mics[0].label,traccia:m&&m.stream&&m.stream.getAudioTracks?m.stream.getAudioTracks()[0]:null})};
+// chiude il registro. Se il punto è stato scartato aggiunge al messaggio da dove viene il problema
+const diaChiudi=(esito,motivo)=>{const x=RCDiaMis.chiudi({esito,...(motivo?{motivo:String(motivo).slice(0,200)}:{})});if(!x)return'';A.ev(esito==='salvato'?'info':'warn',RCDiaMis.riga(x));return esito==='scartato'?RCDiaMis.frase(x):''};
 // due segnali: rumore rosa a righe alterne di Mauro Ottonello (di serie) oppure sweep. Con lo sweep le casse suonano una dopo l'altra e alla fine, per qualche
 // secondo, tutte insieme: le differenze d'arrivo vengono da lì, quindi con lo stesso metodo e la stessa precisione del rumore rosa (RCRighe.times)
 const swOn=()=>C().segnale==='sweep';
@@ -751,6 +755,7 @@ async function finishPointCapture(list,label,start,end){
  if(cancel)return [];
  return result.map(({first,count,chunks,gap,id},mic)=>{
   const info={id,label,mic,first,count,start,end,gap,lead:first==null?null:start-first,tail:first==null?null:first+count-end};
+  RCDiaMis.registra({gap:gap||undefined,campioni:count});
   const reason=gap?'frame gap / transport':first==null?'no input':first>start?'late start':first+count<end?'short tail':'';
   A.ev(reason?'err':'info','mic capture '+JSON.stringify({...info,reason}));
   if(reason)throw Error(label+' microphone '+reason+'. Point not saved.');
@@ -773,7 +778,7 @@ async function measure(pi){let auto=-1;
  // i punti di una stessa calibrazione devono avere tutti la stessa correzione della cassa
  const spk=A.spkKey(),spkOld=RCSpeakerFir.measKey(M),spkNew=spkOld!==null&&spkOld!==spk;
  try{
-  if(macOn())RCMac.fresh();await openMics();await clockHold();const AC=ctxM(),fs=AC.sampleRate,chs=chans();
+  if(macOn())RCMac.fresh();await openMics();await clockHold();const AC=ctxM(),fs=AC.sampleRate,chs=chans();diaApri('punto '+(pi+1));
   // rumore rosa a righe alterne, tutte le casse insieme (righe.js, metodo di Mauro Ottonello). Suonando insieme, uno scivolamento o un salto del tempo
   // tra scheda e microfono sposta tutte le casse allo stesso modo: la differenza tra loro resta quella vera. Con lo sweep (SW) serve a prendere i tempi
   const SW=swOn(),rg=SW?chs.length>1?RCRighe.timeSig(fs,chs.length):null:righeSig(fs,chs.length),rb=rg?rgBufs(AC,rg):null,sweep=SW?CAL.makeSweep(fs,SWEEP_T):null,sb=SW?AC.createBuffer(1,sweep.length,fs):null;if(SW)sb.getChannelData(0).set(sweep);
@@ -784,7 +789,7 @@ async function measure(pi){let auto=-1;
   while(AC.currentTime<end){if(cancel)break;progress=clamp((AC.currentTime-t0)/(end-t0),0,1);msg=chs.length>1&&(!SW||AC.currentTime>=tB)?`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: tutte le casse suonano insieme…`:`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[chs[SW?clamp(Math.floor((AC.currentTime-t0)/(SWEEP_T+GAP)),0,chs.length-1):0]]}…`;paintMeas();await sleep(150)}
   if(cancel){msg='Misura annullata';return}
   const outs=await finishPointCapture(recs,'P'+(pi+1),t0*fs,tRef*fs);
-  activeCapture=null;progress=0;
+  activeCapture=null;progress=0;if(outs[0])RCDiaMis.registra({vuotoMs:Math.round(RCDiaMis.vuoto(outs[0].data,t0*fs-outs[0].first,tRef*fs-outs[0].first)*10000/fs)/10});
   if(cancel){msg='Misura annullata';return}
   msg='Calcolo…';paintMeas();await sleep(30);
   // le modifiche restano da parte finché non sono passate anche le registrazioni dei sub in più
@@ -859,10 +864,11 @@ async function measure(pi){let auto=-1;
   msg=(warn.length?'Misurato, ma attenzione: '+warn.join(' · '):`✓ Punto fatto.`+(fastDone?' Hai misurato i 3 punti: vai ad Ascolta.':next>=0?` Sposta il microfono al punto ${next+1}.`:' Tutti i punti sono misurati: vai ad Ascolta.'))+(notes.length?' '+TR('Nota:')+' '+notes.join(' · ')+'.':'');
   if(!again&&!warn.length&&!fail.length&&next>=0&&!fastDone&&autoS())auto=next;
   A.ev('info','Calibrazione: '+msg);window.RCLavoro.nota(`Punto ${pi+1} misurato`,warn);ptToast=warn.length?'Misurato con avvisi: guarda sotto il grafico':'Punto misurato';selPt=null;A.save();
- }catch(e){msg=capSay(e)||errMsg(e);A.ev('err','Calibrazione: '+e.message)}
+ }catch(e){msg=capSay(e)||errMsg(e);A.ev('err','Calibrazione: '+e.message);const da=diaChiudi('scartato',e.message);if(da)msg=TR(msg)+(/[.!?]$/.test(msg)?' ':'. ')+TR(da)}
  finally{
   for(const src of scheduled){try{src.stop();src.disconnect()}catch{}}
   if(activeCapture)await Promise.all(activeCapture.map(r=>r.stop()));
+  if(RCDiaMis.aperta)diaChiudi(saved?'salvato':cancel?'annullato':'scartato',saved||cancel?'':msg);
   if(!saved)M=previous;
   A.E.measSub=0;busy=false;A.measureEnd();render();
   // l'esito è già scritto nella pagina Misura: il messaggio in basso, che copriva i pulsanti, serve solo a chi è su un'altra pagina

@@ -27,7 +27,7 @@ public static class Program
         Console.InputEncoding = System.Text.Encoding.UTF8;
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (args.Length > 0 && args[0] == "--test-bitstream") return Bitstream.SelfTest(args.Length > 1 ? args[1] : Bitstream.FindFfmpeg(), Console.WriteLine) ? 0 : 1;   // uscita codificata AC3 / E-AC-3, senza scheda audio
-        if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) & Engine.BypassSelfTest(Console.WriteLine) & ArtProc.SelfTest(Console.WriteLine) & SincResampler.SelfTest(Console.WriteLine) & LinkedLimiter.SelfTest(Console.WriteLine) & Graph.SpkSelfTest(Console.WriteLine) & Graph.NightSelfTest(Console.WriteLine) & StanzaFx.SelfTest(Console.WriteLine) & Engine.OutMapSelfTest(Console.WriteLine) & ClockReg.SelfTest(Console.WriteLine) & LipDelay.SelfTest(Console.WriteLine) & Engine.LipSelfTest(Console.WriteLine) ? 0 : 1;
+        if (args.Contains("--test-upmix")) return Upmixer.SelfTest(Console.WriteLine) & Engine.BypassSelfTest(Console.WriteLine) & ArtProc.SelfTest(Console.WriteLine) & SincResampler.SelfTest(Console.WriteLine) & LinkedLimiter.SelfTest(Console.WriteLine) & Graph.SpkSelfTest(Console.WriteLine) & Graph.NightSelfTest(Console.WriteLine) & StanzaFx.SelfTest(Console.WriteLine) & Engine.OutMapSelfTest(Console.WriteLine) & ClockReg.SelfTest(Console.WriteLine) & LipDelay.SelfTest(Console.WriteLine) & Engine.LipSelfTest(Console.WriteLine) & Engine.MisuraSelfTest(Console.WriteLine) ? 0 : 1;
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.High; } catch { }
         Tempi.Processo();
         var eng = new Engine(Emit);

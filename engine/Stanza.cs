@@ -9,6 +9,8 @@ public sealed class StanzaConfig
     public double Voice { get; set; }         // 0..1
     public string PhaseL { get; set; }        // FIR passa-tutto (Float32 in base64) per L e R: li calcola stanza.js
     public string PhaseR { get; set; }
+    public double DelayL { get; set; }        // centratura e tempi in ms, solo con la correzione spenta: con la correzione accesa stanno già nei ritardi delle casse
+    public double DelayR { get; set; }
     public int PhaseLatency { get; set; }     // ritardo dei due FIR, in campioni: gli altri canali aspettano lo stesso
 }
 
@@ -39,7 +41,7 @@ public sealed class StanzaFx
     StanzaBiquad detector, side, presenceM, mudM, presenceC, mudC;
     readonly StanzaBiquad[] shelf = new StanzaBiquad[8];
     double fast, slow, gain; int count;
-    readonly PartConvolver phL, phR; readonly DelayLine[] wait;
+    readonly PartConvolver phL, phR; readonly DelayLine[] wait; readonly DelayLine dl, dr;
 
     public StanzaFx(StanzaConfig c, double fs, int block)
     {
@@ -51,6 +53,8 @@ public sealed class StanzaFx
         for (int k = 0; k < shelf.Length; k++) shelf[k].Shelf(fs, 120, 0, false);
         side.Shelf(fs, 300, width > 1 ? 20 * Math.Log10(width) : 0, true);
         presenceM.Peak(fs, 2800, 0.8, 7 * voice); mudM.Peak(fs, 300, 0.9, -4 * voice); presenceC = presenceM; mudC = mudM;
+        if (c.DelayL > 0) { dl = new DelayLine(); dl.SetDelay((int)Math.Round(c.DelayL * fs / 1000)); }
+        if (c.DelayR > 0) { dr = new DelayLine(); dr.SetDelay((int)Math.Round(c.DelayR * fs / 1000)); }
         var l = Fir(c.PhaseL); var r = Fir(c.PhaseR);
         if (l != null && r != null && c.PhaseLatency > 0)
         {
@@ -72,9 +76,10 @@ public sealed class StanzaFx
     {
         const int fs = 48000, B = 256, N = fs * 2; bool ok = true;
         void T(bool c, string n) { say((c ? "ok  " : "NO  ") + "regolazioni StanzaEQ: " + n); ok &= c; }
+        bool bypass = false;
         double[][] Run(StanzaConfig fx, Func<int, int, double> sig)
         {
-            var cfg = new GraphConfig { Layout = 6, Upmix = "off", BmOn = false, Fx = fx, Ch = new ChannelConfig[Graph.CH] };
+            var cfg = new GraphConfig { Layout = 6, Upmix = "off", BmOn = false, Bypass = bypass, Fx = fx, Ch = new ChannelConfig[Graph.CH] };
             for (int k = 0; k < Graph.CH; k++) cfg.Ch[k] = new ChannelConfig();
             var g = new Graph(cfg, fs, B);
             var inp = Enumerable.Range(0, Graph.IN).Select(_ => new double[B]).ToArray(); var outp = Enumerable.Range(0, Graph.CH).Select(_ => new double[B]).ToArray();
@@ -113,7 +118,21 @@ public sealed class StanzaFx
         var h = new float[2048]; h[1024] = 1; var b64 = Convert.ToBase64String(System.Runtime.InteropServices.MemoryMarshal.AsBytes(h.AsSpan()).ToArray());
         var p = Run(new StanzaConfig { PhaseL = b64, PhaseR = b64, PhaseLatency = 1024 }, (k, i) => k < 3 && i == fs ? 0.5 : 0);
         int At(double[] x) { int m = 0; for (int i = 1; i < N; i++) if (Math.Abs(x[i]) > Math.Abs(x[m])) m = i; return m; }
-        T(At(p[0]) == fs + 1024 && At(p[1]) == At(p[0]) && At(p[2]) == At(p[0]), "fase: sinistra, destra e centrale restano allineati");
+        T(At(p[0]) == fs + 1024 + B && At(p[1]) == At(p[0]) && At(p[2]) == At(p[0]), "fase: sinistra, destra e centrale restano allineati");
+        // 29-12-2026 (Mauro Ottonello: «i cursori non lavorano»): l'effetto deve sentirsi, non essere pareggiato da un volume più basso; e vale anche senza correzione
+        foreach (bool spenta in new[] { false, true })
+        {
+            string q = spenta ? "correzione spenta" : "correzione accesa"; bypass = spenta;
+            var b0 = Run(null, (k, i) => k < 2 ? Tone(2800, i) : 0); var b1 = Run(new StanzaConfig { Voice = 1 }, (k, i) => k < 2 ? Tone(2800, i) : 0);
+            T(Db(Amp(b1[0], 2800)) - Db(Amp(b0[0], 2800)) > 6, q + ": la voce sale davvero");
+            var w0 = Run(new StanzaConfig { Width = 0 }, (k, i) => k == 0 ? Tone(1000, i) : k == 1 ? -Tone(1000, i) : 0); T(Amp(w0[0], 1000) < 1e-9, q + ": spazialità 0 % = tutto al centro");
+            var k1 = Run(new StanzaConfig { Bass = 1 }, kick); T(Contrast(k1[0]) - Contrast(Run(null, kick)[0]) > 3, q + ": colpi di basso più decisi");
+            // programma già al massimo: l'uscita non passa mai il fondo scala e il suono non si schiaccia, scende e resta fermo
+            var f0 = Run(new StanzaConfig { Voice = 1, Width = 2, Bass = 1 }, (k, i) => k < 2 ? 0.98 * Math.Sin(2 * Math.PI * (k == 0 ? 2800 : 60) * i / fs) : 0);
+            double pk = 0; for (int i = 0; i < N; i++) pk = Math.Max(pk, Math.Max(Math.Abs(f0[0][i]), Math.Abs(f0[1][i]))); T(pk <= 1.0 && pk > 0.7, $"{q}: suono al massimo, picco {Db(pk):0.0} dB, mai oltre 0");
+        }
+        bypass = false;
+        var rit = Run(new StanzaConfig { DelayR = 1 }, (k, i) => k < 3 && i == fs ? 0.5 : 0); T(At(rit[1]) - At(rit[0]) == 48 && At(rit[2]) == At(rit[0]), "tempi: un canale aspetta 1 ms, gli altri no");
         return ok;
     }
 
@@ -153,5 +172,33 @@ public sealed class StanzaFx
             phL.Process(l, n); phR.Process(r, n);
             for (int k = 2; k < used; k++) wait[k].Process(x[k], n);
         }
+        dl?.Process(l, n); dr?.Process(r, n);
+    }
+}
+
+// Protezione per gli effetti qui sopra. Come in StanzaEQ, prima si applica l'effetto intero e si abbassa solo se il suono sta davvero per superare il massimo.
+// Non è un compressore: scende una volta, tutte le casse insieme, resta fermo 8 secondi e risale piano (mezzo dB al secondo), così la musica non si schiaccia
+// e non «pompa». Guarda un blocco in anticipo (5 ms), quindi il primo picco non passa.
+public sealed class Tetto
+{
+    readonly double[][] prima; readonly int B; readonly double fs; double g = 1, reqPrima = 1, fermo; bool appena = true;
+    public double Guadagno => g;
+    public Tetto(int ch, int block, double fs) { B = block; this.fs = fs; prima = Enumerable.Range(0, ch).Select(_ => new double[block]).ToArray(); }
+    // cambiando una levetta si riparte da dove si era: se adesso serve meno, si risale in fretta
+    public void Da(Tetto t) { if (t != null) { g = t.g; appena = true; } }
+    public void Process(double[][] x, int n)
+    {
+        double pk = 0; for (int k = 0; k < prima.Length; k++) { var v = x[k]; for (int i = 0; i < n; i++) { double a = Math.Abs(v[i]); if (a > pk) pk = a; } }
+        double req = pk > 0.999 ? 0.999 / pk : 1, dt = n / fs, su = g;
+        if (req < g) { fermo = 8; appena = false; }
+        else if (fermo > 0) fermo -= dt;
+        else su = Math.Min(1, g * Math.Pow(10, (appena ? 12 : 0.5) * dt / 20));
+        double g0 = Math.Min(g, reqPrima), g1 = Math.Min(Math.Min(su, req), reqPrima);
+        for (int k = 0; k < prima.Length; k++)
+        {
+            var v = x[k]; var p = prima[k];
+            for (int i = 0; i < n; i++) { double y = p[i] * (g0 + (g1 - g0) * (i + 1) / n); p[i] = v[i]; v[i] = y; }
+        }
+        g = g1; reqPrima = req;
     }
 }

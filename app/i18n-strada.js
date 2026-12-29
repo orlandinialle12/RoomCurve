@@ -738,7 +738,12 @@ const T=[
 ["Verifica in corso", "Check in progress", "Prüfung läuft"],
 ["Alla fine tornano banco, correzione, volume e muto di prima.", "At the end the previous bank, correction, volume and mute come back.", "Am Ende kommen Platz, Korrektur, Lautstärke und Stummschaltung von vorher zurück."],
 ["C'è altro audio acceso: mettilo in pausa durante la misura", "Other audio is playing: pause it while measuring", "Es läuft anderer Ton: Pausiere ihn während der Messung"],
-["Correzione spenta", "Correction off", "Korrektur aus"]
+["Correzione spenta", "Correction off", "Korrektur aus"],
+["Il suono si è interrotto davvero: il motore audio è rimasto senza audio da mandare alla scheda.", "The sound really did break up: the audio engine ran out of audio to send to the card.", "Der Ton ist wirklich ausgesetzt: Der Audio-Engine fehlte Audio für die Karte."],
+["Il suono si è interrotto davvero, prima del motore: è arrivato già bucato alla scheda virtuale.", "The sound really did break up, before the engine: it already had gaps when it reached the virtual card.", "Der Ton ist wirklich ausgesetzt, und zwar vor der Engine: Er kam schon lückenhaft bei der virtuellen Karte an."],
+["Probabile interruzione vera: la scheda d'uscita ha saltato un pezzo di audio.", "Probably a real dropout: the output card skipped a piece of audio.", "Wahrscheinlich ein echter Aussetzer: Die Ausgabekarte hat ein Stück Audio übersprungen."],
+["Dal motore il suono è uscito intero: i campioni mancano nella registrazione del microfono.", "The sound left the engine whole: the samples are missing from the microphone recording.", "Der Ton hat die Engine vollständig verlassen: Die Samples fehlen in der Mikrofonaufnahme."],
+["Con questo collegamento RoomCurve non può vedere se il suono è uscito intero.", "With this connection RoomCurve cannot see whether the sound came out whole.", "Bei dieser Verbindung kann RoomCurve nicht erkennen, ob der Ton vollständig ausgegeben wurde."]
 ];
 const E=window.RC_I18N_EN_EXTRA=window.RC_I18N_EN_EXTRA||{},G=window.RC_I18N_DE=window.RC_I18N_DE||{};
 for(const [i,e,d] of T){E[i]=e;G[i]=d}

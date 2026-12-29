@@ -96,6 +96,7 @@ jobs:
           node test/ui-aiuto.js
           node test/levels-preview.js
           node test/point-capture.js
+          node test/diamis.js
   docker:
     runs-on: ubuntu-latest
     steps:

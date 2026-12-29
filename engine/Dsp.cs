@@ -491,8 +491,8 @@ public sealed class Graph
     readonly double[][] workU = new double[CH][];
     readonly Upmixer upx;
     readonly ArtProc art; readonly double[][] artIn = new double[8][]; readonly Chain[] artPre = new Chain[8];
-    readonly StanzaFx fx;
-    public void CopyStateFrom(Graph g) { curMaster = g.curMaster; upMix = g.upMix; }
+    readonly StanzaFx fx; readonly Tetto tetto;
+    public void CopyStateFrom(Graph g) { curMaster = g.curMaster; upMix = g.upMix; tetto?.Da(g.tetto); }
 
     public Graph(GraphConfig c, double fs, int block)
     {
@@ -523,7 +523,7 @@ public sealed class Graph
             }
             if (!string.IsNullOrEmpty(ch.Spk)) spk[k] = SpkConv(ch.Spk, k);
         }
-        if (c.Fx != null) fx = new StanzaFx(c.Fx, fs, B);
+        if (c.Fx != null && !c.Measuring) { fx = new StanzaFx(c.Fx, fs, B); tetto = new Tetto(CH, B, fs); }
         bmLfe = Chain.From(c.BmLfe); bass = new double[B]; subOut = new double[B];
         if (c.NightOwn) nightKs = NightEach;
         if (c.Night) night = nightKs.Select(_ => new Dynamics(-32, 12, 4, 0.01, 0.35, fs)).ToArray();
@@ -563,11 +563,15 @@ public sealed class Graph
         int n = B, used = cfg.Layout >= 8 ? 8 : 6;
         if (cfg.Bypass)
         {
-            for (int k = 0; k < CH; k++) for (int i = 0; i < n; i++) output[k][i] = k < used ? input[k][i] * Master : 0;
+            var da = input;
+            // correzione spenta con una levetta di Suono mossa: gli effetti sul programma ci sono lo stesso, così Prima e Dopo differiscono solo per la correzione
+            if (fx != null) { for (int k = 0; k < IN; k++) Array.Copy(input[k], work[k], n); fx.Process(work, used, n); da = work; }
+            for (int k = 0; k < CH; k++) for (int i = 0; i < n; i++) output[k][i] = k < used ? da[k][i] * Master : 0;
             if (used == 6) for (int i = 0; i < n; i++) { output[4][i] += input[6][i] * 0.7071 * Master; output[5][i] += input[7][i] * 0.7071 * Master; }
             // misura di un sub in più: il segnale del canale LFE va solo a quel sub
             if (cfg.BypassSub >= IN && cfg.BypassSub < CH) { Array.Copy(output[3], output[cfg.BypassSub], n); Array.Clear(output[3], 0, n); }
             for (int k = 0; k < used; k++) spk[k]?.Process(output[k], n);   // la correzione della cassa resta: la stanza si misura con lei
+            tetto?.Process(output, n);
             return;
         }
         // 1) matrice (con passaggio graduale, ~40 ms, quando l'upmix si accende o si spegne)
@@ -643,6 +647,7 @@ public sealed class Graph
         }
         if (night != null) for (int j = 0; j < night.Length; j++) night[j].Process(output, nightKs[j], n);
         limAll?.Process(output, n, CH);
+        tetto?.Process(output, n);
         curMaster = m1;
     }
 

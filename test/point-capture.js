@@ -8,7 +8,7 @@ async function run(mode,frames=600){
  const port={start(){},addEventListener(_,f){cb=f},removeEventListener(){cb=null},postMessage(data){worker.port.onmessage({data});if(data.cmd==='end')setImmediate(drain)}};
  function drain(){for(let data of queue.splice(0)){if(mode==='transport'&&data.d&&!dropped){dropped=true;continue}if(mode==='timeout'&&data.end)continue;cb?.({data})}}
  class AudioWorkletProcessor{constructor(){this.port={postMessage(data,tr){queue.push(structuredClone(data,{transfer:tr||[]}))}}}}
- let ctx=vm.createContext({AudioWorkletProcessor,registerProcessor:(_,p)=>R=p,sampleRate:48000,currentFrame:10909440,mics:[{node:{port}}],cancel:false,macOn:()=>false,A:{ev:(_,s)=>events.push(s)},setTimeout:(f,n)=>setTimeout(f,mode==='timeout'?50:n),clearTimeout});
+ let ctx=vm.createContext({AudioWorkletProcessor,registerProcessor:(_,p)=>R=p,sampleRate:48000,currentFrame:10909440,mics:[{node:{port}}],cancel:false,macOn:()=>false,RCDiaMis:{registra(){}},A:{ev:(_,s)=>events.push(s)},setTimeout:(f,n)=>setTimeout(f,mode==='timeout'?50:n),clearTimeout});
  vm.runInContext('class R extends AudioWorkletProcessor'+proc+'\n'+read,ctx);
  const worker=new R(), rec=ctx.beginPointCapture(),data=new Float32Array(frames*128);
  if(mode==='stereo')port.postMessage({ch:1});

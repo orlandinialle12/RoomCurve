@@ -688,8 +688,8 @@ public sealed class Engine : IDisposable
     sealed class Conta
     {
         static readonly double Tk = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        public int piene; int vuote, buchi, tardi; long mancanti, zeri, buchiN; int min, partenza; bool via, attesa; long ultima; double maxGiro, maxLav, lav, tot, per;
-        public void Azzera() { piene = vuote = buchi = tardi = 0; mancanti = zeri = buchiN = 0; min = int.MaxValue; partenza = 0; via = attesa = false; ultima = 0; maxGiro = maxLav = lav = tot = per = 0; }
+        public int piene; int vuote, buchi, tardi; long mancanti, zeri, buchiN; int min, partenza; bool via, attesa; long ultima; double maxGiro, maxLav, lav, tot, per; double dato, fin, finMin, primaMin, persiMs; long inizio;
+        public void Azzera() { piene = vuote = buchi = tardi = 0; mancanti = zeri = buchiN = 0; min = int.MaxValue; partenza = 0; via = attesa = false; ultima = 0; maxGiro = maxLav = lav = tot = per = 0; dato = fin = persiMs = 0; finMin = primaMin = double.MaxValue; inizio = 0; }
         public void Pronto(int a) { if (partenza == 0) partenza = a; via = true; attesa = false; }
         public void Livello(int a) { if (a < min) min = a; }
         public void Vuota(bool suono) { min = 0; if (suono) { vuote++; attesa = true; } }
@@ -704,13 +704,17 @@ public sealed class Engine : IDisposable
         public void Scheda(long t0, int frames, double fs)
         {
             long t = System.Diagnostics.Stopwatch.GetTimestamp(); double p = frames * 1000.0 / Math.Max(1, fs), l = (t - t0) * Tk; per = p; lav += l; tot += p; if (l > maxLav) maxLav = l;
-            if (ultima != 0) { double g = (t0 - ultima) * Tk; if (g > maxGiro) maxGiro = g; if (g > p * 2 + 3) tardi++; } ultima = t0;
+            if (ultima != 0) { double g = (t0 - ultima) * Tk; if (g > maxGiro) maxGiro = g; } ultima = t0;
+            // la scheda consuma l'audio al suo passo: se salta un pezzo, da lì in poi il tempo trascorso resta avanti rispetto all'audio chiesto. Molti driver chiedono
+            // a raffiche, quindi si guarda il valore più basso di ogni mezzo secondo e non la singola richiesta: così una raffica non sembra un buco
+            if (inizio == 0) inizio = t0; double r = (t0 - inizio) * Tk - dato; dato += p; if (r < finMin) finMin = r; fin += p;
+            if (fin >= 500) { if (primaMin != double.MaxValue && finMin - primaMin > Math.Max(1.5, p * 0.4)) { tardi++; persiMs += finMin - primaMin; } primaMin = finMin; finMin = double.MaxValue; fin = 0; }
         }
         public object Dati(Engine e)
         {
             var c = e.cap?.Conti() ?? default; double r = 1000.0 / Math.Max(1, e.inRate); static double R(double v) => Math.Round(v, 1);
             return new { vuote, mancantiMs = R(mancanti * 1000.0 / Math.Max(1, e.outRate)), piene, riservaMs = R(partenza * r), minimoMs = R(min == int.MaxValue ? 0 : min * r), buchiSorgente = buchi, buchiMs = R(buchiN * r),
-                pausaMs = R(c.pausa), paccoMs = R(c.pacco), saltiCattura = c.salti, persiCattura = c.persi, evento = e.cap?.Evento ?? false, bloccoMs = R(per), giroMs = R(maxGiro), tardi, lavoroMs = Math.Round(maxLav, 2), carico = R(tot > 0 ? 100 * lav / tot : 0) };
+                pausaMs = R(c.pausa), paccoMs = R(c.pacco), saltiCattura = c.salti, persiCattura = c.persi, evento = e.cap?.Evento ?? false, bloccoMs = R(per), giroMs = R(maxGiro), tardi, persiScheda = R(persiMs), lavoroMs = Math.Round(maxLav, 2), carico = R(tot > 0 ? 100 * lav / tot : 0) };
         }
     }
     public object Meters()
@@ -755,6 +759,33 @@ public sealed class Engine : IDisposable
         var a = Run(0, false, false); var d = Run(120, false, false); int lag = Start(d) - Start(a); Check(Math.Abs(lag - 5760) <= 2, $"motore: 120 ms di ritardo audio = {lag} campioni (attesi 5760)");
         var c1 = Run(120, true, false); double min = 1; for (int i = 250 * 480; i < 262 * 480; i += 240) { double p = 0; for (int j = 0; j < 240; j++) p = Math.Max(p, Math.Abs(c1[i + j])); min = Math.Min(min, p); } Check(min > 0.39, $"motore: cambiando configurazione l'audio non si interrompe (picco minimo {min:0.00})");
         var m = Run(120, false, true); double res = 0; for (int i = 303 * 480; i < m.Length; i++) res = Math.Max(res, Math.Abs(m[i])); Check(res < 1e-6, "motore: il muto è immediato anche con il ritardo audio");
+        return ok;
+    }
+
+    // autoverifica: una misura intera non resta mai senza audio, neanche se Windows consegna i pacchetti ogni 62 ms (timer grosso), se si ferma 80 ms o con
+    // orologi diversi; e quando un buco c'è davvero i contatori dicono se viene dal motore o dalla sorgente
+    public static bool MisuraSelfTest(Action<string> say)
+    {
+        bool ok = true; void Check(bool c, string m) { say((c ? "ok  " : "NO  ") + m); if (!c) ok = false; }
+        (int buchi, System.Text.Json.JsonElement d) Run(int fs, double ogni, int blocco, double ppm, int seme, double fermo = 0, double zeriMs = 0)
+        {
+            var e = new Engine(_ => { }) { inCh = 2, inRate = fs, outRate = fs, inMap = new[] { 0, 1 }, outMap = new[] { 0, 1 }, outBase = new[] { 0, 1 }, outCh = 2, target = Math.Max(2048, (int)(fs * 0.060)), rs = new SincResampler(1) };
+            GraphConfig Cfg(bool m) { var c = new GraphConfig { Layout = 2, Upmix = "off", BmOn = false, Bypass = true, Measuring = m, Ch = new ChannelConfig[Graph.CH] }; for (int k = 0; k < Graph.CH; k++) c.Ch[k] = new ChannelConfig(); return c; }
+            e.SetConfig(Cfg(false)); e.Running = true; var r = new Random(seme); double fase = r.NextDouble() * 0.01, giro = r.NextDouble() * 0.06, fi = fs * (1 + ppm * 1e-6); long dati = 0; int pk = fs / 100, buchi = 0; bool mis = false, giu = false, fermato = false; var dst = new float[blocco * 2];
+            for (long n = 0; ; n++)
+            {
+                double t = n * (double)blocco / fs; if (t > 9) break;
+                while (giro <= t) { long tot = (long)((giro + fase) * fi / pk) * pk; int f = (int)(tot - dati); if (f > 0) { var b = new byte[f * 8]; var x = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(b.AsSpan()); for (int i = 0; i < f; i++) x[2 * i] = x[2 * i + 1] = zeriMs > 0 && dati + i > 5L * fs && dati + i < 5L * fs + zeriMs * fs / 1000 ? 0 : 0.1f; dati = tot; e.OnData(null, new WaveInEventArgs(b, b.Length)); } giro += ogni / 1000; if (fermo > 0 && !fermato && giro > 4) { fermato = true; giro += fermo / 1000; } }
+                if (!mis && t >= 1) { mis = true; e.SetConfig(Cfg(true)); }
+                e.Render(dst, blocco, 2); if (t > 2) for (int i = 0; i < blocco; i++) { bool z = Math.Abs(dst[2 * i] - 0.1f) > 0.02f; if (z && !giu) buchi++; giu = z; }
+            }
+            var o = System.Text.Json.JsonSerializer.SerializeToElement(e.Meters()).GetProperty("mis"); e.Running = false; return (buchi, o);
+        }
+        foreach (var (fs, bl) in new[] { (48000, 256), (48000, 480), (48000, 2048), (44100, 441), (96000, 512) })
+        { int tot = 0; foreach (double og in new[] { 10.0, 15.6, 50, 62.5 }) for (int s = 0; s < 3; s++) { var x = Run(fs, og, bl, s == 1 ? 150 : s == 2 ? -150 : 0, s + 1); tot += x.buchi + x.d.GetProperty("vuote").GetInt32(); } Check(tot == 0, $"misura a {fs} Hz, blocchi da {bl}: pacchetti ogni 10, 16, 50 e 62 ms, nessun buco"); }
+        var h = Run(48000, 10, 256, 0, 3, 80); Check(h.buchi == 0, "misura: il computer si ferma 80 ms, il suono non si interrompe");
+        var v = Run(48000, 10, 256, 0, 3, 400); Check(v.buchi > 0 && v.d.GetProperty("vuote").GetInt32() == 1 && v.d.GetProperty("mancantiMs").GetDouble() > 50, $"fermo 400 ms: il motore dice che è rimasto senza audio ({v.d.GetProperty("mancantiMs")} ms)");
+        var q = Run(48000, 10, 256, 0, 3, 0, 20); Check(q.d.GetProperty("buchiSorgente").GetInt32() == 1 && q.d.GetProperty("vuote").GetInt32() == 0, "suono già bucato: i contatori danno la colpa alla sorgente, non al motore");
         return ok;
     }
 
