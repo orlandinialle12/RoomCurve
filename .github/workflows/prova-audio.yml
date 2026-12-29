@@ -31,9 +31,9 @@ jobs:
           npm install --no-audit --no-fund | Out-Null; npm install --no-save --no-audit --no-fund playwright@1 | Out-Null
           node node_modules\electron\install.js; npx electron --version; Get-ChildItem node_modules\electron | Select-Object -ExpandProperty Name
           $el = (Resolve-Path node_modules\electron\dist\electron.exe).Path
-          foreach ($v in 'v3.21.0','v3.23.1') { New-Item -ItemType Directory -Force "..\w\$v\engine\bin\publish" | Out-Null; Copy-Item "m\$v\*" "..\w\$v\engine\bin\publish" -Recurse -Force }
+          foreach ($v in 'v3.21.0','v3.23.1') { New-Item -ItemType Directory -Force "..\w\$v\engine\bin\publish" | Out-Null; Copy-Item "m\$v\*" "..\w\$v\engine\bin\publish" -Recurse -Force; New-Item -ItemType Junction "..\w\$v\node_modules" -Target (Resolve-Path node_modules).Path | Out-Null }
           New-Item -ItemType Directory -Force engine\bin\publish | Out-Null; Copy-Item m\nuovo\* engine\bin\publish -Recurse -Force
           foreach ($c in 0,3) { "===== programmi pesanti: $c"; $f = @(); for ($i=0; $i -lt $c; $i++) { $f += Start-Process prova-audio\out\prova.exe -ArgumentList 'fatica' -PassThru -NoNewWindow }
-            foreach ($v in 'v3.21.0','v3.23.1') { node prova-audio\vera.js "$v-$c" $el (Resolve-Path "..\w\$v").Path 'exclusive,shared' 6 }
-            node prova-audio\vera.js "nuovo-$c" $el (Get-Location).Path 'exclusive,shared,asio' 6
+            foreach ($v in 'v3.21.0','v3.23.1') { node prova-audio\vera.js "$v-$c" $el (Resolve-Path "..\w\$v").Path 'exclusive,shared' 15 }
+            node prova-audio\vera.js "nuovo-$c" $el (Get-Location).Path 'exclusive,shared,asio' 15
             $f | Stop-Process -Force -ErrorAction SilentlyContinue }
