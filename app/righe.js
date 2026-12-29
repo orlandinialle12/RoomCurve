@@ -86,7 +86,24 @@
     return ma > mi ? ma - mi : 0;
   }
   // per misurare una risposta: come analyze, ma una registrazione con un salto si rifiuta. times usa analyze: lì un salto sposta tutte le casse insieme e non dà fastidio
-  function measure(rec, sf, S, r = analyze(rec, sf, S)) { if (!r.ch) return r; const n = salto(rec, sf, S); return n > SALTO * volte(S.fs) ? { bad: 'salto', n, ppm: r.ppm } : r; }
+  function measure(rec, sf, S, r = analyze(rec, sf, S)) {
+    const no = (x, q) => { if (!x.ch) return x; const n = salto(q, sf, S); return n > SALTO * volte(S.fs) ? { bad: 'salto', n, ppm: x.ppm } : x; }, a = no(r, rec); if (a.ch) return a;
+    const p = ripara(rec, null, sf, S); if (!p) return a; const b = no(analyze(p.data, sf, S), p.data); return b.ch ? { ...b, riparati: p.tolti } : a;
+  }
+  /* Microfono e scheda virtuale hanno due orologi. Quando quello del microfono è un filo più lento, Chromium ogni tanto non ha ancora il pezzo dopo e mette al suo
+     posto 10 ms di zeri: non perde niente, il suono riprende da dove era (provato con un microfono finto più lento, 29-12-2026). Un microfono vero, mentre suona il
+     rumore, non dà mai zeri esatti: quei pezzi si tolgono e la registrazione torna intera. Chi chiama tiene il risultato solo se poi il controllo dei tempi è pulito,
+     quindi un pezzo perso davvero resta rifiutato. null = niente da togliere */
+  const VUOTO = 64;
+  function ripara(rec, all, sf, S) {
+    const a = Math.max(0, Math.round(sf + 0.05 * S.fs)), b = Math.min(rec.length, Math.round(sf + (SETTLE + USE) * S.P)), ch = all && all.length ? all : [rec], buchi = []; let tolti = 0;
+    for (let i = a; i < b; i++) { let j = i; while (j < b && ch.every(c => c[j] === 0)) j++; if (j - i >= VUOTO) { buchi.push([i, j]); tolti += j - i; } if (j > i) i = j; }
+    if (!buchi.length || tolti > 0.2 * (b - a)) return null;
+    const via = x => { const y = new Float32Array(x.length); let o = 0, d = 0; for (const [p, q] of buchi) { y.set(x.subarray(d, p), o); o += p - d; d = q; } y.set(x.subarray(d), o); return y; };   // la lunghezza resta: in fondo rimangono zeri
+    return { data: via(rec), all: all ? all.map(via) : null, tolti, buchi: buchi.length };
+  }
+  // come ripara, ma solo se dopo il tempo è davvero regolare
+  function riparaSicuro(rec, all, sf, S) { const p = ripara(rec, all, sf, S); return p && salto(rec, sf, S) > SALTO * volte(S.fs) && salto(p.data, sf, S) <= SALTO * volte(S.fs) ? p : null; }
   /* ---------- controllo dei tempi per lo sweep ----------
      Con lo sweep le casse suonano una dopo l'altra: se in quei secondi microfono e scheda non tengono lo stesso passo (o il suono salta di qualche
      campione) la differenza d'arrivo tra le casse è sbagliata, e quella di prima si correggeva solo se lo scivolamento era regolare. Qui tutte le casse
@@ -118,5 +135,5 @@
     const on = (x, y) => (CAL.onset(x.ir, fs).onset + x.off - CAL.onset(y.ir, fs).onset - y.off) / fs, a = sw.map((x, i) => x.sub ? q[i].t : on(x, r.ch[i]));
     return { ok: true, d: q.map(x => x.t - q[0].t), a: a.map((x, i) => sw[i].sub ? x - q[0].t : x - a[0]), c, ppm: r.ppm };
   }
-  return { make, render, analyze, salto, measure, shift, times, timeSig: (fs, n) => make(fs, n, TP(n, fs)), timeSecs: (fs, n) => (SETTLE + USE) * TP(n, fs) / fs, secs: n => (SETTLE + USE) * period(n), period, volte, SETTLE, USE };
+  return { make, render, analyze, salto, measure, ripara, riparaSicuro, shift, times, timeSig: (fs, n) => make(fs, n, TP(n, fs)), timeSecs: (fs, n) => (SETTLE + USE) * TP(n, fs) / fs, secs: n => (SETTLE + USE) * period(n), period, volte, SETTLE, USE };
 });

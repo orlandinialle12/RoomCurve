@@ -315,7 +315,7 @@ async function openMics1(){if(macOn()){if(mics.length&&mics[0].mac&&mics[0].stre
    if(this.next===null)this.origin=currentFrame;
   }
   if(!c?.length){
-   if(this.next!==null)this.gap??={expected:this.next,missingAt:currentFrame};
+   if(this.next!==null&&this.gap?.missingAt==null)this.gap={expected:this.next,...this.gap,missingAt:currentFrame};
    return true;
   }
   if(this.next!==null&&currentFrame!==this.next){
@@ -323,7 +323,7 @@ async function openMics1(){if(macOn()){if(mics.length&&mics[0].mac&&mics[0].stre
   }
 
   if(!this.channels)this.channels=a.length;
-  if(a.length!==this.channels){this.gap??={channels:a.length,expectedChannels:this.channels};return true}
+  if(a.length!==this.channels){this.gap={...this.gap,channels:a.length,expectedChannels:this.channels};return true}
   this.next=currentFrame;
   for(let i=0;i<c.length;){
    this.blocks??=a.map(()=>new Float32Array(this.warm?Math.ceil(sampleRate*.6):4096));
@@ -707,12 +707,12 @@ const capSay=e=>{const m=String(e&&e.message||'');return!/Point not saved/.test(
 let pointCaptureId=0;
 function pointRecorder(m){
  const port=m.node.port,id=++pointCaptureId,chunks=[];
- let first=null,next=null,count=0,gap=null,closed=false,ending=false,readyResolve,doneResolve;
+ let first=null,next=null,count=0,gap=null,conta=null,closed=false,ending=false,readyResolve,doneResolve;
  const ready=new Promise(r=>readyResolve=r),done=new Promise(r=>doneResolve=r);
  function finish(reason){
   if(closed)return;
   closed=true;clearTimeout(timer);port.removeEventListener('message',receive);
-  readyResolve(false);doneResolve({first,count,chunks,gap:gap||reason,id});
+  readyResolve(false);doneResolve({first,count,chunks,gap:gap||reason,conta,id});
  }
  function stop(){
   if(!ending&&!closed){
@@ -729,7 +729,9 @@ function pointRecorder(m){
    A.ev('info','mic warmup '+JSON.stringify({id,first,resets:b.resets,lastReset:b.lastReset}));return;
   }
   if(b.end){
-   if(!ending||b.count!==count||b.next!==next)gap??={received:count,produced:b.count,expected:next,actual:b.next};
+   // tutti i pezzi sono arrivati e il registratore non ne ha saltati: è solo il contatore di Chromium che ha fatto un passo (visto su Windows e su Linux con il suono intero)
+   if(ending&&b.count===count&&b.next===next&&b.gap&&Number.isFinite(b.gap.actual)&&b.gap.missingAt==null&&b.gap.channels==null)conta=b.gap.actual-b.gap.expected;
+   if(!ending||b.count!==count||b.next!==next)gap={received:count,produced:b.count,expected:next,actual:b.next};
    finish(b.gap);return;
   }
   if(b.f!==next)gap??={expected:next,actual:b.f};
@@ -749,11 +751,13 @@ async function beginPointCapture(){
  }
  return list;
 }
-async function finishPointCapture(list,label,start,end){
+// righe: con il rumore rosa il tempo si controlla sul suono (RCRighe.measure), quindi un passo del solo contatore non butta il punto. Con lo sweep sì
+async function finishPointCapture(list,label,start,end,righe){
  if(list[0]&&list[0].mac){const o=await list[0].mac.end();return cancel?[]:[o]}
  const result=await Promise.all(list.map(r=>r.stop()));
  if(cancel)return [];
- return result.map(({first,count,chunks,gap,id},mic)=>{
+ return result.map(({first,count,chunks,gap,conta,id},mic)=>{
+  if(righe&&conta!=null&&Math.abs(conta)<=4800){RCDiaMis.registra({contatore:conta});gap=null}
   const info={id,label,mic,first,count,start,end,gap,lead:first==null?null:start-first,tail:first==null?null:first+count-end};
   RCDiaMis.registra({gap:gap||undefined,campioni:count});
   const reason=gap?'frame gap / transport':first==null?'no input':first>start?'late start':first+count<end?'short tail':'';
@@ -788,10 +792,11 @@ async function measure(pi){let auto=-1;
   chs.forEach((k,i)=>{if(SW)suona(sb,k,starts[i],1);if(rg)suona(rb[i],k,tB,SW?TB_G:1)});
   while(AC.currentTime<end){if(cancel)break;progress=clamp((AC.currentTime-t0)/(end-t0),0,1);msg=chs.length>1&&(!SW||AC.currentTime>=tB)?`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: tutte le casse suonano insieme…`:`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[chs[SW?clamp(Math.floor((AC.currentTime-t0)/(SWEEP_T+GAP)),0,chs.length-1):0]]}…`;paintMeas();await sleep(150)}
   if(cancel){msg='Misura annullata';return}
-  const outs=await finishPointCapture(recs,'P'+(pi+1),t0*fs,tRef*fs);
+  const outs=await finishPointCapture(recs,'P'+(pi+1),t0*fs,tRef*fs,!SW);
   activeCapture=null;progress=0;if(outs[0])RCDiaMis.registra({vuotoMs:Math.round(RCDiaMis.vuoto(outs[0].data,t0*fs-outs[0].first,tRef*fs-outs[0].first)*10000/fs)/10});
   if(cancel){msg='Misura annullata';return}
   msg='Calcolo…';paintMeas();await sleep(30);
+  if(!SW)for(const o of outs){const p=RCRighe.riparaSicuro(o.data,o.all,Math.round(t0*fs)-o.first,rg);if(p){o.data=p.data;o.all=p.all;RCDiaMis.registra({riparatiMs:Math.round(p.tolti*10000/fs)/10})}}
   // le modifiche restano da parte finché non sono passate anche le registrazioni dei sub in più
   if(M)M=structuredClone(M);
   if(!M||M.fs!==fs||M.layout!==A.D.dsp.layout||M.arr!==arrKey()||spkNew)M={v:2,fs,layout:A.D.dsp.layout,arr:arrKey(),positions:[]};if(pi===0){M.lp=1;newBase()}   // misura nuova: ritardo L/R dalla fase del suono diretto (vedi lrFix)
@@ -839,7 +844,7 @@ async function measure(pi){let auto=-1;
    ks.forEach((q,i)=>{const src=AC.createBufferSource(),g=AC.createGain();src.buffer=rb2[i];g.gain.value=outGain(q);src.connect(g);g.connect(measOut(),0,q!==k?A.wch(AC,q):A.viaVirt()?A.wch(AC,3):+C().subs.out[k-8]);scheduled.push(src);src.start(t1)});
    const end2=t1+rg2.secs+0.55;while(AC.currentTime<end2){if(cancel)break;progress=(AC.currentTime-t1)/(end2-t1);msg=`Punto ${pi+1}${nm>1?'–'+Math.min(pts.length,pi+nm):''}: misuro ${NAMES[k]}…`;paintMeas();await sleep(150)}
    if(cancel)break;
-   const outs2=await finishPointCapture(recs2,'P'+(pi+1)+' sub '+k,t1*fs,(t1+rg2.secs)*fs);
+   const outs2=await finishPointCapture(recs2,'P'+(pi+1)+' sub '+k,t1*fs,(t1+rg2.secs)*fs,true);
    activeCapture=null;if(cancel)break;
    outs2.forEach(({data,first},mi)=>{const p=pi+mi,pos=M.positions[p];if(!pos||p>=pts.length)return;
     const RG=RCRighe.measure(data,Math.round(t1*fs)-first,rg2);if(!RG.ch)throw rgBad(RG);const x=RG.ch[two?1:0],ir=x.ir,o=CAL.onset(ir,fs),snr=rgS(x);
