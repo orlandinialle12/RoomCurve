@@ -23,5 +23,8 @@ jobs:
       - name: Prova
         shell: pwsh
         run: |
-          prova-audio\out\prova.exe "Hi-Fi" "Hi-Fi" m\v3.19.0\RoomCurveEngine.exe m\v3.23.1\RoomCurveEngine.exe m\nuovo\RoomCurveEngine.exe
+          # macchina di prova usa e getta: le registrazioni dei programmi da scrivania sono permesse
+          foreach ($r in 'HKLM:','HKCU:') { foreach ($k in 'microphone','microphone\NonPackaged') { $p="$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"; New-Item $p -Force | Out-Null; Set-ItemProperty $p Value Allow } }
+          $e = 'm\v3.19.0\RoomCurveEngine.exe','m\v3.23.1\RoomCurveEngine.exe','m\nuovo\RoomCurveEngine.exe'
+          prova-audio\out\prova.exe "Hi-Fi Cable Input" "CABLE Input (VB-Audio V" "CABLE Output" @e
           "uscita $LASTEXITCODE"
