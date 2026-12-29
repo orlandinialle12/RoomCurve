@@ -1,0 +1,27 @@
+name: Prova audio
+on: { push: { branches: [prova-audio] } }
+permissions: { contents: read }
+jobs:
+  audio:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 8.0.x }
+      - shell: pwsh
+        run: |
+          foreach ($v in 'v3.19.0','v3.23.1') { git worktree add "..\w$v" $v; dotnet publish "..\w$v\engine\RoomCurveEngine.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "m\$v" | Select-Object -Last 1 }
+          dotnet publish engine/RoomCurveEngine.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o m\nuovo | Select-Object -Last 1
+          dotnet build prova-audio/prova.csproj -c Release -o prova-audio/out | Select-Object -Last 3
+      - name: Cavi virtuali
+        shell: powershell
+        timeout-minutes: 8
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File prova-audio\cavi.ps1
+      - name: Prova
+        shell: pwsh
+        run: |
+          prova-audio\out\prova.exe "Hi-Fi" "Hi-Fi" m\v3.19.0\RoomCurveEngine.exe m\v3.23.1\RoomCurveEngine.exe m\nuovo\RoomCurveEngine.exe
+          "uscita $LASTEXITCODE"
