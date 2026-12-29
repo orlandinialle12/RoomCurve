@@ -29,6 +29,7 @@ jobs:
           gh release download -R dechamps/FlexASIO -p "*.exe" -D fx; $x = (Get-ChildItem fx\*.exe)[0].FullName; Start-Process $x -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
           "backend = `"Windows WASAPI`"`nbufferSizeSamples = 480`n[input]`ndevice = `"`"`n[output]`ndevice = `"CABLE Input (VB-Audio Virtual Cable)`"`nsuggestedLatencySeconds = 0.0`n" | Set-Content "$env:USERPROFILE\FlexASIO.toml" -Encoding utf8NoBOM
           npm install --no-audit --no-fund | Out-Null; npm install --no-save --no-audit --no-fund playwright@1 | Out-Null
+          node node_modules\electron\install.js; npx electron --version; Get-ChildItem node_modules\electron | Select-Object -ExpandProperty Name
           $el = (Resolve-Path node_modules\electron\dist\electron.exe).Path
           foreach ($v in 'v3.21.0','v3.23.1') { New-Item -ItemType Directory -Force "..\w\$v\engine\bin\publish" | Out-Null; Copy-Item "m\$v\*" "..\w\$v\engine\bin\publish" -Recurse -Force }
           New-Item -ItemType Directory -Force engine\bin\publish | Out-Null; Copy-Item m\nuovo\* engine\bin\publish -Recurse -Force
