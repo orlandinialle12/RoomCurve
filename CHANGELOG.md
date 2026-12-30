@@ -3,7 +3,27 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## 3.23.2 — in preparazione / in preparation
+## 3.24.0 — 2026-12-30
+
+**Italiano**
+
+- **Impulsi di prova sempre alla stessa distanza** (segnalato da **Mauro Ottonello**). Con silenzio assoluto tra un impulso e l'altro il motore di Windows poteva rimettere a posto la sua riserva con un salto di 10 millesimi di secondo: l'impulso dopo usciva spostato e la prova sembrava non ripetibile, con qualsiasi filtro. Ora succede solo dopo 10 secondi di silenzio vero. Musica e film non cambiano. Provato al computer, da confermare sul suo impianto.
+- **Correzione cassa singola, più chiara** (facoltativa). Un riquadro in alto dice sempre a che punto sei: sto misurando, misura non riuscita con «Riprova», misure finite ma non ancora applicate, applicata, spenta. Una tabella mostra ogni cassa prima e dopo. Il pulsante grande applica le misure fatte: prima diceva «Salta» e il lavoro si perdeva. In Misura e in Salva una riga dice se è compresa oppure no.
+- **Le casse a due a due, prima e dopo**, dal 2.0 al 7.1 con fino a 6 sub: quanto una arriva dopo l'altra, quanto suona più forte e quanto si somma con il sub. Le coppie sbagliate si vedono subito.
+- **Una cassa collegata al contrario si può girare da RoomCurve**, se non puoi sistemare i fili: premi «Girala con RoomCurve». Non succede mai da solo e si torna indietro con un pulsante.
+- **Più chiaro**: i cursori del suono mossi da te si leggono come «Regolati da te», lo sfasamento avvisa che sposta il centro, e il controllo del rumore dice che dipende da stanza, microfono e volume, non dai filtri.
+- **Le calibrazioni salvate restano identiche**: non serve rifare la misura.
+
+**English**
+
+- **Test impulses always the same distance apart** (reported by **Mauro Ottonello**). With absolute silence between one impulse and the next, the Windows engine could put its reserve back in place with a jump of 10 thousandths of a second: the next impulse came out shifted and the test looked non-repeatable, with any filter. Now this happens only after 10 seconds of real silence. Music and films do not change. Tested on the computer, to be confirmed on his system.
+- **Single speaker correction, clearer** (optional). A box at the top always says where you are: measuring, measurement failed with “Try again”, measurements finished but not applied yet, applied, off. A table shows each speaker before and after. The big button applies the measurements you made: before, it said “Skip” and the work was lost. In Measure and in Save a line says whether it is included or not.
+- **Speakers two by two, before and after**, from 2.0 to 7.1 with up to 6 subs: how much later one arrives, how much louder it is and how well it adds up with the sub. Wrong pairs are visible at once.
+- **A speaker wired the wrong way round can be flipped by RoomCurve**, if you cannot fix the wires: press “Flip it with RoomCurve”. It never happens by itself and one button takes you back.
+- **Clearer**: the sound sliders you moved are shown as “Set by you”, the phase shift warns that it moves the centre, and the noise check says that it depends on room, microphone and volume, not on the filters.
+- **Saved calibrations stay identical**: there is no need to measure again.
+
+## 3.23.2 — 2026-12-29
 
 **Italiano**
 

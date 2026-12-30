@@ -522,10 +522,13 @@ public sealed class Engine : IDisposable
     // il segnale scende a zero con una breve dissolvenza e il DSP continua a lavorare sul silenzio, così filtri e code dei FIR
     // si spengono da soli invece di interrompersi di colpo. Quando i dati tornano si riparte con una dissolvenza in entrata.
     int zeros;   // da quanti campioni l'ingresso è silenzio digitale
-    // nel silenzio la riserva si rimette a metà in un colpo solo: si tolgono o si aggiungono solo zeri, nella musica non si tocca niente
+    // nel silenzio lungo la riserva si rimette a metà in un colpo solo: si tolgono o si aggiungono solo zeri, nella musica non si tocca niente.
+    // Solo dopo 10 s di silenzio vero: prima bastava 0,1 s, e tra due colpetti di prova con silenzio digitale in mezzo il secondo usciva
+    // spostato di 10 ms (le prove a impulsi sembravano non ripetersi). Nelle pause più corte ci pensa ClockReg, piano, come nella musica
+    const double SilenzioLungo = 10;
     void Recenter(ref int avail)
     {
-        if (!reg.Ready || zeros < outRate * 0.1) return;
+        if (!reg.Ready || zeros < outRate * SilenzioLungo) return;
         int d = (int)Math.Round(reg.Avg - target), p0 = (int)readPos, m = 0;
         if (d > 480) { while (m < d && p0 + m + SincResampler.H + Block < fifoLen && Zero(p0 + m + SincResampler.H)) m++; }
         else if (d < -480) { int most = Math.Min(-d, Math.Min(zeros - 2 * SincResampler.H, p0 - SincResampler.H)); m = -Math.Max(0, most); }
@@ -786,6 +789,21 @@ public sealed class Engine : IDisposable
         var h = Run(48000, 10, 256, 0, 3, 80); Check(h.buchi == 0, "misura: il computer si ferma 80 ms, il suono non si interrompe");
         var v = Run(48000, 10, 256, 0, 3, 400); Check(v.buchi > 0 && v.d.GetProperty("vuote").GetInt32() == 1 && v.d.GetProperty("mancantiMs").GetDouble() > 50, $"fermo 400 ms: il motore dice che è rimasto senza audio ({v.d.GetProperty("mancantiMs")} ms)");
         var q = Run(48000, 10, 256, 0, 3, 0, 20); Check(q.d.GetProperty("buchiSorgente").GetInt32() == 1 && q.d.GetProperty("vuote").GetInt32() == 0, "suono già bucato: i contatori danno la colpa alla sorgente, non al motore");
+        // colpetti di prova ogni 200 ms con silenzio digitale in mezzo e orologi diversi: tra uno e l'altro deve passare sempre lo stesso tempo (fino alla 3.23.2 la riserva si
+        // rimetteva a posto nel silenzio e un colpetto usciva spostato di 10 ms)
+        foreach (var (by, ppm) in new[] { (false, 300.0), (false, -300.0), (true, 300.0), (true, -300.0) })
+        {
+            const int fs = 48000, bl = 480, P = 9600; var e = new Engine(_ => { }) { inCh = 2, inRate = fs, outRate = fs, inMap = new[] { 0, 1 }, outMap = new[] { 0, 1 }, outBase = new[] { 0, 1 }, outCh = 2, target = 2880, rs = new SincResampler(1) };
+            var c = new GraphConfig { Layout = 2, Upmix = "off", BmOn = false, Bypass = by, Ch = new ChannelConfig[Graph.CH] }; for (int k = 0; k < Graph.CH; k++) c.Ch[k] = new ChannelConfig(); e.SetConfig(c); e.Running = true;
+            var r = new Random(5); double giro = 0, fi = fs * (1 + ppm * 1e-6), peggio = 0; long dati = 0, g = 0, prima = -1, ora = -9999; float top = 0; var dst = new float[bl * 2];
+            for (long n = 0; n * bl < fs * 60L; n++)
+            {
+                double t = n * (double)bl / fs;
+                while (giro <= t) { long tot = (long)(giro * fi / 480) * 480; int f = (int)(tot - dati); if (f > 0) { var b = new byte[f * 8]; var x = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(b.AsSpan()); for (int i = 0; i < f; i++) x[2 * i] = x[2 * i + 1] = (dati + i) % P == P / 2 ? 0.126f : 0; dati = tot; e.OnData(null, new WaveInEventArgs(b, b.Length)); } giro += 0.010 + r.NextDouble() * 0.0005; }
+                e.Render(dst, bl, 2); for (int i = 0; i < bl; i++, g++) { float u = Math.Abs(dst[2 * i]); if (u < 0.03f) continue; if (g - ora > P / 3) { if (prima > 0 && t > 6) peggio = Math.Max(peggio, Math.Abs(ora - prima - P)); prima = ora; ora = g; top = u; } else if (u > top) { top = u; ora = g; } }
+            }
+            e.Running = false; Check(peggio <= 20 && prima > fs * 50L, $"colpetti nel silenzio, orologi diversi di {ppm} ppm, correzione {(by ? "spenta" : "accesa")}: distanza sempre uguale (scarto massimo {peggio / 48:0.00} ms)");
+        }
         return ok;
     }
 

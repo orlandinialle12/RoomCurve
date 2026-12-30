@@ -40,6 +40,6 @@ assert.strictEqual(CAL.noiseCheck(null, { 0: -38 }), null); assert.strictEqual(C
   assert(/noisel ok/.test(ok) && /noisel warn/.test(pi) && /63/.test(pi) && /«Volume delle prove»/.test(pi) && /amplificatore/.test(am) && !/«Volume delle prove»/.test(am), 'tre frasi giuste');
   assert.strictEqual(JSON.stringify(c), prima, 'nessuna impostazione cambiata'); assert(!/\.(level|chGain|vq|volRead)(\[[^\]]*\])?\s*=[^=]/.test(f), 'noiseSay non scrive volumi');
   const tr = {}; for (const n of ['i18n-strada.js']) new Function('window', fs.readFileSync(path.join(__dirname, '../app', n), 'utf8'))(tr);
-  for (const h of [ok, pi, am]) { const t = h.replace(/<[^>]+>/g, ''), k = Object.keys(tr.RC_I18N_DE).find(q => q.includes('{}') && new RegExp('^' + q.split('{}').map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$').test(t)); assert(k && tr.RC_I18N_EN_EXTRA[k], 'tradotta: ' + t); }
+  for (const h of [ok, pi, am]) { const sm = (h.match(/<small[^>]*>(.*?)<\/small>/) || [])[1]; assert(/non dalla correzione/.test(sm) && tr.RC_I18N_EN_EXTRA[sm] && tr.RC_I18N_DE[sm], 'dice da cosa dipende il rumore, in tutte le lingue'); const t = h.replace(/<small.*?<\/small>/, '').replace(/<[^>]+>/g, '').trim(), k = Object.keys(tr.RC_I18N_DE).find(q => q.includes('{}') && new RegExp('^' + q.split('{}').map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?') + '$').test(t)); assert(k && tr.RC_I18N_EN_EXTRA[k], 'tradotta: ' + t); }
 }
 console.log('Rumore di fondo per fasce: tutte le prove passano');

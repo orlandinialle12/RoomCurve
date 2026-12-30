@@ -12,6 +12,7 @@ ok(g({ ...bene, tardi: 1 }, {}).dove === 'regolare', 'un passo della scheda con 
 ok(g(bene, { vuotoMs: 10, riparatiMs: 10 }).dove === 'regolare', 'zeri infilati da Chromium e tolti: misura regolare');
 { const x = g(bene, { salto: 9 }); ok(x.dove === 'microfono' && x.vero === false, 'motore pulito e campioni persi: si è perso in registrazione'); }
 ok(g(bene, { gap: 'drain timeout' }).dove === 'microfono' && g(bene, { vuotoMs: 12 }).dove === 'microfono', 'buco nella registrazione: microfono');
+ok(g(bene, { motivo: 'orologio' }).dove === 'microfono' && g(null, { motivo: 'orologio', contatore: -128 }).dove === 'nonso', 'punto rifiutato per il tempo: mai scritto «regolare»');
 { const x = g(null, { salto: 9 }); ok(x.dove === 'nonso' && x.vero === null, 'senza i contatori del motore non si inventa la causa'); }
 // una misura vera del metodo: 5 campioni tolti a metà e la registrazione buona
 { const fs = 48000, S = R.make(fs, 2), a = R.render(S, 0), b = R.render(S, 1), x = new Float32Array(a.length + 9600); for (let i = 0; i < a.length; i++) { x[4800 + 460 + i] += a[i] * .4 + b[i] * .3; } for (let i = 0; i < x.length; i++) x[i] += (Math.sin(i * 12.9898) * 43758.5453 % 1) * 1e-4;

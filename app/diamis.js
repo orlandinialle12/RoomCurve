@@ -17,7 +17,7 @@
   // giudizio: chi ha perso il suono. m = contatori del motore (null se non passa dal motore di Windows), r = registrazione, p = uscita della finestra
   function giudizio(x) {
     const m = x.motore, r = x.registrazione || {}, p = x.finestra || {};
-    const perso = !!(r.salto || r.gap || (r.vuotoMs >= 1 && !r.riparatiMs));
+    const perso = !!(r.salto || r.gap || r.motivo || (r.vuotoMs >= 1 && !r.riparatiMs));
     if (m && (m.vuote > 0 || m.piene > 0)) return { dove: 'motore', vero: true };
     if ((m && (m.buchiSorgente > 0 || m.saltiCattura > 0)) || p.interruzioni > 0) return { dove: 'sorgente', vero: true };
     if (m && m.tardi > 0 && perso) return { dove: 'scheda', vero: null };

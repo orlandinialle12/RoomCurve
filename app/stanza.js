@@ -21,7 +21,7 @@
     width: 'A sinistra il suono si stringe, a destra si allarga. Normale: 100 %.',
     voice: 'Verso destra le parole risaltano di più. Normale: 0 %.',
     center: 'Sposta di poco la voce dal lato della levetta. Normale: 0 ms.',
-    phase: 'Provala solo se la voce suona vuota o lontana. Normale: 0°.',
+    phase: 'Provala solo se la voce suona vuota o lontana. Normale: 0°. Vale anche senza correzione e sposta il centro: se misuri le casse, rimettila a 0°.',
     align: 'Se una cassa è più vicina: sposta tutto il suono. Normale: 0 ms.'
   };
   const norm = s => Object.fromEntries(CTRL.map(([k, , lo, hi, , d]) => { const v = s && s[k] != null ? +s[k] : d; return [k, isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d]; }));
