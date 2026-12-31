@@ -581,8 +581,15 @@ buildMeters();
 // solo i canali dell'impianto. Un ingresso in più si mostra se arriva davvero suono da lì (per esempio un film 7.1 su un 5.1), così non si nasconde niente
 const metIn=Array(8).fill(0);
 const mIn=$$('[data-met="in"] .mt i'),mOut=$$('[data-met="out"] .mt i');
+// Barre calme: il motore manda i livelli 10 volte al secondo. Qui la barra sale quasi subito e scende di 20 dB al secondo, a ogni quadro dello schermo.
+// Si scopre il disegno acceso (clip-path) invece di cambiare l'altezza: così le tacche della parte spenta restano ferme e non tremano
+const VI=new Array(8).fill(0),VO=new Array(8).fill(0);let barT=0;
+function barreAvanti(t){const dt=Math.min(1,Math.max(0,(t-barT)/1000));barT=t;const su=1-Math.exp(-dt/.035),giu=dt*20/60;
+ for(const[v,l]of[[VI,LV],[VO,LO]])for(let i=0;i<8;i++)v[i]=l[i]>v[i]?v[i]+(l[i]-v[i])*su:Math.max(l[i],v[i]-giu)}
+function barra(m,v){const c=`inset(${v<.005?100:(100-Math.min(1,v)*100).toFixed(1)}% 0 0 0)`;if(m._c!==c){m._c=c;m.style.clipPath=c}}
 function frame(){const CL=D?chList():LAYOUTS['5.1'];
- mIn.forEach((m,i)=>m.style.height=(100-LV[i]*100)+'%');mOut.forEach((m,j)=>{const i=j%LBL.length;m.style.height=(100-(CL.includes(i)?LO[i]:0)*100)+'%'});
+ barreAvanti(performance.now());
+ mIn.forEach((m,i)=>barra(m,VI[i]));mOut.forEach((m,j)=>{const i=j%LBL.length;barra(m,CL.includes(i)?VO[i]:0)});
  $$('[data-met="out"] .ch').forEach(c=>c.hidden=!CL.includes(+c.dataset.ch));{const t=performance.now();$$('[data-met="in"] .ch').forEach((c,i)=>{if(LV[i]>.02)metIn[i]=t;c.hidden=!CL.includes(i)&&!(metIn[i]&&t-metIn[i]<4000)})}
  $$('[data-met="in"] .clip').forEach((c,i)=>c.classList.toggle('on',!!CLIP.in[i]));$$('[data-met="out"] .clip').forEach((c,j)=>c.classList.toggle('on',!!CLIP.out[j%LBL.length]));
  requestAnimationFrame(frame)}

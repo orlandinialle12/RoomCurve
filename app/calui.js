@@ -73,7 +73,7 @@ const VPQ=[['low','Molto basso',-42],['soft','Basso (consigliato)',-38],['loud',
 const vpBox=()=>`<label class="vpq">Volume delle prove <select data-v="vq" aria-label="Volume delle prove">${VPQ.map(([k,l])=>`<option value="${k}"${goalOf(C())===VPQ.find(x=>x[0]===k)[2]?' selected':''}>${l}</option>`).join('')}</select></label>`;
 /* 3.21.0 (prova di Mauro Ottonello sulla 3.20.0: con 2 dB i bassi non si sentivano): di serie l'aumento massimo è 6 dB, sempre con le protezioni (vedi protOn).
    Il valore nuovo entra solo quando si misura di nuovo il punto 1 (o si caricano misure): riaprire una calibrazione di prima non cambia niente */
-const MB0=6;function newBase(){const c=C();M.bz=1;M.z2=1;M.sb=1;if(!c.mb3){c.mb3=1;if(c.maxBoost===2)c.maxBoost=MB0}}
+const MB0=6;function newBase(){const c=C();M.bz=1;M.z2=1;M.sb=2;if(!c.mb3){c.mb3=1;if(c.maxBoost===2)c.maxBoost=MB0}}
 function testLevel(v){
  return v==null||v===''||!Number.isFinite(+v)?-25:clamp(+v,-52,-3)
 }
@@ -616,7 +616,7 @@ function coppieHtml(){const L=R&&R.coppie||[];if(!L.length)return'';const n=(v,d
  ${as?`<p class="note keep"><b>${T0('Sub tra loro')}</b> (${as.subs.length+1}): <span>differenza dei bassi tra un posto e l'altro</span> <b data-no-i18n>${n(as.before.sdSeats,1,'dB').replace('+','')} → ${n(as.after.sdSeats,1,'dB').replace('+','')}</b></p>`:''}</div>`}
 const T0=x=>TR(x);
 // misure fatte prima della 3.24.0 con più sub: il calcolo resta quello di allora finché non lo si chiede (il banco salvato non cambia finché non si salva)
-const subNuovo=()=>R&&M&&!M.sb&&R.art&&(R.art.subs||[]).length?`<div class="spkbox wait subn"><b class="spkt">I bassi si possono sommare meglio</b><p>Queste misure sono di prima della 3.24.0. Il calcolo nuovo fa lavorare insieme i subwoofer senza togliere bassi profondi. Non serve rimisurare, e il banco salvato non cambia finché non premi Salva.</p><div class="row"><button class="big" data-c="subnuovo">Ricalcola i bassi</button></div></div>`:'';
+const subNuovo=()=>R&&M&&!(M.sb>=2)&&C().bm.on&&R.art&&((R.art.subs||[]).length||(R.art.sup||[]).length)?`<div class="spkbox wait subn"><b class="spkt">I bassi si possono sommare meglio</b><p>Queste misure sono di prima della 3.26.0. Il calcolo nuovo controlla come si sommano davvero casse e subwoofer, anche vicino all'incrocio. Non serve rimisurare, e il banco salvato non cambia finché non premi Salva.</p><div class="row"><button class="big" data-c="subnuovo">Ricalcola i bassi</button></div></div>`:'';
 // una cassa collegata male non deve restare nascosta sotto «Vedi i dettagli»
 const ctlMale=()=>R&&ctlRows().some(x=>x[3]==='bad')?zeroBox():'';
 function layerBC(){const ph=C().phSkip||{},L=ctlRows();if(!L.length)return'';const sk=Object.keys(ph).some(k=>ph[k]);
@@ -1104,7 +1104,49 @@ function compute(only){const f=polSet();if(!f.length)return computeCon(only);
  // girate con il controllo di prima, che si fidava troppo: si dice, ma decide sempre chi usa il programma
  const dubbie=f.filter(k=>!CAL.giraSicura(M0.positions,k,k<2?[1-k]:[0,1],M0.fs||48000));
  try{const r=computeCon(only);for(const k of f)if(r.ch[k])r.ch[k].inv=true;r.girate=f;r.dubbie=dubbie;return r}finally{M=M0;mimoKey='';mimoRes=null}}
+/* ---------- 3.26.0 (misure nuove, M.sb 2): bassi coordinati giudicati sul suono finale ----------
+   Si calcolano prima le casse da sole, con i loro filtri veri. Poi si provano più soluzioni per gli aiuti e per i sub in più, si calcola di ognuna la somma vera
+   in ogni punto (cassa tagliata + sub + aiuti, con EQ, livelli e ritardi definitivi) e si tiene quella che suona meglio. Così gli aiuti non scavano più un buco
+   vicino all'incrocio (segnalazione 83 di cheekit56) */
+let provaArt=null;const scelte=new Map(),prC={sup:new Map(),mimo:new Map()},prMetti=(m,k,v)=>{if(m.size>=(m===prC.mimo?24:16))m.delete(m.keys().next().value);m.set(k,v)};
+const prK=(t,xo,items)=>JSON.stringify([t,provaArt.p,xo,items,M.date||0,M.positions.map(p=>p&&p.date),M.positions.map(p=>p&&p.ch[3]?[p.ch[3].arr,p.ch[3].mag[60]]:0),C().firstWeight,polSet(),calcLayout()]);
+function risposta(r,k,f,fs){const x=r.ch[k],t=-2*Math.PI*f/fs;let a=1,b=0;if(C().mode==='peq')for(const q of x.peq||[]){if(q.on===false)continue;const h=DSP.biquadH(DSP.biquadCoefs(q.type,q.f,q.q,q.g,fs),f,fs);[a,b]=[a*h[0]-b*h[1],a*h[1]+b*h[0]]}
+ else if(x.fir){const u=Math.cos(t),v=Math.sin(t);a=0;b=0;for(let i=x.fir.length-1;i>=0;i--){const y=a*u-b*v+x.fir[i];b=b*u+a*v;a=y}}
+ const g=Math.pow(10,(x.trim||0)/20);return[a*g,b*g]}
+// quello che non cambia tra una soluzione e l'altra: le casse frontali come suoneranno sopra l'incrocio (filtro, livello, ritardo e taglio veri), in ogni punto
+function casseVere(r,fs,xo){const ks=[0,1].filter(k=>r.ch[k]&&!(r.muta||[]).some(x=>x.k===k)&&M.positions.every(p=>!p||p.ch[k]));if(!ks.length)return null;
+ const d0=r.ch[ks[0]].delay||0,ii=GRID.map((_,i)=>i).filter(i=>GRID[i]>=30&&GRID[i]<=Math.min(200,xo*2)&&i%2===0),mul=CXM;
+ const H=Object.fromEntries(ks.map(k=>[k,ii.map(i=>{const f=GRID[i],w=-2*Math.PI*f*((r.ch[k].delay||0)-d0)/1000;return mul(mul(risposta(r,k,f,fs),[Math.cos(w),Math.sin(w)]),CAL.lr4H('highpass',xo,f,fs))})]));
+ return{ks,ii,casse:M.positions.map(p=>p&&p.ch[3]?ks.map(k=>{const m=p.ch[k];return ii.map((i,j)=>{const g=Math.pow(10,m.mag[i]/20)/(Math.hypot(m.re[i],m.im[i])||1e-12);return mul([m.re[i]*g,m.im[i]*g],H[k][j])})}):null),
+  scala:M.positions.map(p=>{if(!p||!p.ch[3])return 1;const e=p.ch[3],d=ii.map(i=>Math.pow(10,e.mag[i]/20)/(Math.hypot(e.re[i],e.im[i])||1e-12)).sort((a,b)=>a-b);return d[d.length>>1]}),tgt:ii.map(i=>r.ch[ks[0]].target[i])}}
+const CXM=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+// EQ, livello, ritardo e taglio del sub in una soluzione già calcolata
+function catenaSub(r,F,fs,xo){const c=C(),g=Math.pow(10,((+c.bassTrim||0)-(+c.subOffset||0))/20)*(r.sub&&r.sub.invert?-1:1);
+ return F.ii.map(i=>{const f=GRID[i],w=-2*Math.PI*f*(r.sub?r.sub.delayMs:0)/1000;return CXM(CXM(risposta(r,3,f,fs),CAL.lr4H('lowpass',xo,f,fs)),[g*Math.cos(w),g*Math.sin(w)])})}
+// voto della somma finale: r viene da calcolaR([3])
+function sommaVera(r,F,cat){const c=C(),W=[],T=F.ii.map(()=>[]);
+ M.positions.forEach((p,q)=>{if(!F.casse[q])return;const b=r.art&&r.art.comb&&r.art.comb[q]||p.ch[3],s=F.scala[q];W.push(q===0?c.firstWeight:1);F.ii.forEach((i,j)=>{const l=CXM([b.re[i]*s,b.im[i]*s],cat[j]);T[j].push(F.casse[q].map(m=>10*Math.log10((m[j][0]+l[0])**2+(m[j][1]+l[1])**2+1e-30)))})});
+ const w=W.reduce((a,b)=>a+b,0),n=F.ks.length;let sf=0,ss=0;for(let m=0;m<n;m++){let sd=0;const e=F.tgt.map((t,j)=>{let a=0,b=0;T[j].forEach((v,q)=>{a+=W[q]*v[m];b+=W[q]*v[m]*v[m]});a/=w;sd+=Math.sqrt(Math.max(0,b/w-a*a));return a-t}),mc=e.reduce((a,b)=>a+b,0)/e.length;sf+=Math.sqrt(e.reduce((t,v)=>t+(v<mc?1.6:1)*(v-mc)**2,0)/e.length);ss+=sd/e.length}
+ const a=r.art,edt=a?(a.mimo?a.mimo.after.edt:(a.after||a.before).edt):0;return{posti:ss/n,forma:sf/n,edt,s:CAL.votoSomma(ss/n,sf/n,edt)}}
 function computeCon(only){
+ const c=C();if(!(M&&M.sb>=2)||provaArt||crossoverCache||!measured().length||!c.bm.on||!M.positions.some(p=>p&&p.ch[3])||!(c.art&&c.art.on||extraSubs().length))return calcolaR(only);
+ const xo=(c.bmx||{}).fr??c.bm.xover;if(typeof xo!=='number')return calcolaR(only);
+ const key=JSON.stringify([calKey(),M.fs,measured().length,M.positions.map(p=>p&&[p.date,Object.values(p.ch).map(e=>[e.arr,e.mag&&e.mag[60]])]),c.groups,c.firstWeight,c.arr,c.pre,c.fdw,c.fMix,c.phSkip,c.roomComp,c.room,c.zero,c.mbPrev,!!(c.mics&&c.mics[0]&&c.mics[0].pts),polSet(),calcLayout()]);
+ let sc=scelte.get(key);
+ if(sc===undefined){sc=null;const R0=R,k0=mimoKey,m0=mimoRes,fs=M.fs;try{
+   // casse frontali e sub come sono senza aiuti: non dipendono dalla soluzione dei bassi
+   provaArt={n:'base',p:true};const on=c.art;let base;try{c.art={...on,on:false};R=null;base=calcolaR([0,1,3])}finally{c.art=on}
+   const F=casseVere(base,fs,xo);
+   if(F){const senza=catenaSub(base,F,fs,xo),q0=sommaVera(base,F,senza);for(const n of['A','B']){const p=n==='A',prova=v=>{provaArt=v;R={...base,ch:{...base.ch}};mimoKey='';mimoRes=null;const r=calcolaR([3]);if(!r.art||!r.art.sup.length)return null;
+     const cat=catenaSub(r,F,fs,xo),q=sommaVera(r,F,cat);q0.edt=r.art.before.edt;if(!sc||q.s<sc.q.s-1e-6)sc={v,q};return{r,cat}};
+    // prima la soluzione di sempre; poi, partendo da lì, gli stessi filtri ritoccati sulla somma finale
+    const x=prova({n,p});if(x&&x.r.art.mimo)prova({n:n+'2',p,k:key,fin:{...F,catena:x.cat,da:x.r.art.mimo.coef}})}
+    if(sc){q0.s=CAL.votoSomma(q0.posti,q0.forma,q0.edt);sc.q0=q0;}}
+  }finally{provaArt=null;R=R0;mimoKey=k0;mimoRes=m0}
+  prMetti(scelte,key,sc)}
+ if(!sc)return calcolaR(only);
+ provaArt=sc.v;try{const r=calcolaR(only);if(r&&r.art)r.art.somma={con:sc.q,senza:sc.q0};return r}finally{provaArt=null}}
+function calcolaR(only){
  if(!M||!measured().length)return null;const c=C(),fs=M.fs;
  const chs=chans().filter(k=>M.positions.some(p=>p&&p.ch[k]));
  for(const [g,o] of Object.entries(c.groups||{}))if(o&&o.base==='auto'){const ks=g==='fr'&&c.same?chs.filter(k=>k!==3):chs.filter(k=>cgOf(k)===g);o.pts=g==='sub'?CAL.targetPts('auto').slice(0,6).concat([{f:20000,db:0}]):autoTarget(ks)}
@@ -1175,10 +1217,12 @@ function computeCon(only){
   if(ms.length&&PI.length<3){artFew=true;for(const k of ms){const j=items.findIndex(x=>x.k===k);if(j>=0)items.splice(j,1)}ks.length=0;ks.push(...items.map(x=>x.k));PI=M.positions.map((p,i)=>subPos(p)&&ks.every(k=>p.ch[k])?i:-1).filter(i=>i>=0)}
   const P=PI.map(i=>{const p=M.positions[i];return{w:i===0?c.firstWeight:1,sub:p.ch[3],it:Object.fromEntries(ks.map(k=>[k,p.ch[k]]))}});
   if(P.length&&items.length){const xo=c.bm.on?c.bm.xover:90;
-   if(crossoverCache?.support.has(xo))art=structuredClone(crossoverCache.support.get(xo));
+   if(!provaArt&&crossoverCache?.support.has(xo))art=structuredClone(crossoverCache.support.get(xo));
+   else if(provaArt&&prC.sup.has(prK('s',xo,items)))art=structuredClone(prC.sup.get(prK('s',xo,items)));
    else{
-    art=CAL.bassSupport(P,{fs,xover:xo,items,piatta:!!M.sb});
-    if(crossoverCache)crossoverCache.support.set(xo,structuredClone(art));
+    art=CAL.bassSupport(P,{fs,xover:xo,items,piatta:!!M.sb&&!(provaArt&&provaArt.p===false)});
+    if(crossoverCache&&!provaArt)crossoverCache.support.set(xo,structuredClone(art));
+    if(provaArt)prMetti(prC.sup,prK('s',xo,items),structuredClone(art));
    }
    art.subs=xs;
    if(art.sup.length){const L=[],W=[];art.comb={};
@@ -1187,13 +1231,15 @@ function computeCon(only){
     const scl=(h,ref)=>{const d=[];GRID.forEach((f,j)=>{if(f>=25&&f<=200)d.push(ref.mag[j]-10*Math.log10(ref.re[j]*ref.re[j]+ref.im[j]*ref.im[j]+1e-24))});d.sort((x,y)=>x-y);const o=d.length?d[d.length>>1]:0;return{...h,mag:h.mag.map(v=>v+o)}};
     M.positions.forEach((p,i)=>{if(!subPos(p)||!ks.every(k=>p.ch[k]))return;const h=scl(CAL.withSupport(p.ch[3],art.sup.map(s=>({...s,h:p.ch[s.ch]})),fs,art.own),p.ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)});
     // bassi coordinati: i filtri delle casse di supporto diventano FIR calcolati su tutti i punti (si tengono solo se migliorano)
-    if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([M.sb,art.sup,art.own,xoA,PI,M.date||0,measured().length,fs,c.firstWeight,calcLayout(),c.excl||[],M.positions.map(q=>q&&q.ch[3]?q.ch[3].mag.slice(0,8):null)]);
+    if(c.art.mimo!==false){const xoA=c.bm.on?c.bm.xover:90,key=JSON.stringify([M.sb,provaArt?[provaArt.n,provaArt.fin?provaArt.k:0]:0,art.sup,art.own,xoA,PI,M.date||0,measured().length,fs,c.firstWeight,calcLayout(),c.excl||[],M.positions.map(q=>q&&q.ch[3]?q.ch[3].mag.slice(0,8):null)]);
      if(key!==mimoKey){
       mimoKey=key;
-      if(crossoverCache?.mimo.has(key))mimoRes=structuredClone(crossoverCache.mimo.get(key));
+      if(provaArt&&prC.mimo.has(key))mimoRes=prC.mimo.get(key);
+      else if(crossoverCache?.mimo.has(key))mimoRes=structuredClone(crossoverCache.mimo.get(key));
       else try{
-       mimoRes=CAL.mimoRefine(P,art,{fs,xover:xoA,piatta:!!M.sb});
-       if(crossoverCache)crossoverCache.mimo.set(key,structuredClone(mimoRes));
+       if(provaArt&&provaArt.fin){const F=provaArt.fin;mimoRes=(x=>x&&{...x,better:true})(CAL.mimoRefine(P,art,{fs,xover:xoA,piatta:provaArt.p!==false,da:F.da,finale:{ii:F.ii,tgt:F.tgt,catena:F.catena,casse:PI.map(i=>F.casse[i]),scala:PI.map(i=>F.scala[i])}}))}
+       else mimoRes=CAL.mimoRefine(P,art,{fs,xover:xoA,piatta:M.sb&&!(provaArt&&provaArt.p===false)});
+       if(provaArt)prMetti(prC.mimo,key,mimoRes);else if(crossoverCache)crossoverCache.mimo.set(key,structuredClone(mimoRes));
       }catch(e){mimoRes=null}
      }
      if(mimoRes&&mimoRes.better){art.mimo=mimoRes;L.length=0;W.length=0;PI.forEach((i,j)=>{const h=scl(mimoRes.comb[j],M.positions[i].ch[3]);art.comb[i]=h;L.push(h.mag);W.push(i===0?c.firstWeight:1)})}}
@@ -1222,7 +1268,7 @@ function computeCon(only){
  const mixNotes=[];
  const keptCh=[];
  for(const k of chs){
-  if(only&&!only.includes(k)&&out.ch[k])continue;
+  if(only&&!only.includes(k)&&(out.ch[k]||provaArt))continue;
   const g=c.same&&k!==3?'fr':cgOf(k),isSub=k===3,rg=rangeFor(cgOf(k),k);if(giu[k]){rg.loSet=true;rg.fmin=Math.max(rg.fmin,giu[k])}
   const trim0=(isSub?ref+(+c.subOffset||0):ref)-(lvlAdj[k]??lvl(k));let trim=muta.has(k)?0:clamp(trim0,-15,15);
   if(soft){if(Math.abs(trim)>1){softBig.push({k,kind:'level',v:Math.round(trim*10)/10});if(!c.softFixBig)trim=0}else trim=0}
@@ -1429,10 +1475,12 @@ function calName(n,old){const c=C(),tn=(CAL.TARGETS[c.groups.fr.base]||{name:'Cu
 function calCore(p){const c=C();
  const fir=Array(29).fill(null);for(let k=0;k<8;k++){const r=R.ch[k];const ch=p.ch[k];if(!r){fir[k]=null;continue}
   ch.gain=r.trim;ch.delay=r.delay;ch.dist=null;ch.inv=!!r.inv;ch.peq=c.mode==='peq'?r.peq.map(f=>({...f})):[];ch.geq=null;fir[k]=c.mode==='peq'?null:r.fir}
- p.bassSup=R.art&&R.art.sup?R.art.sup.filter(x=>x.ch<8).map(x=>({...x})):[];
+ // cassa girata da RoomCurve: il calcolo la vede già girata, ma il motore gira solo il suo canale e non l'aiuto che dà al sub. Prima quindi aiutava al contrario (3.24.0–3.25.0)
+ const gir=new Set(R.girate||[]);
+ p.bassSup=R.art&&R.art.sup?R.art.sup.filter(x=>x.ch<8).map(x=>gir.has(x.ch)?{...x,inv:!x.inv}:{...x}):[];
  const cs=C().subs||{n:1};p.subs=R.art&&R.art.subs&&R.art.subs.length?{n:R.art.subs.length+1,list:R.art.subs.map(k=>{const x=(R.art.sup||[]).find(s=>s.ch===k)||{gainDb:0,delayMs:R.art.own||0,inv:false};return{out:+cs.out[k-8],gainDb:x.gainDb,delayMs:x.delayMs,inv:x.inv}})}:{n:1,list:[]};
  p.subOwn=R.art&&R.art.sup&&R.art.sup.length?R.art.own||0:0;
- p.useFir=c.mode!=='peq'||!!(R.art&&R.art.mimo);if(R.art&&R.art.mimo){for(const x of R.art.sup)fir[16+x.ch]=R.art.mimo.fir[x.ch]||null;p.bassMimo=true}else p.bassMimo=false;p.noSub=A.chList().includes(3)&&(c.excl||[]).includes(3);p.bm={...p.bm,on:!!c.bm.on&&!p.noSub,xover:c.bm.xover,lfeTrim:+c.subOffset||0,subGain:(+c.bassTrim||0)-(+c.subOffset||0)};for(let k=0;k<8;k++)p.ch[k].xo=k===3?null:((c.bmx||{})[groupOf(k)]??null);
+ p.useFir=c.mode!=='peq'||!!(R.art&&R.art.mimo);if(R.art&&R.art.mimo){for(const x of R.art.sup){const h=R.art.mimo.fir[x.ch]||null;fir[16+x.ch]=h&&gir.has(x.ch)?h.map(v=>-v):h}p.bassMimo=true}else p.bassMimo=false;p.noSub=A.chList().includes(3)&&(c.excl||[]).includes(3);p.bm={...p.bm,on:!!c.bm.on&&!p.noSub,xover:c.bm.xover,lfeTrim:+c.subOffset||0,subGain:(+c.bassTrim||0)-(+c.subOffset||0)};for(let k=0;k<8;k++)p.ch[k].xo=k===3?null:((c.bmx||{})[groupOf(k)]??null);
  p.artch=null;delete p.lvlTrim;   // nuova calibrazione: il vecchio pareggio di livello non vale più
  return fir}
 function calSeal(p){const c=C();p.suono=2;
@@ -1680,7 +1728,7 @@ const rewIn=()=>!!(M&&M.src==='REW'&&measured().length);
 function wzBar(){const c=C(),W=c.step==='mis'&&rewIn()?['Le tue misure di REW','Sono già dentro: controlla cosa c\'è, poi vai avanti.']:wz()&&WZQ[c.step];return`<div class="wzhead"><div><h1>${esc(W?W[0]:(STEPS.find(s=>s[0]===c.step)||['',''])[1])}</h1><p>${esc(W?W[1]:WZT[c.step]||'')}</p></div></div>`}
 const nMin=()=>M&&M.src==='REW'?1:Math.min(3,ARR[C().arr].pts.length);
 // la calibrazione che si sta guardando è già salvata così com'è? (stesse misure e stesse scelte)
-const calKey=()=>{const c=C();return JSON.stringify([M&&M.date,Object.entries(c.groups||{}).map(([k,g])=>[k,g.base,g.base==='custom'||g.base==='room'?g.pts:0,...(g.zone&&!rangeAll(c)?[g.zone]:[])]),c.same,c.perCh,c.intensity||'normal',c.limit,c.maxBoost,!!c.bigBoost,c.maxCut,c.mode,c.bm,c.bmx,c.art,c.subs,c.excl,c.linkLR,!!c.softFixBig,!!c.lrSame,c.subOffset,c.bassTrim,c.subNudge,c.subFlip,...(c.zs?[1]:[]),...(c.loB?['lo'+c.loB]:[]),...(c.ampPct!=null||c.phasePct!=null||c.res?['q',c.ampPct??100,c.phasePct??100,+c.res||0]:[])])};
+function calKey(){const c=C();return JSON.stringify([M&&M.date,Object.entries(c.groups||{}).map(([k,g])=>[k,g.base,g.base==='custom'||g.base==='room'?g.pts:0,...(g.zone&&!rangeAll(c)?[g.zone]:[])]),c.same,c.perCh,c.intensity||'normal',c.limit,c.maxBoost,!!c.bigBoost,c.maxCut,c.mode,c.bm,c.bmx,c.art,c.subs,c.excl,c.linkLR,!!c.softFixBig,!!c.lrSame,c.subOffset,c.bassTrim,c.subNudge,c.subFlip,...(c.zs?[1]:[]),...(c.loB?['lo'+c.loB]:[]),...(c.ampPct!=null||c.phasePct!=null||c.res?['q',c.ampPct??100,c.phasePct??100,+c.res||0]:[])])}
 function savedNow(){const c=C();if(!M||!measured().length)return false;const p=(c.slots||[]).map(s=>s&&A.D.dsp.presets.find(q=>q.id===s.id)).filter(p=>p&&p.calib&&!(Date.parse(p.calib.date)<Date.parse(M.date||0)));return p.length>0&&(!c.savedKey||c.savedKey===calKey())}
 // dove si salva: la calibrazione riaperta, se no il primo posto libero, se no quella attiva
 function saveTo(){const c=C(),ok=i=>c.slots[i]&&A.D.dsp.presets.some(p=>p.id===c.slots[i].id);if(c.saveTo!=null&&c.saveTo>=0&&c.saveTo<4)return c.saveTo;
@@ -1903,7 +1951,7 @@ function votoDi(){const S=CAL.summary(R),i=C().slots.findIndex(s=>s&&s.id===C().
  return p?{b:v?.scoreBefore??'—',a:v?.scoreAfter??'—',n:A.calNm(p.name),summary:v||null}:{b:S.scoreBefore,a:S.scoreAfter,n:'',summary:S}}
 // con quali scelte è stato calcolato il voto: due banchi con scelte diverse hanno voti diversi, e qui si vede perché
 const inSay=c=>(INQ.find(x=>x[0]===((c&&c.intensity)||'normal'))||INQ[0])[1],znSay=c=>((c&&c.intensity)||'normal')==='strong'||(c&&+c.limit)>=20000?'tutta la gamma':`fino a ${(c&&+c.limit)||500} Hz`;
-const votoCon=()=>`<p class="gsay votoc">${TR('Voto calcolato con:')} <b>${TR(inSay(C()))}</b>, ${TR(znSay(C()))}${C().bm.on&&(C().intensity||'normal')!=='soft'?', '+TR(`bassi al subwoofer fino a ${C().bm.xover} Hz`):''}. ${votoMosso()||TR('Se cambi le scelte in Ascolta cambia anche il voto.')}</p>`;
+const votoCon=()=>`<p class="gsay votoc">${TR('Voto calcolato con:')} <b>${TR(inSay(C()))}</b>, ${TR(znSay(C()))}${C().bm.on&&(C().intensity||'normal')!=='soft'?', '+TR(`bassi al subwoofer fino a ${C().bm.xover} Hz`):''}. ${votoMosso()||TR('Se cambi le scelte in Ascolta cambia anche il voto.')}${R&&R.art&&R.art.somma&&R.art.sup.some(x=>x.ch<8)?' '+TR('Nei bassi il voto guarda solo il subwoofer: con i bassi coordinati vale la riga «Casse e subwoofer insieme», in Ascolta › Bassi.'):''}</p>`;
 // il voto si rifà solo quando cambia una scelta: qui si dice quale, così un punto in più o in meno non sembra un errore. Con le stesse scelte il voto è sempre lo stesso
 let VM=null;
 function votoMosso(){const c=C(),k=calKey(),v=votoDi().a,g=(c.groups||{}).fr||{},s={'Curva':g.base==='custom'?JSON.stringify(g.pts):g.base,'Quanto correggere':c.intensity||'normal','Aumento massimo':c.maxBoost,'Zona corretta':+c.limit||500,'Bassi: da dove correggere':+c.loB||0,'Bassi dei diffusori al subwoofer':c.bm.on?c.bm.xover:0,'Tipo di filtro':c.mode},o=VM;
@@ -2150,16 +2198,19 @@ const slotName=i=>{const s=C().slots[i],p=s&&A.D.dsp.presets.find(q=>q.id===s.id
 // quanti subwoofer e su quali uscite della scheda (il sub 1 è il canale LFE)
 // risultato di più sub / bassi coordinati: prima e dopo, e che cosa fa ogni sorgente
 // voto e bassi delle stesse misure senza le casse d'appoggio: si calcola una volta per risultato, e non cambia niente
-const senzaAiuti=new WeakMap();function senzaArt(){if(!R||!R.art||!R.art.sup.some(s=>s.ch<8))return null;if(senzaAiuti.has(R))return senzaAiuti.get(R);
+const senzaAiuti=new WeakMap();function senzaArt(){if(!R||!R.art||!R.art.sup.some(s=>s.ch<8))return null;if(R.art.somma)return{q:R.art.somma};if(senzaAiuti.has(R))return senzaAiuti.get(R);
  const c=C(),art=c.art,R0=R,k0=mimoKey,r0=mimoRes;let v=null;try{const a=CAL.summary(R0);c.art={...art,on:false};const b=CAL.summary(compute());if(a&&b)v={con:a.scoreAfter,senza:b.scoreAfter,bc:a.bassAfter,bs:b.bassAfter}}catch(e){}finally{c.art=art;mimoKey=k0;mimoRes=r0}
  senzaAiuti.set(R0,v);return v}
-function artConf(){const v=senzaArt();if(!v)return'';const f=x=>x==null?'—':x.toFixed(1).replace('.',','),d=v.con-v.senza,peg=d<=-2,meg=d>=2;
+function artConf(){const v=senzaArt();if(!v)return'';const f=x=>x==null?'—':x.toFixed(1).replace('.',',');
+ // calcolo nuovo: si confronta la somma vera di casse e sub. Il voto su 100 guarda solo il canale del sub e qui ingannava
+ if(v.q){const a=v.q.senza,b=v.q.con,d=b.s-a.s,peg=d>=.4,meg=d<=-.4;return`<p class="note keep${peg?' bad':''}"><b>Casse e subwoofer insieme:</b> <span>irregolarità dei bassi</span> ${f(a.forma)} → ${f(b.forma)} dB · <span>differenza tra i posti</span> ${f(a.posti)} → ${f(b.posti)} dB <span>(da normali a coordinati, meno è meglio)</span>. <span>${peg?'Qui i bassi coordinati peggiorano: meglio spegnerli.':meg?'Qui i bassi coordinati aiutano.':'Qui cambia poco: scegli ad ascolto.'}</span></p>`}
+ const d=v.con-v.senza,peg=d<=-2,meg=d>=2;
  return`<p class="note keep${peg?' bad':''}"><b>Con le stesse misure:</b> <span>normali</span> ${v.senza} · <span>coordinati</span> ${v.con} <span>su 100</span>${v.bs!=null&&v.bc!=null?` · <span>picchi e buchi dei bassi</span> ${f(v.bs)} → ${f(v.bc)} dB`:''}. <span>${peg?'Qui i bassi coordinati peggiorano: meglio spegnerli.':meg?'Qui i bassi coordinati aiutano.':'Qui cambia poco: scegli ad ascolto.'}</span></p>`}
 function artBox(){if(R&&R.artFew&&C().art.on)return`<p class="note bad">Bassi coordinati in attesa: servono almeno 3 punti misurati con tutte le casse e il sub (ora ${measured().length}). Con meno punti il calcolo si adatterebbe a un solo posto.</p>`;
  if(!R||!R.art)return'';const r=R.art,b=r.before,a=r.after;const nm=k=>k>=8?NAMES[k]:A.LBL[k];
  if(!r.sup.length)return`<p class="note">Con queste misure le altre casse non migliorano i bassi: restano spente come aiuto (differenza tra i posti ${b.sdSeats.toFixed(1)} dB).</p>`;
  // Semplice: una riga. Esperto (.xp): irregolarità, rimbombo (EDT), bassi coordinati, livelli, ritardi e polarità di ogni cassa
- return`${artConf()}<p class="note keep"><b>Differenza dei bassi tra i posti:</b> ${b.sdSeats.toFixed(1)} → ${a.sdSeats.toFixed(1)} dB (meno è meglio).</p>${r.decay?`<p class="note keep"><b>Rimbombo dei bassi:</b> ${Math.round(b.edt)} → ${Math.round(a.edt)} ms (meno è meglio).</p>`:''}<p class="note keep">I bassi coordinati lavorano solo sotto l'incrocio: medi e alti restano gli stessi. Se i bassi suonano più forti, medi e alti possono sembrare più bassi: confronta i due banchi allo stesso volume.</p>${a.sdSeats>b.sdSeats+.2&&r.decay&&a.edt<b.edt?'<p class="note keep">Qui accorciano il rimbombo, ma non rendono i posti più uguali: tienili solo se all\'ascolto li preferisci.</p>':''}
+ return`${subNuovo()}${artConf()}<p class="note keep"${r.somma?' hidden':''}><b>Differenza dei bassi tra i posti:</b> ${b.sdSeats.toFixed(1)} → ${a.sdSeats.toFixed(1)} dB (meno è meglio).</p>${r.decay?`<p class="note keep"><b>Rimbombo dei bassi:</b> ${Math.round(b.edt)} → ${Math.round(a.edt)} ms (meno è meglio).</p>`:''}<p class="note keep">I bassi coordinati lavorano solo sotto l'incrocio: medi e alti restano gli stessi. Se i bassi suonano più forti, medi e alti possono sembrare più bassi: confronta i due banchi allo stesso volume.</p>${a.sdSeats>b.sdSeats+.2&&r.decay&&a.edt<b.edt?'<p class="note keep">Qui accorciano il rimbombo, ma non rendono i posti più uguali: tienili solo se all\'ascolto li preferisci.</p>':''}
   <details class="xp artdet"><summary>Dettagli tecnici</summary>
   <p class="note">Irregolarità ${b.sdFreq.toFixed(1)} → ${a.sdFreq.toFixed(1)} dB${r.decay?` · rimbombo (EDT) ${Math.round(b.edt)} → ${Math.round(a.edt)} ms`:''}.</p>
   ${r.mimo?`<p class="note"><b>Filtri dei bassi coordinati</b> (rispetto a solo livello e ritardo): differenza tra i posti ${r.mimo.before.sdSeats.toFixed(1)} → ${r.mimo.after.sdSeats.toFixed(1)} dB · irregolarità ${r.mimo.before.sdFreq.toFixed(1)} → ${r.mimo.after.sdFreq.toFixed(1)} dB · rimbombo ${Math.round(r.mimo.before.edt)} → ${Math.round(r.mimo.after.edt)} ms.</p>`:''}
@@ -2659,7 +2710,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
    M=null;R=null;mimoKey='';mimoRes=null;await saveM();ensure();c.cur=0;c.hasMic=true;delete c.savedKey;A.save();A.toast('Stesse scelte di prima: metti il microfono al punto 1. La calibrazione salvata resta al suo posto.');goTo('mis');return}
   case'lrsep':c.linkLR=!t.checked;A.save();R=null;break;
   case'nullt':nullTest();return;case'seqopen':c.seqOpen=!c.seqOpen;A.save();return;case'nullx':delete c.nullT;nMsg='';R=null;A.save();break;case'sqcen':if(c.seqSkip)delete c.seqSkip.center;c.seqCen=new Date().toISOString();A.save();break;case'sqcenx':delete c.seqCen;A.save();break;case'sqskip':c.seqSkip=Object.assign({},c.seqSkip,{[t.dataset.k]:true});if(t.dataset.k==='zero')zMsg='';if(t.dataset.k==='null')nMsg='';A.save();break;case'squnskip':if(c.seqSkip)delete c.seqSkip[t.dataset.k];zMsg=t.dataset.k==='zero'?'':zMsg;nMsg=t.dataset.k==='null'?'':nMsg;A.save();break;case'cpopen':c.cpOpen=!c.cpOpen;A.save();return;
-  case'subnuovo':M.sb=1;R=null;mimoKey='';mimoRes=null;await saveM();break;
+  case'subnuovo':M.sb=2;R=null;mimoKey='';mimoRes=null;await saveM();break;
   case'polfix':{const k=+t.dataset.k,f=polSet(),p=M.positions.find(Boolean);let ks=f.includes(k)?f.filter(x=>x!==k):[...f,k];c.polFix=ks.length?{d:p.date||M.date||'',ks}:null;R=null;
    // sinistra e destra al contrario: si gira quella che va contro centro e surround
    if(k<2&&ks.includes(k)){const conta=()=>{R=compute();return(R.front||[]).filter(q=>q.inv).length},a=conta();if(a){c.polFix={d:c.polFix.d,ks:ks.map(x=>x===k?1-k:x)};if(conta()>=a)c.polFix={d:c.polFix.d,ks}}R=null}

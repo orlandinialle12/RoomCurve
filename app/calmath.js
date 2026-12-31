@@ -1222,6 +1222,8 @@
      ne frena il guadagno. Si tiene solo se migliora davvero (posti più uguali, curva più liscia, rimbombo più corto).
      Tutto è calcolato sul filtro realizzabile: quello che dovrebbe uscire prima del tempo zero, o dopo la fine del FIR, non conta. ----------
      pos: [{w, sub:{re,im,arr,ir}, it:{k:{re,im,arr,ir}}}]   art: risultato di bassSupport   opts: {fs, xover, taps} */
+  // voto della somma finale (più basso è meglio): posti uguali, curva senza buchi, rimbombo. Sotto i 150 ms un rimbombo più corto non vale un buco
+  const votoSomma = (posti, forma, edt) => 1.2 * posti + 1.6 * forma + 0.005 * Math.max(150, edt || 0);
   function mimoRefine(pos, art, opts) {
     const fs = opts.fs || 48000, xo = opts.xover || 80, N = opts.taps || 16384, own = art.own || 0;
     const sups = art.sup || []; if (!sups.length || !pos.length) return null;
@@ -1322,8 +1324,27 @@
       const mc = sm.reduce((a, b) => a + b, 0) / sm.length;
       return voto(sd / sb.length, Math.sqrt(sm.reduce((t, v) => t + (v - mc) ** 2, 0) / sm.length));
     };
-    const b = evalX(initial);
-    let best = b;
+    // 3.26.0 (opts.finale, misure nuove): si giudica quello che si sente davvero, cioè cassa (tagliata sotto l'incrocio) + sub + casse d'appoggio in ogni punto, con livelli, EQ e
+    // ritardi veri. Prima contava solo la somma dei bassi, con poco peso vicino all'incrocio: lì gli aiuti potevano cancellare la cassa e scavare un buco che nessuno guardava
+    const fin = opts.finale ? finale(opts.finale) : null;
+    function finale({ ii, casse, catena, scala, tgt }) {
+      const nm = casse[0].length, J = ii.length, FF = ii.map(i => GRID[i]), n0 = FF.map(f => f * NF / fsd);
+      const Sg = pos.map((p, q) => ii.map((i, j) => mul(mul([p.sub.re[i] * scala[q], p.sub.im[i] * scala[q]], ex(FF[j], own)), catena[j])));
+      const Hg = pos.map((p, q) => sups.map(s => { const c = s.hp ? DSP.biquadCoefs('highpass', s.hp, DSP.BW_DB, 0, fs) : null, h = p.it[s.ch]; return ii.map((i, j) => { const v = mul([h.re[i] * scala[q], h.im[i] * scala[q]], catena[j]); return c ? mul(v, DSP.biquadH(c, FF[j], fs)) : v; }); }));
+      return (X, edt) => {
+        const x = X.map(([re, im]) => n0.map(q => { const a = Math.floor(q), t = q - a; return [re[a] * (1 - t) + re[a + 1] * t, im[a] * (1 - t) + im[a + 1] * t]; })); let sf = 0, ss = 0;
+        const s1 = Array.from({ length: nm }, () => new Float64Array(J)), s2 = Array.from({ length: nm }, () => new Float64Array(J));
+        for (let q = 0; q < pos.length; q++) for (let j = 0; j < J; j++) { let r = Sg[q][j][0], m = Sg[q][j][1]; for (let k = 0; k < K; k++) { const h = Hg[q][k][j], y = x[k][j]; r += h[0] * y[0] - h[1] * y[1]; m += h[0] * y[1] + h[1] * y[0]; }
+          for (let c = 0; c < nm; c++) { const M = casse[q][c][j], a = M[0] + r, b = M[1] + m, d = 10 * Math.log10(a * a + b * b + 1e-30); s1[c][j] += W[q] * d; s2[c][j] += W[q] * d * d; } }
+        for (let c = 0; c < nm; c++) { const e = new Float64Array(J); let sd = 0, mc = 0; for (let j = 0; j < J; j++) { const a = s1[c][j] / Wt; e[j] = a - tgt[j]; mc += e[j] / J; sd += Math.sqrt(Math.max(0, s2[c][j] / Wt - a * a)) / J; }
+          let t = 0; for (const v of e) t += (v < mc ? 1.6 : 1) * (v - mc) ** 2; sf += Math.sqrt(t / J) / nm; ss += sd / nm; }
+        return { sdSeats: ss, sdFreq: sf, edt, s: votoSomma(ss, sf, edt) }; };
+    }
+    const vale = X => { const r = evalX(X); return fin ? fin(X, r.edt) : r; };
+    // con opts.finale si parte dai filtri già trovati e si ritoccano
+    if (opts.da) { opts.da.forEach((c, k) => c.forEach((v, q) => { C[k][q] = v.slice(); })); for (let k = 0; k < K; k++) updY(k); }
+    const b = opts.finale ? evalX(initial) : vale(initial);
+    let best = opts.finale ? vale(Xc) : b;
     const steps = opts.steps || [0.3, 0.12];
     for (const st of steps) for (let k = 0; k < K; k++) for (let q = 0; q < cents.length; q++) for (const comp of [0, 1]) {
       let improved = true, guard = 0;
@@ -1331,7 +1352,7 @@
         improved = false;
         for (const sg of [1, -1]) {
           const keep = Xc[k]; C[k][q][comp] += sg * st; updY(k);
-          const r = okGain(k) ? evalX(Xc) : null;
+          const r = okGain(k) ? vale(Xc) : null;
           if (r && r.s < best.s - 1e-3) { best = r; improved = true; break; }
           C[k][q][comp] -= sg * st; Xc[k] = keep;
         }
@@ -1358,7 +1379,7 @@
       for (let i = 0; i < GRID.length; i++) { const f = GRID[i]; if (f > fEnd) break;
         for (let k = 0; k < K; k++) { const h = p.it[sups[k].ch]; let u = [h.re[i], h.im[i]]; if (hpH[k]) u = mul(u, DSP.biquadH(hpH[k], f, fs)); u = mul(u, Xg[k][i]); re[i] += u[0]; im[i] += u[1]; } }
       return { re, im, mag: re.map((r, i) => 10 * Math.log10(r * r + im[i] * im[i] + 1e-24)) }; });
-    return { fir, comb, before: b, after: a, better: a.s < b.s - 0.3, own };
+    return { fir, comb, before: b, after: a, better: a.s < b.s - 0.3, own, coef: C };
   }
   function csolve(Ar, Ai, br, bi) {
     const n = br.length, R = Ar.map(r => r.slice()), I = Ai.map(r => r.slice()), xr = br.slice(), xi = bi.slice();
@@ -1946,7 +1967,7 @@
     return { d: Math.max(...v.map(Math.abs)) * 343, ms: Math.round(m * 1e4) / 10, common: n > 1 && v.every(x => Math.abs(x - m) * 343 <= PT_FAR) };
   }
 
-  const api = { coppie, giraSicura, NOISE_F, noiseBands, noiseSig, noiseCheck, muti, livCassa, autoLo, tettoAlto, fermo, phaseGain, cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, pointShift, PT_FAR, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, snrBassi, inizioCurva, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
+  const api = { votoSomma, lr4H, coppie, giraSicura, NOISE_F, noiseBands, noiseSig, noiseCheck, muti, livCassa, autoLo, tettoAlto, fermo, phaseGain, cohNew, cohAdd, cohBands, SAFE_MAX, lateOnset, pointShift, PT_FAR, safeCap, bandPower, frontPhase, lrPhase, lrCands, shortFir, consistentAvg, towardTarget, linearFir, linTaps, linearDesign, RT_BANDS, octaveBand, decayTimes, rt60, rtPack, roomTarget, SPK, FURN, ROOM_DEF, levelRise, preRingDb, loudDiff, kWeightDb, naturalCurve, smoothDb, makePink, artPerChannel, smoothHF, averageW, mainBoostAt, HF, fdwDelta, fdwTime, waterfall, roomModes, irDec, bassIRs, edtIR, xoScore, polarityCheck, bandSeg, segCorr, mimoRefine, speakerAngles, placementAdvice, roomAdvice, faderOf, dbOfFader, splOf, refLevel, checkConn, summary, bassSupport, withSupport, fft, pow2, GRID, makeSweep, snrBassi, inizioCurva, deconvolve, onset, peakIndex, response, smooth, average, bandMean, parseCal, interpLog, TARGETS, targetPts, target, autoPEQ, designFIR, alignSub, alignSubMulti, spread, irEnc, irDec, convolve, stepResp, designMixed, delayFir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCal = api;
 })(typeof window !== 'undefined' ? window : globalThis);

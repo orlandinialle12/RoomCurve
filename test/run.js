@@ -18,6 +18,7 @@ require('./xover-budget.js');
 require('./xover-details.js');
 require('./xover-worker.js');
 require('./headroom.js');
+console.log(require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'bassi-coordinati.js')], { encoding: 'utf8' }).trim());
 require('./macros.js');
 let fail = 0, n = 0;
 const ok = (c, msg) => { n++; if (!c) { fail++; console.log('  NO  ' + msg); } };
@@ -1746,6 +1747,14 @@ console.log('3.21 Bassi: un rimbombo non nasconde il calo accanto, e lo sblocco 
     ok(su < 2 && su12 < 2, `bordo dei buchi stretti senza gradini: al massimo ${su.toFixed(2)} dB, sbloccato ${su12.toFixed(2)}`); }   // 2 dB: quanto faceva già la 3.21.0 di serie; sbloccato arrivava a 4
   { const v = { intero: false, low0: false }, a = fir(st(cu, calo10), v); ok(Math.abs(a[i] - 2) < .05 && JSON.stringify(a) === JSON.stringify(fir(st(cu, calo10), { ...v, sblocco: true })), 'misure di prima della 3.21: la correzione resta quella di prima'); }
   { const s = o => fir(st(cu, calo10), { isSub: true, fmin: 20, ...o }); ok(JSON.stringify(s({})) === JSON.stringify(s({ sblocco: true })), 'canale del sub: non cambia'); }
+}
+{
+  console.log('Barre dei livelli: le tacche spente stanno ferme');
+  const A = fs.readFileSync(path.join(__dirname, '../app/app.js'), 'utf8');
+  ok(/m\.style\.clipPath=c/.test(A) && !/m(In|Out)\.forEach\(\(m,.\)=>[^;]*style\.height/.test(A), 'la barra si scopre, non cambia altezza (con l\'altezza il disegno tremava)');
+  const VI = A.match(/const VI=[\s\S]*?\nfunction barra\(/)[0].replace(/\nfunction barra\($/, ''), f = new Function('LV', 'LO', VI + ';return{VI,VO,barreAvanti}'), LV = Array(8).fill(0), LO = Array(8).fill(0), b = f(LV, LO);
+  b.barreAvanti(1000); LO[0] = 0.8; for (let t = 1016; t < 1200; t += 16) b.barreAvanti(t); ok(b.VO[0] > 0.79 && b.VI[0] === 0, 'sale in meno di 2 decimi');
+  const v = b.VO[0]; LO[0] = 0; for (let t = 1200; t <= 1700; t += 16) b.barreAvanti(t); near(v - b.VO[0], 0.5 * 20 / 60, 0.02, 'scende di 20 dB al secondo');
 }
 {
   console.log('Bridge Toslink: blocchi Pulse da 1024 solo se attivo, 2048 di serie');
