@@ -682,7 +682,8 @@ async function nearMeasure(k,{filter=false,say=()=>{}}={}){
   const play=async(P,gDb,what)=>{const rg=righeSig(fs,1,P),sb=rgBufs(AC,rg)[0],T=rg.secs;
    const recs=recordAll();await sleep(400);const t0=AC.currentTime+0.3,src=AC.createBufferSource(),g=AC.createGain();src.buffer=sb;A.provaIn(gDb);A.applyVol();g.gain.value=Math.pow(10,(A.E.testDb-provaSu())/20);src.connect(g);g.connect(measOut(),0,A.wch(AC,k));src.start(t0);
    while(AC.currentTime<t0+T+0.8){if(cancel)break;say(what,Math.max(0,Math.min(1,(AC.currentTime-t0)/(T+0.8))));await sleep(100)}
-   g.disconnect();const o0=(await Promise.all(recs.map(r=>r.stop())))[0];try{src.stop()}catch(e){}if(cancel)return null;
+   g.disconnect();if(cancel){try{src.stop()}catch(e){}await Promise.allSettled(recs.map(r=>r.stop()));return null}   // Annulla: il suono si ferma subito, anche su RoomCurve OS
+   const o0=(await Promise.all(recs.map(r=>r.stop())))[0];try{src.stop()}catch(e){}if(cancel)return null;
    micSel(o0,0,[k],d=>{const sf=Math.round(t0*fs)-o0.first,q=sf-Math.round(fs*0.02);return CAL.levelRise(d,sf,sf+Math.round(T*fs),q-Math.round(fs*0.25),q)>=MIN_RISE?[k]:[]});let {data,first}=o0;
    const sf=Math.round(t0*fs)-first,rip=what==='mis'?RCRighe.riparaSicuro(data,null,sf,rg):null;if(rip)data=rip.data;   // pezzi di zeri aggiunti dal browser: si tolgono solo se poi il tempo è regolare
    let pk=0,clip=0;for(let j=0;j<data.length;j++){const v=Math.abs(data[j]);if(v>pk)pk=v;if(v>0.98)clip++}

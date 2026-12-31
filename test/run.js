@@ -1036,6 +1036,13 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   near(rel(nm), rel(boost), 0.01, 'normalizza downmix: il rapporto centro/frontale resta quello scelto');
   const quiet = D.engineConfig({ ...p0, dmNorm: true }, { layout: '2.0', fs: 48000 });
   near(quiet.MatPass[0].reduce((s, v) => s + Math.abs(v), 0), 1, 1e-6, 'normalizza downmix: senza boost scala comunque alla somma 1');
+  // 2.1 senza subwoofer: l'LFE finisce su L e R dopo la riduzione, quindi si normalizza alla fine
+  const ns = D.normPreset({ ...p0, suono: 2, noSub: true }), n0 = D.engineConfig(ns, { layout: '2.1', fs: 48000 }), n1 = D.engineConfig({ ...ns, dmNorm: true }, { layout: '2.1', fs: 48000 });
+  near(n1.MatPass[0].reduce((s, v) => s + Math.abs(v), 0), 1, 1e-6, 'normalizza downmix, 2.1 senza sub: somma 1 anche con l\'LFE');
+  near(n1.MatPass[0][3] / n1.MatPass[0][0], n0.MatPass[0][3] / n0.MatPass[0][0], 1e-6, 'normalizza downmix, 2.1 senza sub: l\'LFE non sale rispetto alle casse');
+  // calibrazione salvata prima della 3.20.0: il centrale resta com'era finché non la si salva di nuovo
+  const old = D.engineConfig({ ...p0, dialog: 6, calib: { date: 'x' } }, { layout: '2.0', fs: 48000 }), neu = D.engineConfig({ ...p0, dialog: 6, suono: 2, calib: { date: 'x' } }, { layout: '2.0', fs: 48000 });
+  near(rel(old), rel(base), 1e-6, 'calibrazione di prima: stesso centrale'); near(rel(neu) - rel(base), 6, 0.01, 'calibrazione nuova: centrale +6 dB');
 }
 { // chi ha salvato prima della 3.20.0 e non tocca niente sente lo stesso suono di allora: le correzioni valgono dal prossimo salvataggio
   console.log('Calibrazioni salvate prima della 3.20.0: stesso suono');
