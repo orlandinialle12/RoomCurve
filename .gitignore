@@ -4,9 +4,12 @@ engine/bin/
 engine/obj/
 build-log.txt
 build-ok.txt
+out/
 test/out/
 ansible/inventory/hosts.ini
 ansible/group_vars/all.yml
+dist-os-update/
+roomcurve-update-private.pem
 
 __pycache__/
 *.pyc
