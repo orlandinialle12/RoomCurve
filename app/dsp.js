@@ -189,10 +189,15 @@
     if (noSub) { const M = CL.filter(k => k !== 3), sc = lay.startsWith('2') ? Math.SQRT1_2 : 1, g = sc * Math.pow(10, (10 - 20 * Math.log10(M.length)) / 20);
       // l'LFE va a tutte le casse in ogni matrice: prima con All Channels acceso spariva del tutto senza sub
       for (const Mx of [pass, up, fill]) { for (const k of M) Mx[k][3] = g; for (let j = 0; j < 8; j++) Mx[3][j] = 0; } }
-    // Normalize volume on downmix: only after the LFE has reached its final coefficient (without a subwoofer it goes to L and R just above),
-    // otherwise the sum still exceeds 1 and the LFE rises against the other channels. One factor for every matrix, so switching between them never jumps
-    if (p.dmNorm && lay.startsWith('2')) { const m = Math.max(...pass.map(r => r.reduce((s, v) => s + Math.abs(v), 0)));
-      if (m > 1) for (const Mx of new Set([pass, up, fill])) for (const r of Mx) for (let j = 0; j < 8; j++) r[j] /= m; }
+    // Normalize volume on downmix like mpv/FFmpeg swresample: scale the whole fold uniformly (L/R included),
+    // after the LFE has reached its final coefficient, so every ratio (centre/front, LFE/front) stays chosen.
+    // DmNorm is the scale factor so the engines can use the untouched matrices when the source is plain stereo.
+    let dmNorm = 1;
+    if (p.dmNorm && lay.startsWith('2')) {
+      dmNorm = Math.max(...pass.map(r => r.reduce((s, v) => s + Math.abs(v), 0)));
+      if (dmNorm > 1) for (const Mx of new Set([pass, up, fill])) for (const r of Mx) for (let j = 0; j < 8; j++) r[j] /= dmNorm;
+      else dmNorm = 1;
+    }
     // calibrazioni dalla 3.21.0 (p.tetto), impianti stereo: L e R escono a livello pieno, come senza correzione. I 3 dB di margine per i film a più canali
     // riportati su due casse restano, ma come volume massimo (outVol in app.js) e non come abbassamento fisso: con la musica la correzione suonava 3 dB più piano
     if (p.tetto === true && lay.startsWith('2')) for (const Mx of new Set([pass, up, fill])) for (const r of Mx) for (let j = 0; j < 8; j++) r[j] *= Math.SQRT2;
@@ -211,7 +216,7 @@
     if (artOn) for (let k = 0; k < 8; k++) ch[k].DelayMs += A.latMs;
     const art = artOn ? { Dec: A.dec, Taps: Array.from({ length: 8 }, (_, j) => A.taps[j] ? Array.from({ length: 13 }, (_, s) => A.taps[j][s] ? Array.from(A.taps[j][s]) : null) : null),
       Pre: (p.ch[0] && p.ch[0].peq || []).filter(f => f.tone && f.on !== false && f.type === 'lowshelf').map(f => coef(f.type, f.f, f.q, f.g)) } : null;
-    const cfg = { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, ...(o.measuring ? { Measuring: true } : {}), Upmix: p.upmix || 'off', MatPass: pass, MatUp: up, MatFill: fill, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
+    const cfg = { Art: art, Layout: n7 ? 8 : 6, Bypass: o.dspOn === false || !!o.bypass, ...(o.measuring ? { Measuring: true } : {}), Upmix: p.upmix || 'off', ...(dmNorm > 1 ? { DmNorm: dmNorm } : {}), MatPass: pass, MatUp: up, MatFill: fill, UpStyle: p.upStyle || 'full', UpAdaptive: false, UpPost: [], UpPostDelayMs: 0, UpDelayMs: [0, 0, 0, 0, 0, 0, 0, 0]   // All Channels: niente filtri o ritardi sui surround, livelli tutti uguali
       ,BmOn: !!p.bm.on && lay !== '2.0' && !noSub, BmHp: lr4('highpass', p.bm.xover, fs), BmLp: lr4('lowpass', p.bm.xover, fs), BmLfe: lr4('lowpass', p.bm.lfeLpf, fs), BmSubGain: Math.pow(10, p.bm.subGain / 20),
       Ch: ch.map((c, k) => k < 8 ? c : { Gain: 1, DelayMs: 0, Peq: [], Fir: null, BmHp: null, BmLp: null, Large: true }),
       Sup: artOn ? [] : [...(Array.isArray(p.bassSup) && lay !== '2.0' ? p.bassSup : []).filter(x => x && CL.includes(x.ch) && x.ch !== 3 && ch[x.ch].Gain !== 0 && ch[3].Gain !== 0)

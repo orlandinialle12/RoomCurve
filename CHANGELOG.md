@@ -11,7 +11,7 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 - **Corretto un errore con le casse girate**. Se RoomCurve aveva girato una cassa collegata al contrario e i bassi coordinati erano accesi, quella cassa aiutava il subwoofer nel verso sbagliato. Se è il tuo caso, riapri la calibrazione, controlla e salva di nuovo. Senza bassi coordinati non cambia niente.
 - **Rumore rosa più preciso con il subwoofer**. La distorsione del sub finiva nella misura di un'altra cassa, di solito la sinistra, tra 100 e 200 Hz. Adesso cade su righe lasciate vuote. In 5.1 un punto dura circa 17 secondi invece di 9; in stereo e 2.1 non cambia.
 - **Livelli in alto a destra più calmi**: le tacche spente non tremano più e le barre scendono con regolarità.
-- **Uscita stereo con volume pari per tutti i canali**, facoltativa (**Jordan Koehn**, controllata da **Stefano Barucchi**). Per chi ascolta film in 2.0 o 2.1. È spenta di serie; accesa, la musica stereo suona 6–8 dB più piano.
+- **Uscita stereo con volume pari per tutti i canali**, facoltativa (**Jordan Koehn**, controllata da **Stefano Barucchi**). Per chi ascolta film in 2.0 o 2.1. È spenta di serie. La musica stereo resta al suo livello.
 - **RoomCurve OS: «Annulla» ferma subito la misura**, e c'è un pulsante per cercare di nuovo il microfono (**Jordan Koehn**).
 - **Le calibrazioni salvate restano identiche.** Le novità su bassi e rumore rosa sono provate con i calcoli e con misure vere già fatte, non ancora ascoltate.
 
@@ -21,7 +21,7 @@ All releases in one place, newest first. Full notes (English and Italian) are on
 - **Fixed an error with flipped speakers**. If RoomCurve had flipped a speaker wired the wrong way round and coordinated bass was on, that speaker helped the subwoofer with the wrong polarity. If this is your case, reopen the calibration, check it and save again. Without coordinated bass nothing changes.
 - **More precise pink noise with a subwoofer**. Subwoofer distortion ended up in the measurement of another speaker, usually the left one, between 100 and 200 Hz. It now falls on lines left empty. In 5.1 a point takes about 17 seconds instead of 9; stereo and 2.1 do not change.
 - **Calmer levels at the top right**: the unlit segments no longer shimmer and the bars fall evenly.
-- **Stereo output with every channel at the same level**, optional (**Jordan Koehn**, checked by **Stefano Barucchi**). For films in 2.0 or 2.1. It is off by default; when on, stereo music plays 6–8 dB quieter.
+- **Stereo output with every channel at the same level**, optional (**Jordan Koehn**, checked by **Stefano Barucchi**). For films in 2.0 or 2.1. It is off by default. Stereo music keeps its level.
 - **RoomCurve OS: “Cancel” stops the measurement at once**, and there is a button to look for the microphone again (**Jordan Koehn**).
 - **Saved calibrations stay identical.** The changes to bass and pink noise were tested with calculations and with real measurements already taken, not by listening yet.
 
