@@ -1031,6 +1031,68 @@ console.log('RTA: rumore rosa ideale letto piatto sui terzi d\'ottava');
   for (const l of ['2.0', '2.1']) { const x = c(l); ok([0, 1].every(k => x.MatUp[k][k] === x.MatPass[k][k]), l + ': con All Channels automatico la musica non salta di 3 dB dopo 2 secondi'); }
   ok(c('5.1').MatUp[0][0] === 1 && c('7.1').MatPass[3][3] === 1, '5.1 e 7.1: niente cambia');
 }
+{ // impianti 2.0/2.1: il boost del centrale e la normalizzazione valgono anche nella matrice di downmix / 2.0/2.1 layouts: the centre boost and normalization also apply to the downmix matrix
+  console.log('Downmix 2.0: centrale +6 dB e normalizzazione');
+  const D = require('../app/dsp.js'), db = v => 20 * Math.log10(v), p0 = D.defPreset('dm');
+  const base = D.engineConfig(p0, { layout: '2.0', fs: 48000 }), boost = D.engineConfig({ ...p0, dialog: 6 }, { layout: '2.0', fs: 48000 });
+  const rel = x => db(x.MatPass[0][2] / x.MatPass[0][0]);
+  near(rel(base), -3.01, 0.01, 'downmix 2.0: centrale -3 dB rispetto al frontale');
+  near(rel(boost) - rel(base), 6, 0.01, 'dialoghi +6 dB nel downmix 2.0: centrale +6 dB');
+  const nm = D.engineConfig({ ...p0, dialog: 6, dmNorm: true }, { layout: '2.0', fs: 48000 });
+  near(nm.MatPass[0].reduce((s, v) => s + Math.abs(v), 0), 1, 1e-6, 'normalizza downmix: somma dei coefficienti per uscita = 1');
+  near(rel(nm), rel(boost), 0.01, 'normalizza downmix: il rapporto centro/frontale resta quello scelto');
+  ok(nm.DmNorm > 1, 'normalizza downmix: il fattore DmNorm è passato al motore');
+  near(nm.MatPass[0][0] * nm.DmNorm, base.MatPass[0][0], 1e-9, 'normalizza downmix stereo: L resta al suo livello');
+  near(nm.MatPass[1][1] * nm.DmNorm, base.MatPass[1][1], 1e-9, 'normalizza downmix stereo: R resta al suo livello');
+  near(nm.MatPass[0][2] * nm.DmNorm, boost.MatPass[0][2], 1e-9, 'normalizza downmix stereo: anche il centrale resta com\'era');
+  const quiet = D.engineConfig({ ...p0, dmNorm: true }, { layout: '2.0', fs: 48000 });
+  near(quiet.MatPass[0].reduce((s, v) => s + Math.abs(v), 0), 1, 1e-6, 'normalizza downmix: senza boost scala comunque alla somma 1');
+  // 2.1 senza subwoofer: l'LFE finisce su L e R dopo la riduzione, quindi si normalizza alla fine
+  const ns = D.normPreset({ ...p0, suono: 2, noSub: true }), n0 = D.engineConfig(ns, { layout: '2.1', fs: 48000 }), n1 = D.engineConfig({ ...ns, dmNorm: true }, { layout: '2.1', fs: 48000 });
+  near(n1.MatPass[0].reduce((s, v) => s + Math.abs(v), 0), 1, 1e-6, 'normalizza downmix, 2.1 senza sub: somma 1 anche con l\'LFE');
+  near(n1.MatPass[0][3] / n1.MatPass[0][0], n0.MatPass[0][3] / n0.MatPass[0][0], 1e-6, 'normalizza downmix, 2.1 senza sub: l\'LFE non sale rispetto alle casse');
+  near(n1.MatPass[0][0] * n1.DmNorm, n0.MatPass[0][0], 1e-9, 'normalizza downmix, 2.1 senza sub: il percorso stereo resta intatto');
+  for (const lay of ['2.0', '2.1']) for (const q of [{}, { noSub: true }, { noSub: true, suono: 2 }, { suono: 2, tetto: true }]) {
+    const off = D.engineConfig({ ...p0, ...q }, { layout: lay, fs: 48000 }), on = D.engineConfig({ ...p0, ...q, dmNorm: true }, { layout: lay, fs: 48000 });
+    const un = on.MatPass.map(r => r.map(v => v * on.DmNorm));
+    ok(un.every((r, k) => r.every((v, j) => Math.abs(v - off.MatPass[k][j]) < 1e-9)) && on.MatUp.every((r, k) => r.every((v, j) => Math.abs(v * on.DmNorm - off.MatUp[k][j]) < 1e-9)), `${lay}: la matrice stereo intatta ricostruisce quella senza normalizzazione (${JSON.stringify(q)})`);
+    if (!q.tetto) ok(on.MatPass.every(r => r.reduce((s, v) => s + Math.abs(v), 0) <= 1 + 1e-9), `${lay}: normalizza downmix tiene ogni uscita entro 1 (${JSON.stringify(q)})`);
+  }
+  const CC = require('../app/camilla.js'), cm = D.engineConfig({ ...p0, suono: 2, dmNorm: true }, { layout: '2.0', fs: 48000 });
+  const dBuild = cfg => { const b = CC.build(cfg, { samplerate: 48000, chunksize: 1024, capture: { type: 'Pulse', channels: 8 }, playback: { type: 'Pulse', channels: 2 }, inOrder: 'wav', outOrder: 'wav' });
+    const row = b.mixers.rc_ingresso.mapping.find(m => m.dest === 0), s = row && row.sources.find(x => x.channel === 0); return s ? s.gain : 0; };
+  near(dBuild({ ...cm, DmStereo: false }), cm.MatPass[0][0], 1e-6, 'CamillaDSP multicanale: usa la matrice normalizzata');
+  near(dBuild({ ...cm, DmStereo: true }), cm.MatPass[0][0] * cm.DmNorm, 1e-6, 'CamillaDSP stereo: usa la matrice intatta');
+  const dm = { stereo: true, silentMs: 0 };
+  CC.detectDownmixStereo(dm, [0.5, 0.5, 0, 0, 0, 0, 0, 0], 100); ok(dm.stereo === true, 'normalizza downmix: stereo puro resta stereo');
+  CC.detectDownmixStereo(dm, [0.5, 0.5, 0.4, 0, 0, 0, 0, 0], 100);
+  const gMulti = dBuild({ ...cm, DmStereo: dm.stereo });
+  ok(dm.stereo === false, 'normalizza downmix: il centrale attivo passa a multicanale');
+  for (let i = 0; i < 50; i++) CC.detectDownmixStereo(dm, [0.5, 0.5, 0, 0, 0, 0, 0, 0], 100);
+  ok(dm.stereo === false && dBuild({ ...cm, DmStereo: dm.stereo }) === gMulti, 'normalizza downmix: 5 s di soli L/R restano multicanale, stessa matrice');
+  CC.detectDownmixStereo(dm, [0.5, 0.5, 0.4, 0, 0, 0, 0, 0], 100);
+  ok(dm.stereo === false && dBuild({ ...cm, DmStereo: dm.stereo }) === gMulti, 'normalizza downmix: il centrale torna senza cambiare livello');
+  for (let i = 0; i < 19; i++) CC.detectDownmixStereo(dm, [0, 0, 0, 0, 0, 0, 0, 0], 100);
+  ok(dm.stereo === false, 'normalizza downmix: meno di 2 s di silenzio non sbloccano');
+  CC.detectDownmixStereo(dm, [0, 0, 0, 0, 0, 0, 0, 0], 100);
+  ok(dm.stereo === false, 'normalizza downmix: 2 s di silenzio da soli non tornano stereo');
+  { // 5.1 -> silence -> 5.1 -> silence -> stereo
+    const q = { stereo: true, silentMs: 0 };
+    CC.detectDownmixStereo(q, [0.5, 0.5, 0.4, 0, 0, 0, 0, 0], 100);
+    for (let i = 0; i < 20; i++) CC.detectDownmixStereo(q, [0, 0, 0, 0, 0, 0, 0, 0], 100);
+    CC.detectDownmixStereo(q, [0.5, 0.5, 0.4, 0, 0, 0, 0, 0], 100);
+    ok(q.stereo === false, 'normalizza downmix: 5.1 -> silenzio -> 5.1 resta normalizzato (nessun salto dopo la pausa)');
+    for (let i = 0; i < 20; i++) CC.detectDownmixStereo(q, [0, 0, 0, 0, 0, 0, 0, 0], 100);
+    ok(q.stereo === false, 'normalizza downmix: 5.1 -> silenzio -> 5.1 -> silenzio resta normalizzato');
+    CC.detectDownmixStereo(q, [0.5, 0.5, 0, 0, 0, 0, 0, 0], 100);
+    ok(q.stereo === true, 'normalizza downmix: 5.1 -> silenzio -> 5.1 -> silenzio -> stereo torna alla matrice intatta');
+  }
+  CC.detectDownmixStereo(dm, [0.5, 0.5, 0, 0, 0, 0, 0, 0], 100);
+  ok(dm.stereo === true, 'normalizza downmix: dopo lo sblocco lo stereo resta intatto');
+  // calibrazione salvata prima della 3.20.0: il centrale resta com'era finché non la si salva di nuovo
+  const old = D.engineConfig({ ...p0, dialog: 6, calib: { date: 'x' } }, { layout: '2.0', fs: 48000 }), neu = D.engineConfig({ ...p0, dialog: 6, suono: 2, calib: { date: 'x' } }, { layout: '2.0', fs: 48000 });
+  near(rel(old), rel(base), 1e-6, 'calibrazione di prima: stesso centrale'); near(rel(neu) - rel(base), 6, 0.01, 'calibrazione nuova: centrale +6 dB');
+}
 { // chi ha salvato prima della 3.20.0 e non tocca niente sente lo stesso suono di allora: le correzioni valgono dal prossimo salvataggio
   console.log('Calibrazioni salvate prima della 3.20.0: stesso suono');
   const D = require('../app/dsp.js'), eq = [{ type: 'peaking', f: 47.5, q: 12, g: 6 }], mk = q => D.normPreset({ ch: [{ peq: eq }], limiter: { on: true, auto: true }, night: true, ...q }), v = mk({}), n = mk({ suono: 2 });
@@ -1378,10 +1440,45 @@ require('./stanza.js')(ok);
         const BS = require('fs').readFileSync(require('path').join(__dirname, '../engine/Bitstream.cs'), 'utf8');
         const PG = require('fs').readFileSync(require('path').join(__dirname, '../engine/Program.cs'), 'utf8');
         const bo = AJ5.match(/const bitsOn=\(\)=>[^\n]*/)[0];
-        const B = (eng, layout, cam) => new Function('D', 'camMode', bo + ';return bitsOn()')({ eng, dsp: { layout } }, () => cam);
+        const B = (eng, layout, cam, plat = 'win32') => new Function('D', 'camMode', 'PLAT', bo + ';return bitsOn()')({ eng, dsp: { layout } }, () => cam, plat);
         ok(!B({}, '5.1', false) && B({ bits: 'ac3' }, '5.1', false) && B({ bits: 'eac3' }, '5.1', false) && !B({ bits: 'ac3' }, '7.1', false) && !B({ bits: 'ac3' }, '5.1', true) && !B({ bits: 'dts' }, '5.1', false), 'uscita codificata: solo AC3/E-AC-3, solo motore di Windows, solo fino al 5.1, spenta di serie');
+        ok(B({ bits: 'ac3' }, '5.1', true, 'linux') && !B({ bits: 'eac3' }, '5.1', true, 'linux') && !B({ bits: 'ac3' }, '7.1', true, 'linux') && !B({ bits: 'ac3' }, '5.1', true, 'darwin') && !B({ bits: 'ac3' }, '5.1', true, 'linux.nope'), 'Linux/CamillaDSP: solo AC3 5.1, non E-AC-3 né 7.1 né macOS');
+        ok(B({ bits: 'auto' }, '5.1', true, 'linux') && !B({ bits: 'auto' }, '7.1', true, 'linux') && !B({ bits: 'auto' }, '5.1', false, 'linux') && !B({ bits: 'auto' }, '5.1', true, 'win32'), 'Linux/CamillaDSP: automatico stereo PCM / 5.1 AC3, solo su Linux CamillaDSP e fino al 5.1');
+        const CE5 = require('fs').readFileSync(require('path').join(__dirname, '../app/camengine.js'), 'utf8'), CA5 = require('fs').readFileSync(require('path').join(__dirname, '../app/camilla.js'), 'utf8'), PL5 = require('fs').readFileSync(require('path').join(__dirname, '../app/pulse-linux.js'), 'utf8'), HD5 = require('fs').readFileSync(require('path').join(__dirname, '../server/headless.js'), 'utf8'), MN5 = require('fs').readFileSync(require('path').join(__dirname, '../main.js'), 'utf8'), CM5 = require('fs').readFileSync(require('path').join(__dirname, '../app/cm6206.js'), 'utf8');
+        const SC5 = require('../app/spdif-cards.js'), PM5 = require('../app/pulse-linux.js');
+        ok(/const ac3On =/.test(CE5) && /bitstream: 'ac3'/.test(CE5) && /enable_rate_adjust: direct \|\|/.test(CA5) && /device: 'rc_a52'/.test(CA5) && /device: 'rc_optical'/.test(CA5) && /AsyncSinc/.test(CA5), 'Linux AC3: CamillaDSP usa l\'uscita a52 (rc_a52) e PCM ottico (rc_optical) con rate adjust e resampler');
+        ok(/function releaseCard\(/.test(PL5) && /function restoreCard\(/.test(PL5) && /type a52/.test(PL5) && /iec958:CARD=/.test(PL5) && /function hasIec958/.test(PL5) && /function sinkAlsa/.test(PL5), 'Linux AC3: la scheda esce da PipeWire per l\'a52 e poi torna; il target si ricava dalla scheda vera e verifica IEC958');
+        ok(/releaseCard\(bit\)/.test(HD5) && /restoreCard\(\)/.test(HD5) && /releaseCard\(bit\)/.test(MN5) && /restoreCard\(\)/.test(MN5) && /SpdifCards\.enable\(bit, mode\)/.test(HD5) && /SpdifCards\.enable\(bit, mode\)/.test(MN5) && /SpdifCards\.disable\(\)/.test(HD5) && /SpdifCards\.disable\(\)/.test(MN5), 'Linux AC3: server e programma liberano la scheda, accendono il profilo della scheda e ripristinano tutto');
+        ok(SC5.profileFor({ components: 'USB0d8c:0102', card: 'ICUSBAUDIO7D' }).id === 'cm6206-hid' && SC5.profileFor({ components: 'USB0d8c:0102', card: 'ICUSBAUDIO7D' }).needsHid && SC5.profileFor({ components: 'USB08bb:2704', card: 'DAC' }).id === 'alsa-iec958' && /PCM2704/.test(SC5.profileFor({ components: 'USB08bb:2704', card: 'DAC' }).warning), 'profili schede: CM6206 con HID, altre schede IEC958 generiche (con avviso PCM2704)');
+        ok(PM5.a52Options({ bitrate: 448 }).bitrate === 448 && /bitrate 448/.test(PM5.a52Conf('DAC', { bitrate: 448 })) && /iec958:CARD=DAC,DEV=0/.test(PM5.opticalConf('DAC', '0')), 'a52 e PCM ottico: opzioni e scheda configurabili');
+        ok(/function setOptical\(mode\)/.test(CM5) && /mode === 'ac3'/.test(CM5) && /mode === 'pcm'/.test(CM5) && /0x8000/.test(CM5) && /0x0002/.test(CM5) && /function setAc3\(on\)/.test(CM5) && /readReg\(fd, 0\)/.test(CM5), 'CM6206: il registro HID passa a S/PDIF master (AC3 o PCM) e torna al DAC analogico');
+        ok(/normBitstream/.test(HD5) && /bitstream: bs/.test(HD5) && /bitstream: bitOpts\(\)/.test(CE5), 'Linux AC3: l\'ultima correzione ricorda uscita codificata, PCM ottico e modalità automatica');
+        ok(/bitDet/.test(CE5) && /CC\.detectDownmixStereo\(bitDet, inp, AUTO_TICK_MS\)/.test(CE5) && !/AUTO_CH_THRESHOLD/.test(CE5) && /applyAutoBitSwitch/.test(CE5) && /bitstream: 'pcm'/.test(CE5), 'automatico: usa lo stesso rilevamento stereo/multicanale del downmix per PCM ottico / AC3');
+        { // uscita a 6 canali ma sorgente stereo: deve restare PCM; il multicanale resta AC3 anche nei passaggi L/R o in pausa
+          // 6 output channels but a stereo source: stay on PCM; multichannel stays on AC-3 through L/R-only passages and pauses
+          const CAM = require('../app/camilla.js');
+          const pcmBase = { samplerate: 48000, chunksize: 1024, bridge: true, bitstream: 'pcm', capture: { type: 'Pulse', device: 'roomcurve.monitor', channels: 6 }, playback: { type: 'Pulse', device: 'sink', channels: 6 }, inOrder: 'wav', outOrder: 'wav' };
+          const ac3Low = CAM.pulseOpts({ ...pcmBase, bitstream: 'ac3' }, true), pcmLow = CAM.pulseOpts(pcmBase, true);
+          ok(ac3Low.chunksize === 2048 && ac3Low.playback.device === 'rc_a52' && pcmLow.chunksize === 1024 && pcmLow.playback.device === 'rc_optical', 'AC3 ottico: blocchi almeno 2048 anche col bridge a 1024 (a52 va in Broken pipe con 1024); il PCM ottico resta a 1024');
+          const fn = CE5.match(/  function stepAutoBitstream\(inp\) \{[\s\S]*?\n  \}/)[0];
+          const auto = new Function('CC', 'autoMode', 'measuringNow', 'AUTO_TICK_MS', `
+            let autoBitMode = 'pcm', bitDet = { stereo: true, silentMs: 0 };
+            ${fn}
+            return { step: stepAutoBitstream, mode: () => autoBitMode };
+          `)(CAM, () => true, () => false, 100);
+          const st = [0.5, 0.5, 0, 0, 0, 0, 0, 0], mc = [0.5, 0.5, 0.4, 0, 0, 0, 0, 0], sil = [0, 0, 0, 0, 0, 0, 0, 0];
+          let sw = false; for (let i = 0; i < 30; i++) sw = auto.step(st) || sw;
+          ok(!sw && auto.mode() === 'pcm', 'automatico con 6 canali d\'uscita e stereo in riproduzione: resta PCM');
+          ok(auto.step(mc) === true && auto.mode() === 'ac3', 'automatico: il centrale attivo passa ad AC3');
+          for (let i = 0; i < 50; i++) sw = auto.step(st) || sw;
+          ok(!sw && auto.mode() === 'ac3', 'automatico: 5 s di soli L/R restano AC3');
+          for (let i = 0; i < 20; i++) auto.step(sil);
+          ok(auto.mode() === 'ac3' && auto.step(sil) === false, 'automatico: 2 s di silenzio da soli non tornano PCM');
+          ok(auto.step(st) === true && auto.mode() === 'pcm', 'automatico: dopo 2 s di silenzio lo stereo torna PCM');
+        }
+        ok(/function renderBits\(/.test(AJ5) && /e3\.hidden=linux/.test(AJ5) && /ea\.hidden=!linux/.test(AJ5) && /Amplificatore che accetta solo audio compresso/.test(IH5) && /option value="auto"/.test(IH5), 'Linux AC3: opzione visibile solo col motore giusto, E-AC-3 nascosto e automatico disponibile su Linux');
         ok(/bitstream:bitsOn\(\)\?D\.eng\.bits:''\}\)/.test(AJ5) && /const viaVirt=\(\)=>camMode\(\)\|\|\(D\.eng\.mode\|\|'exclusive'\)!=='shared'\|\|bitsOn\(\);/.test(AJ5), 'codificato: il motore lo riceve all\'avvio e le misure passano dalla scheda virtuale');
-        ok(/<div class="adv bitrow" id="bitRow">/.test(IH5) && /<option value="ac3">Sì, con AC3 5\.1/.test(IH5) && /<option value="eac3">Sì, con E-AC-3 5\.1 · solo HDMI/.test(IH5) && !/Dolby/.test(IH5 + AJ5.match(/bitNote[^\n]*/)[0]), 'opzione in Esperto, con i nomi AC3 ed E-AC-3 e senza marchi');
+        ok(/<div class="adv bitrow" id="bitRow">/.test(IH5) && /<option value="ac3">Sì, con AC3 5\.1/.test(IH5) && /<option value="auto">Automatico: stereo in PCM, 5\.1 in AC3/.test(IH5) && /<option value="eac3">Sì, con E-AC-3 5\.1 · solo HDMI/.test(IH5) && !/Dolby/.test(IH5 + AJ5.match(/bitNote[^\n]*/)[0]), 'opzione in Esperto, con i nomi AC3, E-AC-3 e automatico e senza marchi');
         ok(/if \(bitsCodec != null\)\s*\{\s*try \{ warn = OpenBitstream\(\); mode = bitsCodec; \}/.test(EN) && /if \(bitsCodec == null && mode == "exclusive"\)/.test(EN) && /if \(bitsCodec == null && mode == "shared"\)/.test(EN), 'motore: il percorso PCM (esclusivo, ASIO, condiviso) resta quello di prima quando il codificato è spento');
         ok(/"-c:a", codec == "eac3" \? "eac3" : "ac3"/.test(BS) && /"-f", "spdif", "pipe:1"/.test(BS) && /0000000a-0cea-0010-8000-00aa00389b71/.test(BS) && /00000092-0000-0010-8000-00aa00389b71/.test(BS), 'motore: AC3 ed E-AC-3 in IEC 61937 con i formati di Windows giusti');
         ok(/--test-bitstream/.test(PG) && /lastBits = \(string\)n\["bitstream"\]/.test(PG), 'motore: comando di avvio e autotest dell\'uscita codificata');
