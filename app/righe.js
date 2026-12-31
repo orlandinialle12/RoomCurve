@@ -8,21 +8,26 @@
   const fft = CAL.fft, F1 = 18, F2 = 21000, RMS = 0.25, SETTLE = 1, USE = 2;   // un periodo di assestamento, due che si usano
   // il periodo dura lo stesso tempo a ogni frequenza della scheda: fisso in campioni, a 192 kHz durava un quarto e nei bassi le righe erano troppo rade (fino a 5 dB di errore)
   const volte = fs => Math.max(1, Math.pow(2, Math.round(Math.log2((fs || 48000) / 48000))));
+  /* Il sub distorce più delle altre casse. Con righe k mod n, la seconda armonica del sub cadeva sulle righe di un'altra cassa (in 5.1 sulla sinistra) e tra 100 e 200 Hz
+     quella cassa si leggeva sbagliata anche di qualche dB. Con un sub i gruppi di righe sono pari, il sub sta a metà e il gruppo 0 resta muto: somme e differenze di righe del
+     sub cadono o sul gruppo muto o sul suo, a qualsiasi ordine, mai su un'altra cassa. sub: posto del sub tra le casse, -1 = nessuno (righe di prima) */
+  const gruppi = (n, sub = -1) => { if (!(sub >= 0) || n < 2) return { m: n, posti: Array.from({ length: n }, (_, i) => i) }; const m = n + 1 + (n + 1) % 2, liberi = Array.from({ length: m }, (_, i) => i).filter(i => i && i !== m / 2); return { m, posti: Array.from({ length: n }, (_, c) => c === sub ? m / 2 : liberi.shift()) }; };
   const period = (n, fs) => (n <= 2 ? 65536 : n <= 6 ? 131072 : 262144) * volte(fs);
   // segnale di ogni cassa: righe k con k mod n = posto della cassa, ampiezza rosa, picchi abbassati
-  function make(fs, n, P = period(n, fs)) {
+  function make(fs, n, P0, sub) {
+    const { m, posti } = gruppi(n, sub), P = P0 || period(m, fs);
     const lo = Math.max(2, Math.ceil(F1 * P / fs)), hi = Math.min(P / 2 - 1, Math.floor(Math.min(F2, fs * 0.46) * P / fs)); let seed = 1234;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, sig = [], sr = [], si = [];
     for (let c = 0; c < n; c++) {
-      const re = new Float64Array(P), im = new Float64Array(P), ph = new Float64Array(P / 2); for (let k = lo; k <= hi; k++) if (k % n === c) ph[k] = 2 * Math.PI * rnd();
-      const spec = g => { re.fill(0); im.fill(0); for (let k = lo; k <= hi; k++) if (k % n === c) { const a = g / Math.sqrt(k), x = a * Math.cos(ph[k]), y = a * Math.sin(ph[k]); re[k] = x; im[k] = y; re[P - k] = x; im[P - k] = -y; } };
+      const re = new Float64Array(P), im = new Float64Array(P), ph = new Float64Array(P / 2); for (let k = lo; k <= hi; k++) if (k % m === posti[c]) ph[k] = 2 * Math.PI * rnd();
+      const spec = g => { re.fill(0); im.fill(0); for (let k = lo; k <= hi; k++) if (k % m === posti[c]) { const a = g / Math.sqrt(k), x = a * Math.cos(ph[k]), y = a * Math.sin(ph[k]); re[k] = x; im[k] = y; re[P - k] = x; im[P - k] = -y; } };
       let rms = 1; for (let it = 0; it < 5; it++) {
         spec(1); fft(re, im, true); let s = 0; for (const v of re) s += v * v; rms = Math.sqrt(s / P); if (it === 4) break;
-        const L = 2.5 * rms; for (let i = 0; i < P; i++) { re[i] = Math.max(-L, Math.min(L, re[i])); im[i] = 0; } fft(re, im); for (let k = lo; k <= hi; k++) if (k % n === c) ph[k] = Math.atan2(im[k], re[k]);
+        const L = 2.5 * rms; for (let i = 0; i < P; i++) { re[i] = Math.max(-L, Math.min(L, re[i])); im[i] = 0; } fft(re, im); for (let k = lo; k <= hi; k++) if (k % m === posti[c]) ph[k] = Math.atan2(im[k], re[k]);
       }
       const g = RMS / rms, x = Float32Array.from(re, v => v * g); spec(g); sig.push(x); sr.push(re.slice(0, P / 2 + 1)); si.push(im.slice(0, P / 2 + 1));
     }
-    return { fs, n, P, lo, hi, sig, sr, si, secs: (SETTLE + USE) * P / fs };
+    return { fs, n, m, posti, P, lo, hi, sig, sr, si, secs: (SETTLE + USE) * P / fs };
   }
   // da suonare: i periodi uno dopo l'altro, con inizio e fine morbidi. Un pezzo in più in coda copre il ritardo delle schede
   function render(S, c, tail = 0.5) {
@@ -53,19 +58,19 @@
   /* rec: registrazione; sf: campione in cui è partito il suono. Per ogni cassa: risposta all'impulso (ir), da quanti campioni dopo la partenza
      comincia (off), rapporto segnale/rumore. In più: differenza tra gli orologi (ppm) e se la misura è stabile */
   function analyze(rec, sf, S) {
-    const { fs, n, P, lo, hi } = S, need = sf + (SETTLE + USE) * P; if (need > rec.length + P * 0.02) return { bad: 'corta' };
+    const { fs, n, P, lo, hi } = S, m = S.m || n, need = sf + (SETTLE + USE) * P; if (need > rec.length + P * 0.02) return { bad: 'corta' };
     // quanto ci mette il suono ad arrivare: il primo pezzo, prima c'è silenzio, si confronta con quello mandato
     const W = Math.min(32768 * volte(fs), P / 2), Q = 131072 * volte(fs), a = new Float64Array(Q), b = new Float64Array(Q), c = new Float64Array(Q), d = new Float64Array(Q); for (let i = 0; i < Q / 2; i++) a[i] = rec[sf + i] || 0; for (let k = 0; k < n; k++) for (let i = 0; i < W; i++) c[i] += S.sig[k][i];
     fft(a, b); fft(c, d); for (let i = 0; i < Q; i++) { const w = i < Q / 2 ? i : Q - i, g = w * fs / Q < 100 ? 0 : w; const r = (a[i] * c[i] + b[i] * d[i]) * g, m = (b[i] * c[i] - a[i] * d[i]) * g; a[i] = r; b[i] = m; } fft(a, b, true);
-    // il segnale di ogni cassa si somiglia ogni P/n campioni: l'arrivo vero è il primo, quindi si cerca solo lì
-    let top = 0, L0 = 0; for (let i = 0; i < Math.min(Q / 2 - W, Math.floor(P / n)); i++) { const v = Math.hypot(a[i], 0); if (v > top) { top = v; L0 = i; } }
+    // il segnale di ogni cassa si somiglia ogni P/m campioni: l'arrivo vero è il primo, quindi si cerca solo lì
+    let top = 0, L0 = 0; for (let i = 0; i < Math.min(Q / 2 - W, Math.floor(P / m)); i++) { const v = Math.hypot(a[i], 0); if (v > top) { top = v; L0 = i; } }
     // orologi diversi: si riporta la registrazione alla velocità giusta
     let step = 1, y = null, last = 0; for (let it = 0; it < 4; it++) { y = resample(rec, sf + SETTLE * P * step, step, USE * P); last = lag(spec(y, 0, P), spec(y, P, P), S); if (Math.abs(last) < 0.001) break; step *= 1 + last / P; if (Math.abs(step - 1) > 0.002) return { bad: 'orologio', ppm: Math.round((step - 1) * 1e6) }; }
-    const A = spec(y, 0, P), B = spec(y, P, P), len = Math.floor(P / n), s0 = Math.max(0, L0 - Math.round(fs * 0.1)), out = [];
+    const A = spec(y, 0, P), B = spec(y, P, P), len = Math.floor(P / m), s0 = Math.max(0, L0 - Math.round(fs * 0.1)), out = [];
     let sg = 0, no = 0;
     for (let k = 0; k < n; k++) {
       const R = [new Float64Array(P), new Float64Array(P)], N2 = [new Float64Array(P), new Float64Array(P)];
-      for (let q = lo; q <= hi; q++) { if (q % n !== k) continue; const xr = S.sr[k][q], xi = S.si[k][q], p = xr * xr + xi * xi, f = q * fs / P, w = n * Math.min(1, Math.max(0, Math.log2(f / F1) * 6), Math.max(0, Math.log2(hi * fs / P / f) * 24));
+      for (let q = lo; q <= hi; q++) { if (q % m !== (S.posti ? S.posti[k] : k)) continue; const xr = S.sr[k][q], xi = S.si[k][q], p = xr * xr + xi * xi, f = q * fs / P, w = m * Math.min(1, Math.max(0, Math.log2(f / F1) * 6), Math.max(0, Math.log2(hi * fs / P / f) * 24));
         for (const [T, r, m] of [[R, (A.re[q] + B.re[q]) / 2, (A.im[q] + B.im[q]) / 2], [N2, (A.re[q] - B.re[q]) / 2, (A.im[q] - B.im[q]) / 2]]) { const hr = (r * xr + m * xi) / p * w, hi2 = (m * xr - r * xi) / p * w; T[0][q] = hr; T[1][q] = hi2; T[0][P - q] = hr; T[1][P - q] = -hi2; } }
       fft(R[0], R[1], true); fft(N2[0], N2[1], true); const ir = new Float32Array(len); let pk = 0, e = 0; for (let i = 0; i < len; i++) { ir[i] = R[0][(s0 + i) % P]; pk = Math.max(pk, Math.abs(ir[i])); e += N2[0][(s0 + i) % P] ** 2; }
       const fo = Math.round(len * 0.08); for (let i = 0; i < fo; i++) ir[len - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fo);
@@ -82,7 +87,7 @@
      Un salto proprio tra i due periodi li sposta di netto e da solo sembrerebbe una differenza di orologi: per questo si guarda anche l'ultimo quarto dell'assestamento */
   const PEZZI = 16, SIMILI = 0.5, SALTO = 2;   // SALTO, in campioni a 48 kHz: sopra, il punto si rifà (con 4 campioni persi la curva sbaglia già fino a 7 dB, con 1 circa 1 dB)
   function salto(rec, sf, S) {
-    const { P } = S, n = P / PEZZI, a0 = sf + SETTLE * P, lim = Math.floor(P / (2 * S.n)), A = spec(rec, a0, P), e = new Float64Array(2 * P + 1); for (let i = 0; i < 2 * P; i++) { const v = rec[a0 + i % P] || 0; e[i + 1] = e[i] + v * v; }
+    const { P } = S, n = P / PEZZI, a0 = sf + SETTLE * P, lim = Math.floor(P / (2 * (S.m || S.n))), A = spec(rec, a0, P), e = new Float64Array(2 * P + 1); for (let i = 0; i < 2 * P; i++) { const v = rec[a0 + i % P] || 0; e[i + 1] = e[i] + v * v; }
     let mi = Infinity, ma = -Infinity;
     for (let w = -PEZZI / 4; w < PEZZI; w++) {   // sotto 0: fine dell'assestamento, un periodo prima di A invece che uno dopo
       const b0 = w < 0 ? a0 + w * n : a0 + P + w * n, m = ((w * n) % P + P) % P;
@@ -143,5 +148,5 @@
     const on = (x, y) => (CAL.onset(x.ir, fs).onset + x.off - CAL.onset(y.ir, fs).onset - y.off) / fs, a = sw.map((x, i) => x.sub ? q[i].t : on(x, r.ch[i]));
     return { ok: true, d: q.map(x => x.t - q[0].t), a: a.map((x, i) => sw[i].sub ? x - q[0].t : x - a[0]), c, ppm: r.ppm };
   }
-  return { make, render, analyze, salto, measure, ripara, riparaSicuro, shift, times, timeSig: (fs, n) => make(fs, n, TP(n, fs)), timeSecs: (fs, n) => (SETTLE + USE) * TP(n, fs) / fs, secs: n => (SETTLE + USE) * period(n), period, volte, SETTLE, USE };
+  return { make, render, analyze, salto, measure, ripara, riparaSicuro, shift, times, timeSig: (fs, n) => make(fs, n, TP(n, fs)), timeSecs: (fs, n) => (SETTLE + USE) * TP(n, fs) / fs, secs: (n, sub) => (SETTLE + USE) * period(gruppi(n, sub).m), gruppi, period, volte, SETTLE, USE };
 });

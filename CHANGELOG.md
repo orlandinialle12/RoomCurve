@@ -3,6 +3,28 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
+## 3.26.0 — in preparazione / not released yet
+
+**Italiano**
+
+- **Bassi coordinati rifatti** (segnalazione di **cheekit56**). Le casse che aiutano il subwoofer potevano scavare un buco vicino all'incrocio. Ora RoomCurve prova più soluzioni, calcola come si sommano davvero casse e subwoofer in ogni punto e tiene la migliore. Accanto alla scelta leggi quel risultato. Vale per le misure nuove; per quelle vecchie c'è un pulsante, senza rimisurare.
+- **Corretto un errore con le casse girate**. Se RoomCurve aveva girato una cassa collegata al contrario e i bassi coordinati erano accesi, quella cassa aiutava il subwoofer nel verso sbagliato. Se è il tuo caso, riapri la calibrazione, controlla e salva di nuovo. Senza bassi coordinati non cambia niente.
+- **Rumore rosa più preciso con il subwoofer**. La distorsione del sub finiva nella misura di un'altra cassa, di solito la sinistra, tra 100 e 200 Hz. Adesso cade su righe lasciate vuote. In 5.1 un punto dura circa 17 secondi invece di 9; in stereo e 2.1 non cambia.
+- **Livelli in alto a destra più calmi**: le tacche spente non tremano più e le barre scendono con regolarità.
+- **Uscita stereo con volume pari per tutti i canali**, facoltativa (**Jordan Koehn**, controllata da **Stefano Barucchi**). Per chi ascolta film in 2.0 o 2.1. È spenta di serie; accesa, la musica stereo suona 6–8 dB più piano.
+- **RoomCurve OS: «Annulla» ferma subito la misura**, e c'è un pulsante per cercare di nuovo il microfono (**Jordan Koehn**).
+- **Le calibrazioni salvate restano identiche.** Le novità su bassi e rumore rosa sono provate con i calcoli e con misure vere già fatte, non ancora ascoltate.
+
+**English**
+
+- **Coordinated bass redone** (reported by **cheekit56**). The speakers that help the subwoofer could dig a hole near the crossover. RoomCurve now tries several solutions, calculates how speakers and subwoofer really add up at every point and keeps the best one. You read that result next to the choice. It applies to new measurements; older ones get a button, with no need to measure again.
+- **Fixed an error with flipped speakers**. If RoomCurve had flipped a speaker wired the wrong way round and coordinated bass was on, that speaker helped the subwoofer with the wrong polarity. If this is your case, reopen the calibration, check it and save again. Without coordinated bass nothing changes.
+- **More precise pink noise with a subwoofer**. Subwoofer distortion ended up in the measurement of another speaker, usually the left one, between 100 and 200 Hz. It now falls on lines left empty. In 5.1 a point takes about 17 seconds instead of 9; stereo and 2.1 do not change.
+- **Calmer levels at the top right**: the unlit segments no longer shimmer and the bars fall evenly.
+- **Stereo output with every channel at the same level**, optional (**Jordan Koehn**, checked by **Stefano Barucchi**). For films in 2.0 or 2.1. It is off by default; when on, stereo music plays 6–8 dB quieter.
+- **RoomCurve OS: “Cancel” stops the measurement at once**, and there is a button to look for the microphone again (**Jordan Koehn**).
+- **Saved calibrations stay identical.** The changes to bass and pink noise were tested with calculations and with real measurements already taken, not by listening yet.
+
 ## 3.25.0 — 2026-12-30
 
 **Italiano**

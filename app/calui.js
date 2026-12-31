@@ -705,7 +705,7 @@ window.RCNear={measure:nearMeasure,cancel:()=>{cancel=true},busy:()=>busy,device
 /* 3.16.21: con WASAPI esclusivo e ASIO il suono di misura passa dal motore, che per l'ascolto cambia di pochissimo la velocità per seguire i due orologi.
    In misura spostava gli arrivi (circa 3 ms falsi tra L e R) e spalmava la fase: si aspetta che il motore sia davvero in «misura», a velocità fissa */
 async function clockHold(){if(A.viaVirt()){await A.applyDSP();await sleep(700)}}
-let rgSig=new Map();function righeSig(fs,n,P){const k=[fs,n,P||0].join();if(!rgSig.has(k)){if(rgSig.size>3)rgSig.clear();rgSig.set(k,P?RCRighe.make(fs,n,P):RCRighe.make(fs,n))}return rgSig.get(k)}
+let rgSig=new Map();function righeSig(fs,n,P,sub=-1){const k=[fs,n,P||0,sub].join();if(!rgSig.has(k)){if(rgSig.size>3)rgSig.clear();rgSig.set(k,RCRighe.make(fs,n,P,sub))}return rgSig.get(k)}
 // i suoni di una misura, pronti prima di partire: il calcolo non deve rubare tempo alla partenza
 const rgBufs=(AC,rg,tail)=>Array.from({length:rg.n},(_,i)=>{const y=RCRighe.render(rg,i,tail),b=AC.createBuffer(1,y.length,rg.fs);b.getChannelData(0).set(y);return b});
 const isSub=k=>k===3||k>=8,rgS=(x,k)=>(isSub(k)&&x.snrLo!=null?x.snrLo:x.snr)-10;
@@ -719,7 +719,7 @@ const diaChiudi=(esito,motivo)=>{const x=RCDiaMis.chiudi({esito,...(motivo?{moti
 // due segnali: rumore rosa a righe alterne di Mauro Ottonello (di serie) oppure sweep. Con lo sweep le casse suonano una dopo l'altra e alla fine, per qualche
 // secondo, tutte insieme: le differenze d'arrivo vengono da lì, quindi con lo stesso metodo e la stessa precisione del rumore rosa (RCRighe.times)
 const swOn=()=>C().segnale==='sweep';
-const ptSecs=()=>{const n=chans().length;return Math.round(swOn()?n*(SWEEP_T+GAP)+(n>1?RCRighe.timeSecs(48000,n):0)+1:RCRighe.secs(n)/48000+1)};
+const ptSecs=()=>{const n=chans().length;return Math.round(swOn()?n*(SWEEP_T+GAP)+(n>1?RCRighe.timeSecs(48000,n):0)+1:RCRighe.secs(n,chans().indexOf(3))/48000+1)};
 const sigSel=()=>`<label class="wztimer">Segnale di misura <select data-v="segnale" aria-label="Segnale di misura"><option value="rosa"${swOn()?'':' selected'}>Rumore rosa veloce (consigliato)</option><option value="sweep"${swOn()?' selected':''}>Sweep</option></select></label>`;
 /* ---------- il punto dopo parte da solo ----------
    Finito bene un punto si ha il tempo di spostare il microfono e il successivo parte da sé, senza tornare al PC. Si ferma con un tocco, con Esc, cambiando
@@ -816,7 +816,7 @@ async function measure(pi){let auto=-1;
   if(macOn())RCMac.fresh();await openMics();await clockHold();const AC=ctxM(),fs=AC.sampleRate,chs=chans();diaApri('punto '+(pi+1));
   // rumore rosa a righe alterne, tutte le casse insieme (righe.js, metodo di Mauro Ottonello). Suonando insieme, uno scivolamento o un salto del tempo
   // tra scheda e microfono sposta tutte le casse allo stesso modo: la differenza tra loro resta quella vera. Con lo sweep (SW) serve a prendere i tempi
-  const SW=swOn(),rg=SW?chs.length>1?RCRighe.timeSig(fs,chs.length):null:righeSig(fs,chs.length),rb=rg?rgBufs(AC,rg):null,sweep=SW?CAL.makeSweep(fs,SWEEP_T):null,sb=SW?AC.createBuffer(1,sweep.length,fs):null;if(SW)sb.getChannelData(0).set(sweep);
+  const SW=swOn(),rg=SW?chs.length>1?RCRighe.timeSig(fs,chs.length):null:righeSig(fs,chs.length,0,chs.indexOf(3)),rb=rg?rgBufs(AC,rg):null,sweep=SW?CAL.makeSweep(fs,SWEEP_T):null,sb=SW?AC.createBuffer(1,sweep.length,fs):null;if(SW)sb.getChannelData(0).set(sweep);
   const again=!!(M&&M.positions[pi]&&!spkNew&&M.arr===arrKey());
   const recs=activeCapture=await beginPointCapture();if(cancel){msg='Misura annullata';return}
   const t0=AC.currentTime+0.3,starts=chs.map((_,i)=>SW?t0+i*(SWEEP_T+GAP):t0),tB=SW?t0+chs.length*(SWEEP_T+GAP):t0,tRef=rg?tB+rg.secs:tB-GAP,end=(rg?tRef:tB)+0.55,suona=(b,k,t,g0)=>{const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=outGain(k)*g0;s.connect(g);g.connect(measOut(),0,A.wch(AC,k));scheduled.push(s);s.start(t)};
