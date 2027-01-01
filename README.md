@@ -176,6 +176,10 @@ The Linux and macOS packages are also built automatically by GitHub Actions for 
 
 ## Italiano
 
+**Novità  della  3.26.1**
+-  Volume  prove:  75  e  85  dB  veri  (Stefano  Barucchi,  fonometro;  PR  #88);  livelli  precedenti/predefinito  e  tetto  -6  dBFS  invariati;  calibrazioni  salvate  identiche
+
+
 **Novità della 3.26.0**
 
 - Bassi coordinati rifatti: RoomCurve sceglie in base a come si sommano davvero casse e subwoofer (segnalazione di cheekit56). Per le misure già fatte premi «Ricalcola i bassi»
