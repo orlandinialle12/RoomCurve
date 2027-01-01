@@ -3,8 +3,16 @@
 All releases in one place, newest first. Full notes (English and Italian) are on the
 [Releases page](https://github.com/orlandinialle12/RoomCurve/releases).
 
-## 3.26.0 — 2026-12-31
+##  3.26.1  -  2027-01-01
+**Italiano**
 
+-  **Volume  prove:  75  e  85  dB  veri**  (Stefano  Barucchi,  fonometro;  PR  #88).  Livelli  precedenti,  predefinito  e  tetto  -6  dBFS  invariati;  calibrazioni  salvate  identiche.  Prova  impianto  vero/Mac  consigliata.
+
+**English**
+
+-  **Test  volume:  true  75  and  85  dB**  (Stefano  Barucchi,  meter;  PR  #88).  Previous  levels,  default  and  -6  dBFS  ceiling  unchanged;  saved  calibrations  identical.  Real-system/Mac  test  recommended.
+
+## 3.26.0 — 2026-12-31
 **Italiano**
 
 - **Bassi coordinati rifatti** (segnalazione di **cheekit56**). Le casse che aiutano il subwoofer potevano scavare un buco vicino all'incrocio. Ora RoomCurve prova più soluzioni, calcola come si sommano davvero casse e subwoofer in ogni punto e tiene la migliore. Il risultato si legge accanto alla scelta. Vale per le misure nuove; per quelle già fatte premi «Ricalcola i bassi», senza rimisurare.
