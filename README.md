@@ -17,7 +17,8 @@ Every app on the PC (VLC, YouTube, games) plays through RoomCurve and is correct
 👥 **Facebook group / Gruppo Facebook: [RoomCurve - Free Room Correction](https://www.facebook.com/groups/1474232074906003)**: questions, measurements, news / domande, misure, novità
 ☕ **Support / Sostieni: [ko-fi.com/roomcurve](https://ko-fi.com/roomcurve)**: RoomCurve is free; donations are voluntary / RoomCurve è gratis; le donazioni sono facoltative
 
-> 🆕 **Stable version 3.26.0, for everyone.** RoomCurve updates itself; calibrations and data stay, and saved calibrations sound the same.
+> 🆕 **Stable version 3.26.1, for everyone.** RoomCurve updates itself; calibrations and data stay, and saved calibrations sound the same.
+>  -  3.26.1:  true  75/85  dB  test  volume  (Stefano  Barucchi,  meter;  PR  #88);  previous/default  levels  and  -6  dBFS  ceiling  unchanged
 > - 3.26.0: coordinated bass redone and judged on how speakers and subwoofer really add up (reported by cheekit56), with a fix for flipped speakers (measurements already made: “Recalculate the bass”); more precise pink noise with a subwoofer; calmer level meters; single speaker correction on RoomCurve OS stops at once (Jordan Koehn)
 > - 3.25.0: optional crossover comparison between speakers and subwoofer (cheekit56); iPod output on RoomCurve OS installs from scratch (Jordan Koehn)
 > - 3.24.1: a loud subwoofer is no longer reported as weak (Stefano Barucchi); a speaker wired the wrong way round is reported only when it is clear; coordinated bass compared with and without; more complete report; browser control from iPad and phone much faster
