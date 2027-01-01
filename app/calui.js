@@ -69,8 +69,31 @@ window.__calRefresh=()=>{if(location.hash==='#calibrazione'&&!busy)render()};
 // Un solo limite manuale per stato, cursore e canale successivo.
 /* volume delle prove (richiesta di Mauro Ottonello): quanto forte devono arrivare al microfono. Di serie 10 dB più piano di prima: con lo sweep la curva
    cambia di 0,1 dB in una stanza normale. Chi ha rumore in casa può alzarlo. Vale da quando si regola il volume; i livelli già salvati restano. */
-const VPQ=[['low','Molto basso',-42],['soft','Basso (consigliato)',-38],['loud','Più forte, per stanze rumorose',-28]],goalOf=c=>(VPQ.find(x=>x[0]===c.vq)||VPQ[1])[2];
-const vpBox=()=>`<label class="vpq">Volume delle prove <select data-v="vq" aria-label="Volume delle prove">${VPQ.map(([k,l])=>`<option value="${k}"${goalOf(C())===VPQ.find(x=>x[0]===k)[2]?' selected':''}>${l}</option>`).join('')}</select></label>`;
+const VPQ=[['low','Molto basso',-42],['soft','Basso (consigliato)',-38],['loud','Più forte, per stanze rumorose',-28],['spl75','75 dB veri, con fonometro',-38,75],['spl85','85 dB veri, con fonometro (forte)',-38,85]];
+/* 75 e 85 dB veri: gli altri livelli sono letture del microfono, e quanti dB fanno in stanza cambia da un microfono all'altro. Qui serve una lettura del fonometro
+   (sensUser): il «Sens Factor» del file non basta, perché dipende anche dal guadagno interno del microfono. Vale per una cassa alla volta; insieme suonano più forte */
+const vqOf=c=>VPQ.find(x=>x[0]===c.vq)||VPQ[1],splSens=c=>{const m=(c.mics||[])[0];return m&&m.sensUser!=null&&Number.isFinite(+m.sensUser)?+m.sensUser:null},
+ splOn=c=>vqOf(c)[3]!=null&&splSens(c)!=null,goalOf=c=>splOn(c)?vqOf(c)[3]-94+splSens(c):vqOf(c)[2],MIC_TOP=-15;   // MIC_TOP: più su il microfono si satura sui picchi del rumore
+const volTxt=(c,v)=>v==null?'—':splOn(c)?Math.round(CAL.splOf(v,splSens(c)))+' dB SPL':v+' dB';
+// sweep, che ha la stessa ampiezza a ogni frequenza: a 0,4 ha la forza media del rumore di «Regola il volume» (−11 dBFS RMS); intero sarebbe 8 dB più forte
+const SW_SPL=0.4;
+const vpBox=()=>`<label class="vpq">Volume delle prove <select data-v="vq" aria-label="Volume delle prove">${VPQ.map(([k,l])=>`<option value="${k}"${vqOf(C())[0]===k?' selected':''}>${l}</option>`).join('')}</select></label>${vqOf(C())[3]!=null?splBox():''}`;
+// taratura con il fonometro: una cassa suona, il microfono legge, si scrive quanto segna il fonometro
+let FT=null;
+function splBox(){const c=C();if(FT)return`<div class="wzrow"><span>Metti il fonometro accanto al microfono (pesatura C, lento) e scrivi i dB che leggi.</span><input id="vmSpl" type="number" min="50" max="100" step="0.1" placeholder="dB" aria-label="dB letti sul fonometro" style="width:7em"><button class="act" data-c="vmok">Conferma</button><button data-c="vmno">Annulla</button></div>`;
+ return splSens(c)==null?`<p class="note">Per avere dB veri il microfono va tarato una volta con un fonometro. Abbassa l'amplificatore prima di cominciare.</p><div class="wzrow"><button data-c="vmgo">Tara con il fonometro</button></div>`
+  :`<p class="note">Microfono tarato con il fonometro. Vale finché non cambi il suo volume. I dB sono per una cassa alla volta: quando suonano insieme il totale è più alto.</p><div class="wzrow"><button class="sm" data-c="vmgo">Rifai la taratura</button></div>`}
+const micPow=async()=>{let p=0,pk=-150;for(let j=0;j<10;j++){const l=micLevel(mics[0]);p+=Math.pow(10,l.rms/10);pk=Math.max(pk,l.peak);await sleep(150)}return{rms:10*Math.log10(p/10),pk}};
+async function vmGo(){if(busy)return;if(camOff()){A.toast('Prima avvia la correzione');return}stopLevel();busy=true;
+ try{await openMics();await sleep(300);const k=chans().includes(2)?2:chans()[0],q=await micPow();FT={quiet:q.rms};startLevel(k)}catch(e){FT=null;msg=errMsg(e)}finally{busy=false;render()}}
+function vmNo(){FT=null;stopLevel();render()}
+async function vmOk(){const v=parseFloat(String(($('#vmSpl')||{}).value).replace(',','.'));if(busy||!FT)return;if(!(v>=50&&v<=100)){A.toast('Scrivi i dB letti sul fonometro, tra 50 e 100');return}
+ if(!levelTest){A.toast('Il suono di prova si è fermato: rifai la taratura');vmNo();return}
+ const q=FT.quiet;busy=true;let r;try{r=await micPow()}catch(e){r=null}finally{busy=false}
+ if(!r||!FT||!levelTest){vmNo();return}
+ if(r.pk>-1){A.toast('Il microfono è saturo: abbassa il suo volume in Windows e rifai la taratura');vmNo();return}
+ if(r.rms<q+10){A.toast('Il suono di prova è troppo vicino al rumore della stanza: alza un po\' l\'amplificatore e rifai la taratura');vmNo();return}
+ const c=C();c.mics[0].sensUser=Math.round((r.rms-v+94)*100)/100;c.volRead={};A.save();msg='';vmNo();A.toast('Microfono tarato: ora premi «Regola il volume»')}
 /* 3.21.0 (prova di Mauro Ottonello sulla 3.20.0: con 2 dB i bassi non si sentivano): di serie l'aumento massimo è 6 dB, sempre con le protezioni (vedi protOn).
    Il valore nuovo entra solo quando si misura di nuovo il punto 1 (o si caricano misure): riaprire una calibrazione di prima non cambia niente */
 const MB0=6;function newBase(){const c=C();M.bz=1;M.z2=1;M.sb=2;if(!c.mb3){c.mb3=1;if(c.maxBoost===2)c.maxBoost=MB0}}
@@ -381,11 +404,13 @@ let noiseB=null;
 // il numero lo fanno stanza, microfono e volume: nessun filtro lo può alzare, e si dice
 function noiseSay(){const RUML='<small class="note keep">Dipende da stanza, microfono e volume delle casse, non dalla correzione: con ogni tipo di filtro resta lo stesso. Sale solo con più silenzio o con le casse più forti.</small>';const c=C(),r=busy?null:CAL.noiseCheck(noiseB,c.volRead);if(!r)return'';
  if(!r.low.length)return`<p class="noisel ok">Rumore di fondo: la misura gli sta sopra di almeno ${r.min} dB in ogni fascia. ${RUML}</p>`;
- const hz=r.low.map(f=>f<1000?Math.floor(f):f/1000+'k').join(', '),su=goalOf(c)<-28&&Object.keys(c.volRead).every(k=>c.volRead[k]==null||outDb(+k)<=-10);
+ const hz=r.low.map(f=>f<1000?Math.floor(f):f/1000+'k').join(', '),su=goalOf(c)<-28&&c.vq!=='spl85'&&Object.keys(c.volRead).every(k=>c.volRead[k]==null||outDb(+k)<=-10);
  return su?`<p class="noisel warn">Rumore di fondo vicino alla misura a ${hz} Hz: mancano circa ${r.miss} dB. Spegni ventole e condizionatori e chiudi le finestre; se non basta, scegli un «Volume delle prove» più forte. ${RUML}</p>`
   :`<p class="noisel warn">Rumore di fondo vicino alla misura a ${hz} Hz: mancano circa ${r.miss} dB. Spegni ventole e condizionatori e chiudi le finestre; se non basta, alza un po' l'amplificatore e regola di nuovo il volume. ${RUML}</p>`;
 }
-async function autoVolume(){if(busy)return;stopLevel();if(camOff()){msg=A.camMode()?'Con CamillaDSP il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».':'Con l\'uscita esclusiva o ASIO il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».';render();return}autoVol=true;busy=true;cancel=false;noiseB=null;
+async function autoVolume(){if(busy)return;stopLevel();FT=null;
+ if(vqOf(C())[3]!=null&&(!splOn(C())||goalOf(C())>MIC_TOP)){msg=splOn(C())?'Il microfono si saturerebbe a questo volume: abbassa il suo volume in Windows e rifai la taratura con il fonometro.':'Il microfono va prima tarato con il fonometro: premi «Tara con il fonometro», oppure scegli un altro volume delle prove.';render();return}
+ if(camOff()){msg=A.camMode()?'Con CamillaDSP il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».':'Con l\'uscita esclusiva o ASIO il segnale di prova passa dalla correzione: avviala al passo Collega, poi premi di nuovo «Regola il volume».';render();return}autoVol=true;busy=true;cancel=false;noiseB=null;
  try{await openMics();const m=mics[0],c=C(),goal=goalOf(c),read={},RX=m.ans.map(()=>({})),lev=async(n,put)=>{const S=m.ans.map(()=>0);for(let j=0;j<n;j++){m.ans.forEach((a,q)=>{S[q]+=anLevel(a).rms});await sleep(120)}S.forEach((v,q)=>put(q,v/n))},Q=m.ans.map(()=>-150);
   if(m.ans.length>1)await lev(5,(q,v)=>{Q[q]=v});
   for(const k of chans()){if(cancel)break;msg=`Ascolto ${NAMES[k]}…`;paintVol();startLevel(k);await sleep(1400);
@@ -400,10 +425,12 @@ async function autoVolume(){if(busy)return;stopLevel();if(camOff()){msg=A.camMod
    for(const k of ok){c.chGain[k]=clamp(Math.round((Math.min(-6,need[k])-c.level)*2)/2,-20,12);c.volRead[k]=Math.round((read[k]+outDb(k)-old[k])*10)/10}}
   for(const k of Object.keys(read).map(Number))if(read[k]<=-75)c.volRead[k]=null;
   if(ok.includes(3))delete c.subAuto;   // nuova regolazione automatica del sub: gli altri la seguono
-  const low=ok.filter(k=>c.volRead[k]<goal-6),deaf=Object.keys(read).map(Number).filter(k=>read[k]<=-75);
+  const SP=splOn(c),low=ok.filter(k=>c.volRead[k]<goal-(SP?1.5:6)),deaf=Object.keys(read).map(Number).filter(k=>read[k]<=-75);
   msg=!ok.length?'Il microfono non ha sentito nessuna cassa: controlla che il microfono scelto sia quello giusto, che la correzione sia avviata e che l\'amplificatore sia acceso e non in muto. I volumi non sono stati cambiati.'
    :deaf.length?`Il microfono non ha sentito ${deaf.map(k=>A.LBL[k]).join(', ')}: controlla cavi e uscite di queste casse. Le altre sono state regolate.`
+   :low.length&&SP?`Alza il volume dell'amplificatore e regola di nuovo: non arrivano a ${vqOf(c)[3]} dB ${low.map(k=>`${A.LBL[k]} (${volTxt(c,c.volRead[k])})`).join(', ')}. RoomCurve non spinge il segnale di prova sopra −6 dB.`
    :low.length?`Il microfono legge basso (${low.map(k=>A.LBL[k]).join(', ')}). Prima controlla che il volume di ingresso del microfono in Windows sia a 100: se è basso, l'impianto dovrebbe suonare troppo forte per compensare, e RoomCurve non spinge il segnale di prova sopra −6 dB. Con il microfono a 100, alza semmai un po' il volume dell'amplificatore. La misura riesce bene anche intorno a −45 dB.`
+   :SP?`Livelli a posto: ogni cassa da sola arriva a circa ${vqOf(c)[3]} dB veri (segnale di prova a ${c.level} dB).`
    :`Livelli a posto: tutti i canali arrivano al microfono intorno a ${goal} dB (segnale di prova a ${c.level} dB).`;
   // due secondi e mezzo di silenzio, senza alcun suono: il rumore della stanza per fasce
   // (sul Mac con l'ingresso del sistema la registrazione parte solo insieme a un suono: resta il numero unico qui accanto)
@@ -701,7 +728,7 @@ async function nearMeasure(k,{filter=false,say=()=>{}}={}){
   return{ir:Float32Array.from(ir.slice(i0,o.peak+Math.round(fs*0.15)),v=>v*sc),fs,snr:Math.round(snr),level:Math.round(g),peak:Math.round(r.pk)}
  }finally{A.E.spkOff=false;busy=false;cancel=false;A.measureEnd()}}
 window.RCNear={measure:nearMeasure,cancel:()=>{cancel=true},busy:()=>busy,devices:micDevices,close:()=>{if(!busy)closeMics()},open:openMics,level:()=>mics[0]?micLevel(mics[0]):null,
- setMic(id,label){const c=ensure(),m=c.mics[0];if(m.deviceId===id)return;m.deviceId=id;m.label=label;closeMics();A.save()},mic:()=>ensure().mics[0]};
+ setMic(id,label){const c=ensure(),m=c.mics[0];if(m.deviceId===id)return;delete m.sensUser;m.deviceId=id;m.label=label;closeMics();A.save()},mic:()=>ensure().mics[0]};
 /* 3.16.21: con WASAPI esclusivo e ASIO il suono di misura passa dal motore, che per l'ascolto cambia di pochissimo la velocità per seguire i due orologi.
    In misura spostava gli arrivi (circa 3 ms falsi tra L e R) e spalmava la fase: si aspetta che il motore sia davvero in «misura», a velocità fissa */
 async function clockHold(){if(A.viaVirt()){await A.applyDSP();await sleep(700)}}
@@ -816,7 +843,7 @@ async function measure(pi){let auto=-1;
   if(macOn())RCMac.fresh();await openMics();await clockHold();const AC=ctxM(),fs=AC.sampleRate,chs=chans();diaApri('punto '+(pi+1));
   // rumore rosa a righe alterne, tutte le casse insieme (righe.js, metodo di Mauro Ottonello). Suonando insieme, uno scivolamento o un salto del tempo
   // tra scheda e microfono sposta tutte le casse allo stesso modo: la differenza tra loro resta quella vera. Con lo sweep (SW) serve a prendere i tempi
-  const SW=swOn(),rg=SW?chs.length>1?RCRighe.timeSig(fs,chs.length):null:righeSig(fs,chs.length,0,chs.indexOf(3)),rb=rg?rgBufs(AC,rg):null,sweep=SW?CAL.makeSweep(fs,SWEEP_T):null,sb=SW?AC.createBuffer(1,sweep.length,fs):null;if(SW)sb.getChannelData(0).set(sweep);
+  const SW=swOn(),rg=SW?chs.length>1?RCRighe.timeSig(fs,chs.length):null:righeSig(fs,chs.length,0,chs.indexOf(3)),rb=rg?rgBufs(AC,rg):null,sweep=SW?CAL.makeSweep(fs,SWEEP_T):null,sb=SW?AC.createBuffer(1,sweep.length,fs):null;if(SW){if(splOn(C()))for(let i=0;i<sweep.length;i++)sweep[i]*=SW_SPL;sb.getChannelData(0).set(sweep)}   // lo stesso sweep abbassato serve anche al conto: la risposta non cambia livello
   const again=!!(M&&M.positions[pi]&&!spkNew&&M.arr===arrKey());
   const recs=activeCapture=await beginPointCapture();if(cancel){msg='Misura annullata';return}
   const t0=AC.currentTime+0.3,starts=chs.map((_,i)=>SW?t0+i*(SWEEP_T+GAP):t0),tB=SW?t0+chs.length*(SWEEP_T+GAP):t0,tRef=rg?tB+rg.secs:tB-GAP,end=(rg?tRef:tB)+0.55,suona=(b,k,t,g0)=>{const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=outGain(k)*g0;s.connect(g);g.connect(measOut(),0,A.wch(AC,k));scheduled.push(s);s.start(t)};
@@ -1858,7 +1885,7 @@ async function wMic(){const devs0=await micDevices();micPick(devs0);const c=C(),
 function wVol(){const c=C();
  const strip=k=>`<div class="wzch"><b style="color:${COL[k]||COL[3]}">${k>=8?NAMES[k]:A.LBL[k]}</b><small>${k>=8?(({en:'output',de:'Ausgang'})[window.RC_LANG]||'uscita')+' '+(+c.subs.out[k-8]+1):NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
-  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd xp" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dB':'—'}</span>${subTrim(k)}</div>`;
+  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd xp" data-r="${k}">${volTxt(c,c.volRead[k])}</span>${subTrim(k)}</div>`;
  return`${audBox()}${exBox()}<div class="wzwrap sqw"><div class="sq"><div class="sqp"><span class="wzmic">${window.RCArt.mic((c.mics[0]||{}).orient)}</span><div class="sqt"><b>Volume del microfono</b><span class="wzmeter" title="Il livello deve restare tra le due linee: azzurro va bene, rosso è troppo alto, giallo è basso."><span class="mbar big"><i data-mm="0"></i><s></s></span><b class="tc" data-ml="0">—</b></span></div>${busy?'<button class="sqc warn" data-c="cancel">Annulla</button>':sqBtn('vol','Regola a mano')}</div>
   <p class="wzline${/^Livelli a posto/.test(msg)?' good':/^(Alza il volume|Il microfono)/.test(msg)?' bad':''}" id="cMsg">${msgH(msg)}</p><p class="noisel" id="noiseL" aria-live="polite"></p>${noiseSay()}${busy?'':vpBox()}</div>
   ${SQ.vol||busy?`<div class="wzvol"><div class="wzchs">${levelChannels().map(strip).join('')}</div>${busy?'':'<div class="wzrow"><button data-c="stop">Ferma il suono di prova</button></div>'}</div>`:''}</div>`}
@@ -2269,7 +2296,7 @@ async function vMic(){const c=C(),devs=await micDevices();if(window.RCMac&&RCMac
 
 function vVol(){const c=C();const strip=(k)=>`<div class="strip"><div class="spkw">${window.RCArt.speaker(k>=8?3:k)}</div><b style="color:${COL[k]||COL[3]}">${k>=8?NAMES[k]:A.LBL[k]}</b><small>${k>=8?(({en:'output',de:'Ausgang'})[window.RC_LANG]||'uscita')+' '+(+c.subs.out[k-8]+1):NAMES[k]}</small>
   <div class="vs"><input type="range" class="vert" min="-20" max="12" step="0.5" value="${chDb(k)}" data-v="ch" data-k="${k}" aria-label="Volume di prova ${NAMES[k]}"><div class="mbar vmeter"><i data-vm="${k}"></i><s></s></div></div>
-  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${c.volRead[k]!=null?c.volRead[k]+' dB':'—'}</span>${subTrim(k)}</div>`;
+  <output class="tc" data-o="${k}">${chDb(k)>0?'+':''}${chDb(k)} dB</output><button class="sm ${levelTest&&levelTest.ch===k?'act':''}" data-c="play" data-k="${k}" aria-label="Prova ${NAMES[k]}">${levelTest&&levelTest.ch===k?'■':'▶'}</button><span class="tc rd" data-r="${k}">${volTxt(c,c.volRead[k])}</span>${subTrim(k)}</div>`;
  return`${audBox()}${exBox()}<div class="panel"><h3>Livelli delle casse</h3><p class="gsay">Premi «Regola il volume» in basso: ogni cassa suona da sola e RoomCurve trova il volume giusto. Guarda le barre: <b class="livok">azzurra</b> va bene, <b style="color:var(--cue)">gialla</b> è troppo piano, <b style="color:var(--red)">rossa</b> è troppo forte.</p><div class="mixer">
   <div class="strip mst"><div class="spkw"><svg viewBox="0 0 60 70" class="spk"><path d="M12 26h12l16-14v46L24 44H12z" class="cab"/><path d="M46 24q8 11 0 22" class="dr" fill="none"/></svg></div><b>Generale</b><small>segnale di prova</small>
    <div class="vs"><input type="range" class="vert" min="-52" max="-3" step="1" value="${c.level}" data-v="level" aria-label="Livello generale" title="Quanto forte escono i suoni di prova"></div><output class="tc" id="cvL" title="0 dB è il massimo: più il numero è lontano da 0, più si sente piano">${c.level} dB</output></div>
@@ -2738,7 +2765,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'miclisten':if(mics.length)closeMics();else{try{await openMics()}catch(err){msg=errMsg(err);A.toast(A.explain(err).t)}}break;
   case'play':return playPreview(+t.dataset.k);
   case'stop':cancel=true;if(busy)stopLevel();else pausePreview();return;
-  case'autovol':autoVolume();return;
+  case'autovol':autoVolume();return;case'vmgo':vmGo();return;case'vmok':vmOk();return;case'vmno':vmNo();return;
   case'cancel':cancel=true;return;
   case'arr':if(M&&measured().length&&M.arr&&arrBase(M.arr)!==t.dataset.v&&!confirmed(t))return;c.arr=t.dataset.v;c.cur=0;A.save();break;
   case'v3':V3.mode=t.dataset.m;if(t.dataset.y!=null){V3.yaw=+t.dataset.y;V3.pitch=+t.dataset.p}break;
@@ -2752,7 +2779,7 @@ document.addEventListener('click',window.RCLavoro.su('c',async e=>{const t=e.tar
   case'cdstop':return;
   case'meas':{const T=+c.timer||0,p=selPt!=null&&M&&M.positions[selPt]&&wz()?selPt:c.cur;if(T&&!busy&&!cd0&&!(await cdRun(T,p)))return;measure(p);return}
   case'wout':{const d=((A.E&&A.E.devs)||[]).find(x=>x.id===t.dataset.id);A.D.eng.out=t.dataset.id;A.D.eng.outName=d?d.name:'';delete A.D.eng.outGuess;A.save();if(A.renderDevs)A.renderDevs();if(A.E&&A.E.running&&A.startEngine)A.startEngine();else A.tryAuto();break}
-  case'wmic':{const m=c.mics[0];closeMics();m.deviceId=t.dataset.id;m.label=t.dataset.l||'';A.save();break}
+  case'wmic':{const m=c.mics[0];closeMics();if(m.deviceId!==t.dataset.id)delete m.sensUser;m.deviceId=t.dataset.id;m.label=t.dataset.l||'';A.save();break}
   case'worient':c.mics[0].orient=t.dataset.v;A.save();break;
   case'wbase':{const s=$('#wzBase');if(s){s.value=t.dataset.v;s.dispatchEvent(new Event('change',{bubbles:true}))}return}
   case'wtime':view.time=!view.time;break;
@@ -2937,7 +2964,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   t.value=clamp(+t.value,-20,0);p.subTrim??={};p.subTrim[k]={out,db:+t.value};
   A.save();if(!levelTest&&!busy)A.applyDSP();return
  }
- if(t.dataset.mic!=null){const m=c.mics[+t.dataset.mic];m[t.dataset.k]=t.value;if(t.dataset.k==='deviceId')m.label=t.options[t.selectedIndex].text;closeMics();A.save();render();return}
+ if(t.dataset.mic!=null){const m=c.mics[+t.dataset.mic];if(t.dataset.k==='deviceId'&&m.deviceId!==t.value)delete m.sensUser;m[t.dataset.k]=t.value;if(t.dataset.k==='deviceId')m.label=t.options[t.selectedIndex].text;closeMics();A.save();render();return}
  if(t.dataset.support!=null){
   const key=t.dataset.support;
   if(t.disabled||!/^\d+-\d+$/.test(key))return;
@@ -2958,7 +2985,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#calView'
   case'base':snapT();if(/^my:/.test(t.value)){const mc=(A.D.myCurves||[])[+t.value.slice(3)];if(!mc)return;grp.base='custom';grp.pts=mc.pts.map(p=>({...p}));A.toast('Curva '+mc.name+' applicata');break}
    grp.base=t.value;grp.pts=CAL.targetPts(t.value);if(c.same&&selG!=='sub'&&c.groups.sub){c.groups.sub.base=t.value;c.groups.sub.pts=CAL.targetPts(t.value)}break;
   case'exptaps':c.expTaps=+t.value||0;A.save();return;
-  case'vq':{const d=goalOf({vq:t.value})-goalOf(c);c.vq=t.value;if(d&&Object.keys(c.volRead||{}).length){c.level=testLevel(Math.max(-52,Math.min(-6,c.level+d)));for(const k in c.volRead)if(c.volRead[k]!=null)c.volRead[k]=Math.round((c.volRead[k]+d)*10)/10}A.save();render();A.toast('Volume delle prove cambiato: vale dalla prossima misura');return}
+  case'vq':{const s0=vqOf(c)[3]!=null,d=goalOf({...c,vq:t.value})-goalOf(c);c.vq=t.value;if(s0||vqOf(c)[3]!=null){FT=null;stopLevel();c.volRead={};msg='';A.save();render();A.toast('Volume delle prove cambiato: premi «Regola il volume»');return}if(d&&Object.keys(c.volRead||{}).length){c.level=testLevel(Math.max(-52,Math.min(-6,c.level+d)));for(const k in c.volRead)if(c.volRead[k]!=null)c.volRead[k]=Math.round((c.volRead[k]+d)*10)/10}A.save();render();A.toast('Volume delle prove cambiato: vale dalla prossima misura');return}
   case'wtimer':c.timer=+t.value;A.save();return;case'segnale':c.segnale=t.value==='sweep'?'sweep':null;A.save();render();return;case'autopt':c.autoPt=+t.value;A.save();return;
   case'express':c.express=t.checked;A.save();return;
   case'mimo':c.art.mimo=t.checked;A.syncBassCoord();mimoKey='';R=null;break;
