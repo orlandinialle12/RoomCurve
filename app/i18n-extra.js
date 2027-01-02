@@ -1865,3 +1865,12 @@ Object.assign(window.RC_I18N_DE,{
   "{} Hz ha un punteggio migliore, ma si perdono altri {} dB di volume (limite +1 dB). Adesso: {} dB; proposta: {} dB di volume perso. Applicare comunque? Puoi ripristinare gli incroci precedenti.":"{} Hz hat eine bessere Bewertung, erfordert aber weitere {} dB Pegelabsenkung (Grenze +1 dB). Aktuell: {} dB; Vorschlag: {} dB Pegelabsenkung. Trotzdem übernehmen? Du kannst die vorherigen Trennfrequenzen wiederherstellen.",
   "Migliora":"Besser", "Peggiora":"Schlechter", "Invariato":"Unverändert", "Non disponibile":"Nicht verfügbar"
 });
+
+Object.assign(window.RC_I18N_EN_EXTRA, {
+  "Normalizza il volume nel downmix": "Normalize volume on downmix",
+  "Normalizza il volume nel downmix (solo uscita stereo): quando un segnale multicanale viene ridotto a stereo, abbassa tutto il mix quanto basta perché la somma dei canali non superi il livello d'ingresso, mantenendo i rapporti tra centrale, frontali e sub; la musica stereo in 2.0 e 2.1 resta al suo livello. I dialoghi più chiari agiscono sul centrale anche nel downmix stereo.": "Normalize volume on downmix (stereo output only): when a multichannel signal is folded to stereo, lowers the whole mix just enough that the sum of channels does not exceed the input level, keeping the balance between centre, fronts and sub; stereo music in 2.0 and 2.1 keeps its level. Clearer dialogue also boosts the centre in the stereo downmix."
+});
+Object.assign(window.RC_I18N_DE, {
+  "Normalizza il volume nel downmix": "Lautstärke beim Downmix normalisieren",
+  "Normalizza il volume nel downmix (solo uscita stereo): quando un segnale multicanale viene ridotto a stereo, abbassa tutto il mix quanto basta perché la somma dei canali non superi il livello d'ingresso, mantenendo i rapporti tra centrale, frontali e sub; la musica stereo in 2.0 e 2.1 resta al suo livello. I dialoghi più chiari agiscono sul centrale anche nel downmix stereo.": "Lautstärke beim Downmix normalisieren (nur Stereoausgabe): wenn ein Mehrkanalsignal auf Stereo gefaltet wird, senkt es den ganzen Mix so weit ab, dass die Summe der Kanäle den Eingangspegel nicht übersteigt, und erhält dabei das Verhältnis zwischen Center, Front und Sub; Stereomusik in 2.0 und 2.1 behält ihren Pegel. Klarere Dialoge verstärken die Mitte auch im Stereo-Downmix."
+});

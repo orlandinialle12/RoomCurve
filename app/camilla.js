@@ -39,11 +39,13 @@
     const upOn = !cfg.Bypass && (cfg.Upmix === 'on' || cfg.Upmix === 'fill');
     // 1) ingresso -> 8 canali RoomCurve, con la matrice (passante, riduzione 7.1->5.1, All Channels stereo o riempimento 5.1->7.1)
     const M = cfg.Bypass ? null : (cfg.Upmix === 'on' ? cfg.MatUp : cfg.Upmix === 'fill' ? (cfg.MatFill || cfg.MatPass) : cfg.MatPass);
+    // Normalize Downmix: plain stereo uses the untouched matrix, multichannel uses the normalized one.
+    const dmScale = cfg.DmNorm > 1 && cfg.DmStereo === true ? cfg.DmNorm : 1;
     const map = [];
     for (let k = 0; k < 8; k++) {
       const src = [];
       if (k < used) {
-        if (M) { for (let j = 0; j < 8; j++) { const g = (M[k] || [])[j] || 0, p = devPos(j); if (g !== 0 && p >= 0) src.push({ channel: p, gain: r6(Math.abs(g)), inverted: g < 0, scale: 'linear' }); } }
+        if (M) { for (let j = 0; j < 8; j++) { const g = ((M[k] || [])[j] || 0) * dmScale, p = devPos(j); if (g !== 0 && p >= 0) src.push({ channel: p, gain: r6(Math.abs(g)), inverted: g < 0, scale: 'linear' }); } }
         else { // DSP spento: passante, con i posteriori dentro i surround se l'impianto è 5.1 (come il motore)
           const p = devPos(k); if (p >= 0) src.push({ channel: p, gain: 1, inverted: false, scale: 'linear' });
           if (used === 6 && (k === 4 || k === 5)) { const q = devPos(k + 2); if (q >= 0) src.push({ channel: q, gain: 0.7071, inverted: false, scale: 'linear' }); }
@@ -228,6 +230,26 @@
     return state.mode;
   }
 
+  /* Normalize Downmix, come mpv: un ingresso solo stereo (L/R, gli altri canali muti) resta com'è;
+     appena c'è un canale multicanale (centrale, LFE o surround) si usa la matrice normalizzata e ci si resta
+     anche durante il silenzio e i passaggi di soli L/R; si torna stereo solo dopo 2 s di silenzio su tutti i
+     canali seguiti da un ingresso solo L/R (niente salti a metà film o dopo una pausa).
+     Like mpv: a stereo-only input (L/R, the other channels silent) stays as it is; as soon as a
+     multichannel channel is active (centre, LFE or surround) the normalized matrix is used and stays
+     through silence and L/R-only passages; it returns to stereo only after 2 s of all-channel silence
+     followed by stereo-only input (no jumps in the middle of a film or after a pause). */
+  function detectDownmixStereo(state, inp, dtMs) {
+    const front = Math.max(inp[0] || 0, inp[1] || 0);
+    const mid = Math.max(inp[2] || 0, inp[3] || 0, inp[4] || 0, inp[5] || 0, inp[6] || 0, inp[7] || 0);
+    const any = Math.max(front, mid);
+    if (any < 1e-5) { state.silentMs = Math.min(2000, (state.silentMs || 0) + dtMs); return state.stereo !== false; }
+    const hadLongSilence = (state.silentMs || 0) >= 2000;
+    state.silentMs = 0;
+    if (mid >= 1e-4) state.stereo = false;
+    else if (state.stereo === false && hadLongSilence && front >= 1e-4 && mid < 1e-5) state.stereo = true;
+    return state.stereo !== false;
+  }
+
   /* PulseAudio/PipeWire: CamillaDSP passa dal modulo ALSA «pulse» (app/pulse-linux.js), che mette ogni canale sulla sua cassa.
      Ordine dei canali di ALSA; blocchi da almeno 2048 campioni: con 1024 il computer molto carico poteva interrompere il suono.
      Solo il bridge Toslink attivo (o.bridge, opt-in esplicito) può scendere a 1024. */
@@ -239,7 +261,7 @@
     return Object.assign(o, { pulse: true, inOrder: 'alsa', outOrder: 'alsa', chunksize: Math.max(minChunk, o.chunksize || 0), capture: q(o.capture), playback: q(o.playback) });
   }
 
-  const api = { build, pulseOpts, toYaml, wavF32, orderOf, PRESETS, PULSE_MAP, RC, detectAllChannels };
+  const api = { build, pulseOpts, toYaml, wavF32, orderOf, PRESETS, PULSE_MAP, RC, detectAllChannels, detectDownmixStereo };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.CinemaCamilla = api;
 })(typeof window !== 'undefined' ? window : globalThis);
